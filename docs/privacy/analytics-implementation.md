@@ -1,5 +1,14 @@
 # SweetMate analytics and diagnostics
 
+November 28 owner decision: name analytics is selected for the next release.
+Local preview/production EAS profiles now set the availability flag to true;
+the separate per-user name choice remains off until explicitly enabled with
+current Product analytics/name-notice consent. Accepting the privacy policy or
+signup consent never opts users into names. The local policy explicitly explains
+that distinction. No build, website deployment, remote environment or existing
+user preference was changed. Earlier disabled-release-flag statements below are
+historical; device/network acceptance and store alignment remain release gates.
+
 Updated 2026-11-26. The single vendor boundary is
 `artifacts/mobile/lib/analytics.ts`. New behavior ships only in a new app build;
 this implementation does not release to TestFlight or change remote vendor configuration.
@@ -170,6 +179,15 @@ analytics, clearing the SDK's persisted opt-out state from an earlier disable.
 behavior with local SDK/storage stubs and no network requests.
 
 ## Separate chore and item name sharing — prepared November 26, 2026
+
+November 28 status supersedes the dated deployment paragraph below: the accurate
+privacy/support/deletion pages are live on the existing Cloudflare site and were
+rechecked through normal-TLS GETs. PostHog DPA/access/MFA/retention review is
+complete; the synthetic erasure follow-up still returns two events. The
+[activation package](name-sharing-preparation-2026-11-28.md) has the prepared
+store answers, erasure procedure and device acceptance matrix. Collection stays
+disabled; no build, environment activation, store publication or deployment was
+performed. The older Sites failure is retained only as history.
 
 This section supersedes the earlier blanket “no content” description **only** for the separately consented `item_name_added` event. Existing metadata events and Sentry retain their content filter. Base analytics notice `2026-11-08` remains unchanged because its scope has not expanded. The additional name notice is `2026-11-26`.
 

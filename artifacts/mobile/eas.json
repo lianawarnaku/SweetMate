@@ -11,11 +11,17 @@
     },
     "preview": {
       "distribution": "internal",
-      "environment": "preview"
+      "environment": "preview",
+      "env": {
+        "EXPO_PUBLIC_ITEM_NAME_ANALYTICS_ENABLED": "true"
+      }
     },
     "production": {
       "autoIncrement": true,
       "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_ITEM_NAME_ANALYTICS_ENABLED": "true"
+      },
       "ios": {
         "image": "macos-tahoe-26.6-xcode-27.2"
       }

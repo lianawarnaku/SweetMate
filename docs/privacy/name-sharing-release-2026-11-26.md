@@ -1,5 +1,13 @@
 # Name-sharing preparation and release gates
 
+November 28 preparation follow-up: use the [current activation package](name-sharing-preparation-2026-11-28.md)
+and [erasure runbook](name-sharing-erasure-runbook.md). Source and public wording
+are prepared; the store answers are a local draft, not published. DPA/access/MFA/
+retention checks were completed November 28. The read-only synthetic follow-up
+still found two events, so purge remains pending. Production flag stays off and
+the owner expressly prohibits a new build or release during preparation.
+The dated Sites failure below is historical and resolved; it is not a current gate.
+
 November 27 update: the owner-approved Cloudflare migration published the updated
 policy, support and deletion pages at sweetmate.info. See the
 [publication report](../qa/website-publication-2026-11-27.md). The old Sites access

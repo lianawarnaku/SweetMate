@@ -163,6 +163,12 @@ export default function PrivacyPage() {
           checkbox or another household member’s choice does not enable it.
         </p>
         <p>
+          Accepting this Privacy Policy does not turn name sharing on. You can
+          use SweetMate without sharing names for analytics. Availability of
+          this setting in an updated app is separate from your decision to
+          enable it, and we do not turn it on for existing accounts.
+        </p>
+        <p>
           If you turn it on, SweetMate sends PostHog the names you newly add in
           SweetMate: manual chores, custom planner chores, Random Tasks,
           shopping items, items you select from Sweet Essentials, and manually

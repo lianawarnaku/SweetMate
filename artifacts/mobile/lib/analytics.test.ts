@@ -374,3 +374,33 @@ assert.equal(content.prepareItemNameAnalytics("chore", "manual", ["Old notice"])
 await content.loadAnalyticsPreferences(null);
 await assert.rejects(content.saveAnalyticsPreferences(null, { ...consent, ...allowNames }), /Name sharing/);
 console.log("Separate name consent, release gate, no backfill, revision/account guards and bounded content filtering passed");
+
+// Release preparation: verify the enabled branch without real SDKs or ingestion.
+await content.loadAnalyticsPreferences("name-release-fixture");
+const beforeReleaseFixture = named().length;
+assert.equal(content.prepareItemNameAnalytics("chore", "manual", ["No consent"])(), 0);
+await content.saveAnalyticsPreferences("name-release-fixture", consent);
+assert.equal(content.prepareItemNameAnalytics("chore", "manual", ["Product consent only"])(), 0);
+assert.equal(named().length, beforeReleaseFixture);
+await content.saveAnalyticsPreferences("name-release-fixture", allowNames);
+const expectedNameKeys = ["platform", "app_version", "build_number", "environment", "update_id", "analytics_schema_version", "name_notice_version", "content_kind", "entry_source", "content_label"].sort();
+for (const [kind, entrySource] of [["chore", "manual"], ["chore", "custom"], ["chore", "random"], ["shopping", "manual"], ["shopping", "essentials"], ["expense", "manual"], ["expense", "shopping"]] as const) {
+  assert.equal(content.prepareItemNameAnalytics(kind, entrySource, ["QA disposable label"])(), 1);
+  const properties = named().at(-1)!.properties;
+  assert.deepEqual(Object.keys(properties).sort(), expectedNameKeys, "name event must not acquire record, household, author, amount or free-text context fields");
+  assert.equal(properties.name_notice_version, content.ITEM_NAME_NOTICE_VERSION);
+  assert.equal(properties.content_kind, kind);
+  assert.equal(properties.entry_source, entrySource);
+}
+assert.equal(content.prepareItemNameAnalytics("shopping", "manual", Array.from({ length: 60 }, (_, index) => `QA label ${index}`))(), 50, "one action cannot send unbounded names");
+assert.equal(content.prepareItemNameAnalytics("chore", "manual", ["x".repeat(120), "x".repeat(121)])(), 1);
+const acrossSignout = content.prepareItemNameAnalytics("chore", "manual", ["Awaiting acknowledgement"]);
+await content.loadAnalyticsPreferences(null);
+assert.equal(acrossSignout(), 0, "signout invalidates prepared name events");
+await content.loadAnalyticsPreferences("name-release-fixture");
+assert.equal(content.analyticsSnapshot("name-release-fixture").preferences.itemNamesEnabled, true, "a saved separate choice is restored for its own account");
+assert.equal(content.prepareItemNameAnalytics("chore", "manual", ["QA after restore"])(), 1);
+await content.saveAnalyticsPreferences("name-release-fixture", { itemNamesEnabled: false });
+await content.loadAnalyticsPreferences("name-release-fixture");
+assert.equal(content.prepareItemNameAnalytics("chore", "manual", ["QA saved opt-out"])(), 0, "saved opt-out survives preference reload");
+console.log("Name analytics release matrix passed locally: all supported sources, exact payload allowlist, size limits, signout and restored consent/opt-out; no network.");
