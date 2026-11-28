@@ -69,7 +69,7 @@ try{
  await db.exec(`
  create role anon;create role authenticated;create role service_role bypassrls;
  create schema auth;create schema extensions;create schema cron;create schema vault;
- create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());
+ create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz default now(),phone_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  create function auth.role() returns text language sql stable as $$select current_setting('role',true)$$;
  grant usage on schema auth to anon,authenticated;grant execute on function auth.uid(),auth.role() to anon,authenticated;
@@ -86,14 +86,15 @@ try{
   try{for(const statement of splitSQL(sql))await db.exec(statement);}catch(error){console.error('FAILED migration:',n);throw error;}
  }
  // Verify real role behavior after full SQL replay, not just table creation.
+ await db.exec("select public.set_app_write_pause(true,'rehearsal'); select public.activate_chore_completion_guard('rehearsal'); select public.set_app_write_pause(false,'rehearsal');");
  const a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222',outsider='33333333-3333-4333-8333-333333333333';
  await db.query('insert into auth.users(id) values($1),($2),($3)',[a,b,outsider]);
  const login=async id=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);await db.exec('set role authenticated');};
  await login(a);
  await assert.rejects(()=>db.query('select * from public.household_preferences'),/permission denied/);
- const created=await db.query("select * from public.create_household('QA Sweet 1','Avery','#5793d6','QA123456','America/New_York')");
+ const created=await db.query("select * from public.create_household('QA Sweet 1','Avery','#5793d6','A123456F','America/New_York')");
  const hid=created.rows[0].household_id;
- await login(b);await db.query("select public.join_household('QA123456','Blake','#b58ad0')");
+ await login(b);await db.query("select public.join_household('A123456F','Blake','#b58ad0')");
  await db.exec('reset role');await db.exec(context.grants());await db.exec(context.grants());
  await login(a);
  await db.query('insert into public.household_preferences(household_id,household_complete,updated_by) values($1,true,$2)',[hid,a]);

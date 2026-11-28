@@ -36,7 +36,9 @@ runInNewContext(source, {
 let seq = 0,
   offline = false,
   lostAck = false,
-  missing = false;
+  missing = false,
+  conflicting = false,
+  paused = false;
 const disk = new Map<string, string>(),
   receipts = new Map<string, any>(),
   requests: any[] = [],
@@ -56,6 +58,8 @@ const network: any = async (input: string, init: any) => {
   const payload = JSON.parse(init.body);
   requests.push({ ...payload, authorization: init.headers.Authorization });
   if (offline) throw Error("Offline");
+  if (paused) return new Response(JSON.stringify({ code: "08006", details: "SM_WRITE_PAUSED", message: "Saves are temporarily paused" }), { status: 503 });
+  if (conflicting) return new Response(JSON.stringify({ code: "PT409", details: "SM_CHORE_CONFLICT", message: "Refresh this chore" }), { status: 409 });
   if (missing)
     return new Response(JSON.stringify({ code: "PGRST202" }), { status: 404 });
   if (!receipts.has(payload.operation_id))
@@ -199,3 +203,36 @@ assert(app.pending.some((op: any) => !op.rejected));
 console.log(
   "Durable Supabase transport cold recovery, feedback, credential exclusion, account change, specialized bypass and deployment guard tests passed",
 );
+
+// The real transport must expose a reviewable conflict and trigger refresh,
+// rather than retrying a stale action forever or blocking canonical reads.
+app.setSession(null); disk.clear(); missing = false; conflicting = true;
+app = make(); app.setSession(session); feedback.setScope("avery:home");
+let conflictRefreshes = 0; app.subscribeRecovery(() => conflictRefreshes++);
+const conflictResponse = await app.fetch("https://local.invalid/rest/v1/chores?on_conflict=id", post({ id: "conflict", household_id: "home", completed: true, completion_revision: 1 }));
+assert.equal(conflictResponse.status, 409);
+for (let i = 0; i < 8; i++) await Promise.resolve();
+assert(conflictRefreshes > 0, "rejected completion must request canonical reload");
+assert(app.pending[0].conflict);
+assert(feedback.getSnapshot().issues.some((issue: any) => issue.failureMessage?.includes("changed on another device")));
+const conflictCalls = requests.length;
+await app.retry(true);
+assert.equal(requests.length, conflictCalls, "Retry must not resend the stale version");
+assert.equal((await app.fetch("https://local.invalid/rest/v1/chores")).status, 200, "canonical reads must reopen for conflict resolution");
+app.setSession(null);
+console.log("Actual durable transport exposes completion conflicts, requests canonical reload and prevents stale Retry replay.");
+
+conflicting = false; paused = true; disk.clear();
+app = make(); app.setSession(session); feedback.setScope("avery:home");
+assert.equal((await app.fetch(table, post({ id: "paused-item", household_id: "home", completed: true }))).status, 503);
+const pausedId = app.pending[0].id;
+const pausedBytes = disk.get(durable.operationStorageKey("avery"));
+await app.retry(true);
+assert.equal(app.pending[0].rejected, undefined);
+assert.equal(disk.get(durable.operationStorageKey("avery")), pausedBytes, "temporary pause cannot discard or rewrite a saved action");
+paused = false; await app.retry();
+assert.equal(app.pending.length, 0);
+assert(requests.filter(request => request.operation_id === pausedId).length >= 2);
+assert(receipts.has(pausedId), "resume must use the original operation receipt");
+app.setSession(null);
+console.log("Write-pause HTTP 503 retains the exact pending journal and resumes with the original operation ID.");

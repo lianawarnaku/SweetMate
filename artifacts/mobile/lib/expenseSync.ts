@@ -1,4 +1,5 @@
 import type { ExpenseRow } from "./expenseRow.ts";
+import type { JournalCoordination } from "./journalCoordination";
 
 export type ExpenseAction = "create" | "update" | "repay" | "settle" | "delete" | "reopen" | "undo_repay" | "restore";
 export type ExpenseOperation = {
@@ -43,6 +44,7 @@ function errorMessage(error: unknown): string {
 
 type ExpenseSyncOptions = {
     householdId: string; userId: string; storage: Storage; makeOperationId(): string;
+    coordination?: JournalCoordination;
     fetch(): Promise<ExpenseRow[]>;
     mutate(operation: ExpenseOperation): Promise<ExpenseMutationResult>;
     onRows(rows: ExpenseRow[]): void;
@@ -73,7 +75,13 @@ export class ExpenseSync {
   private refreshNumber = 0;
   private outcomes = new Map<string, ExpenseMutationResult | Error>();
   private options: ExpenseSyncOptions;
-  constructor(options: ExpenseSyncOptions) { this.options = options; }
+  constructor(options: ExpenseSyncOptions) {
+    this.options = options;
+    this.unsubscribe = options.coordination?.subscribe?.(this.storageKey, () => {
+      if (this.active) void this.serial(async () => this.publish()).then(() => this.refresh()).catch(() => {});
+    });
+  }
+  private unsubscribe?: () => void;
   get storageKey() { return `sweetmate:expenses:outbox:v1:${this.options.userId}:${this.options.householdId}`; }
   get state(): ExpenseSyncState {
     const summary = (op: ExpenseOperation, status: "pending" | "failed", error?: string): ExpenseRequestSummary => ({
@@ -95,7 +103,12 @@ export class ExpenseSync {
     if (this.ready) this.options.onRows([...this.rows.values()]);
   }
   private serial<T>(job: () => Promise<T>): Promise<T> {
-    const result = this.work.then(job, job);
+    const locked = () => this.options.coordination
+      ? this.options.coordination.exclusive(`${this.storageKey}:expense`, async () => {
+        await this.loadOutbox();
+        return job();
+      }) : job();
+    const result = this.work.then(locked, locked);
     this.work = result.catch(() => {});
     return result;
   }
@@ -105,6 +118,14 @@ export class ExpenseSync {
   async initialize() {
     await this.serial(async () => {
       if (!this.active || this.initialized) return;
+      await this.loadOutbox();
+      this.initialized = true;
+      this.publish();
+    });
+    if (!this.active) return;
+    await this.retry();
+  }
+  private async loadOutbox() {
       const raw = await this.options.storage.getItem(this.storageKey);
       if (!this.active) return;
       if (raw) {
@@ -119,12 +140,11 @@ export class ExpenseSync {
         this.failedOperations = stored.failedOperations ?? [];
         this.rejection = typeof stored.rejection === "string" ? stored.rejection : null;
         this.error = this.rejection;
+      } else {
+        this.operations = [];
+        this.failedOperations = [];
+        this.rejection = null;
       }
-      this.initialized = true;
-      this.publish();
-    });
-    if (!this.active) return;
-    await this.retry();
   }
   async refresh() {
     if (!this.active || !this.initialized) return;
@@ -165,6 +185,7 @@ export class ExpenseSync {
     this.publish();
   }
   async submit(action: ExpenseAction, expenseId: string, payload: Record<string, unknown> = {}, expectedVersion: number | null = null): Promise<ExpenseMutationResult> {
+    payload = jsonCopy(payload);
     return this.serial(async () => {
       if (!this.active) throw new Error("Your Sweet changed. Open the expense again.");
       if (!this.initialized || !this.ready) throw new Error("Expenses are still loading. Please try again when they finish.");
@@ -269,5 +290,5 @@ export class ExpenseSync {
     this.error = this.error ?? "Couldn’t connect. Balances show the last saved update.";
     this.publish();
   }
-  dispose() { this.active = false; ++this.refreshNumber; }
+  dispose() { this.active = false; this.unsubscribe?.(); ++this.refreshNumber; }
 }

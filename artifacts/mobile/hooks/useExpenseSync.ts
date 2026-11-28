@@ -2,7 +2,8 @@ import { fetchAllRows } from "@/lib/pagination";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
+import { browserJournalCoordination } from "@/lib/journalCoordination";
 import type { Expense, ExpenseActivity, RecoveredExpenseDraft } from "@/context/AppContext";
 import { ExpenseSync, type ExpenseAction, type ExpenseMutationResult, type ExpenseSyncState, type ExpenseRequestSummary } from "@/lib/expenseSync";
 import { canEditExpense, expenseFinancialSignature, hasExpensePayments } from "@/lib/expensePolicy";
@@ -86,6 +87,7 @@ export function useExpenseSync({ householdId, userId, cloudReady, entitiesRef, s
     };
     activityLoaderRef.current = loadActivity;
     const engine = new ExpenseSync({
+      coordination: Platform.OS === "web" ? browserJournalCoordination() : undefined,
       householdId, userId, storage: AsyncStorage, makeOperationId: () => Crypto.randomUUID(),
       fetch: async () => {
         const { data, error } = await expenseRequest(signal => fetchAllRows(() => supabase.from("expenses").select("*").eq("household_id", householdId), undefined, { signal, isCurrent: () => effectActive && scopeRef.current === scope }));

@@ -1,4 +1,6 @@
 import * as Crypto from "expo-crypto";
+import { Platform } from "react-native";
+import { browserJournalCoordination } from "./journalCoordination";
 import { authStorage } from "./authStorage";
 import { createDurableMutationFetch } from "./durableMutationFetch";
 import { createChorePolicyFetch } from "./chorePolicyFetch";
@@ -28,6 +30,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 export const pendingOperations = createDurableMutationFetch({ baseUrl: supabaseUrl, anonKey: supabaseAnonKey,
+  coordination: Platform.OS === "web" ? browserJournalCoordination() : undefined,
   fetcher: createChorePolicyFetch(supabaseUrl), storage: AsyncStorage, makeId: () => Crypto.randomUUID() });
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {

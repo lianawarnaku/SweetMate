@@ -237,6 +237,8 @@ export function reconcileChoreObligations(
           nextOccurrenceId: undefined,
           nextDueDate: undefined,
           completed: false,
+          ...(template.completionRevision !== undefined || existing?.completionRevision !== undefined
+            ? { completionRevision: existing?.completionRevision ?? 0 } : {}),
           completedAt: undefined,
           completedByUserId: undefined,
           skippedAt: blocked ? changedAt : undefined,

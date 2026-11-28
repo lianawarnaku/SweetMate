@@ -46,6 +46,11 @@ export function applyChoreRowEvent(chores: readonly Chore[], eventType: ChoreRow
   const incoming = rowToChore(row);
   if (index < 0) return [...chores, incoming];
   const existing = chores[index];
+  if (incoming.completionRevision !== undefined && existing.completionRevision !== undefined && incoming.completionRevision !== existing.completionRevision) {
+    if (incoming.completionRevision < existing.completionRevision) return chores;
+    const next = [...chores]; next[index] = incoming;
+    return next;
+  }
   if (Date.parse(existing.updatedAt ?? "") > Date.parse(incoming.updatedAt ?? "")) return chores;
   const previous = choreToRow(existing);
   if (previous && rowFingerprint(previous) === rowFingerprint(row)) return chores;

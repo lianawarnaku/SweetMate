@@ -4,6 +4,7 @@ import {
   type PendingOperation,
 } from "./durableOperations";
 import { saveFeedback, saveRequest } from "./saveFeedback";
+import type { JournalCoordination } from "./journalCoordination";
 
 export const MUTATION_TABLES = [
   "chores",
@@ -100,6 +101,7 @@ export function createDurableMutationFetch(options: {
     setItem(key: string, value: string): Promise<void>;
   };
   makeId(): string;
+  coordination?: JournalCoordination;
 }) {
   const functionsRoot = `${options.baseUrl.replace(/\/$/, "")}/functions/v1/`;
   const root = `${options.baseUrl.replace(/\/$/, "")}/rest/v1/`;
@@ -113,6 +115,7 @@ export function createDurableMutationFetch(options: {
     coldIds = new Set<string>(),
     loadError = false;
   const recoveryListeners = new Set<() => void>();
+  let knownConflicts = new Set<string>();
   const tickets = new Map<string, ReturnType<typeof saveFeedback.begin>>();
   let lastFeedbackScope = "";
   const show = () => {
@@ -127,6 +130,10 @@ export function createDurableMutationFetch(options: {
         label = "Household";
       if (req.name === "household_states") key = "household-state";
       if (req.name === "chores") label = "Chores";
+      if (req.name === "batch" && Array.isArray(req.body) && req.body.some(step => step.name === "chores")) {
+        key = "chore-completion";
+        label = "Chores";
+      }
       if (req.name.startsWith("shopping_")) label = "Shopping";
       if (req.name.includes("borrow")) {
         label = "Borrowing";
@@ -154,6 +161,7 @@ export function createDurableMutationFetch(options: {
         tickets.delete(key);
       }
     for (const [key, group] of groups) {
+      const conflict = group.operations.some(op => op.conflict);
       const rejected =
         group.operations.some((op) => op.rejected) ||
         key === "operation-storage";
@@ -164,6 +172,8 @@ export function createDurableMutationFetch(options: {
         () => retry(true),
         key === "operation-storage"
           ? "Saved changes could not be read. They remain on this device. Retry to check again."
+          : conflict
+            ? "This chore changed on another device. Refreshing saved state; check it before choosing complete or undo again. Retry refreshes without replaying the conflict."
           : rejected
             ? "This change was rejected. Retry after checking your access and settings."
             : "Saved on this device. Retry to sync your changes.",
@@ -195,6 +205,7 @@ export function createDurableMutationFetch(options: {
     firstLoad = true;
     coldIds = new Set();
     loadError = false;
+    knownConflicts = new Set();
   };
   const getEngine = () => {
     if (!session)
@@ -205,6 +216,7 @@ export function createDurableMutationFetch(options: {
     engine = new DurableOperations({
       userId,
       storage: options.storage,
+      coordination: options.coordination,
       makeId: options.makeId,
       changed: (next, active) => {
         if (ownGeneration !== generation) return;
@@ -212,9 +224,15 @@ export function createDurableMutationFetch(options: {
           firstLoad = false;
           coldIds = new Set(next.map((op) => op.id));
         }
+        const newlyConflicted = next.some(op => op.conflict && !knownConflicts.has(op.id));
+        const peerDrained = operations.some(op => !op.rejected && !next.some(entry => entry.id === op.id));
+        next.filter(op => op.conflict).forEach(op => knownConflicts.add(op.id));
         operations = next;
         saving = active;
         show();
+        if (newlyConflicted || (peerDrained && !active)) Promise.resolve().then(() => {
+          if (ownGeneration === generation) recoveryListeners.forEach(listener => listener());
+        });
       },
       send: async (operation) => {
         if (!supportedRequest(operation.request))
@@ -239,6 +257,7 @@ export function createDurableMutationFetch(options: {
                 Authorization: `Bearer ${session!.accessToken}`,
                 "Content-Type": "application/json",
                 "x-sweetmate-chore-policy": "single-obligation-v1",
+                "x-sweetmate-completion-policy": "completion-cas-v1",
               },
               body: JSON.stringify(
                 operation.request.edge

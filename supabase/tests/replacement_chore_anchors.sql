@@ -11,14 +11,14 @@ begin
   insert into public.households(id,name,invite_code,created_by,timezone) values(home_id,'Replacement regression',home_id::text,host_id,'UTC');
   insert into public.household_members(household_id,user_id,display_name,role,status) values(home_id,host_id,'Avery','owner','active'),(home_id,member_id,'Blake','member','active');
   perform set_config('request.jwt.claim.sub',host_id::text,true);
-  perform set_config('request.headers','{"x-sweetmate-chore-policy":"single-obligation-v1"}',true);
+  perform set_config('request.headers','{"x-sweetmate-chore-policy":"single-obligation-v1","x-sweetmate-completion-policy":"completion-cas-v1"}',true);
   future_id := 'chart:'||chart_id||':future'; debt_id := 'chart:'||chart_id||':debt'; manual_id := 'manual-'||home_id;
-  insert into public.chores(id,household_id,title,creator_id,assigned_to,source_key,due_date,scheduled_date,recurrence_series_id,recurring,assignment_mode,assignment_locked,created_at,completed,completed_at,completed_by_user_id)
+  insert into public.chores(id,household_id,title,creator_id,assigned_to,source_key,due_date,scheduled_date,recurrence_series_id,recurring,assignment_mode,assignment_locked,created_at,completed,completed_at,completed_by_user_id,completion_revision)
   values
-    ('old-future-'||home_id,home_id,'Future work',host_id,host_id,'future',today+7,today+7,'old-future-series-'||home_id,'weekly','specific-person',false,now()-interval '1 day',false,null,null),
-    ('old-debt-'||home_id,home_id,'Retained work',host_id,member_id,'debt',today-1,today-1,'old-debt-series-'||home_id,'daily','specific-person',false,now()-interval '1 day',false,null,null),
-    (manual_id,home_id,'Manual work',host_id,host_id,'manual',today+4,today+4,'manual-series-'||home_id,'weekly','specific-person',true,now()-interval '1 day',false,null,null),
-    ('completed-'||home_id,home_id,'Future work',host_id,host_id,'future',today-2,today-2,'history-series-'||home_id,'weekly','specific-person',false,now()-interval '2 days',true,now()-interval '2 days',host_id);
+    ('old-future-'||home_id,home_id,'Future work',host_id,host_id,'future',today+7,today+7,'old-future-series-'||home_id,'weekly','specific-person',false,now()-interval '1 day',false,null,null,0),
+    ('old-debt-'||home_id,home_id,'Retained work',host_id,member_id,'debt',today-1,today-1,'old-debt-series-'||home_id,'daily','specific-person',false,now()-interval '1 day',false,null,null,0),
+    (manual_id,home_id,'Manual work',host_id,host_id,'manual',today+4,today+4,'manual-series-'||home_id,'weekly','specific-person',true,now()-interval '1 day',false,null,null,0),
+    ('completed-'||home_id,home_id,'Future work',host_id,host_id,'future',today-2,today-2,'history-series-'||home_id,'weekly','specific-person',false,now()-interval '2 days',true,now()-interval '2 days',host_id,1);
   select jsonb_build_object('assigned',assigned_to,'due',due_date,'completed',completed,'completedAt',completed_at,'completedBy',completed_by_user_id) into history_facts from public.chores where id='completed-'||home_id;
   payload := jsonb_build_object('version',2,'rotation','round-robin','generatedTasks',jsonb_build_array(
     jsonb_build_object('id','future','title','Future work','itemCategory','kitchen','difficulty',2,'frequency','weekly','timeOfDay','any'),

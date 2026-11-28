@@ -298,6 +298,60 @@ console.log(
   assert.equal(batches[0].steps[0].body[0].completed, true);
   f.setChoreCompleted("chore", true, "actor");
   assert.equal(batches.length, 1, "repeated intent does not stage another reward");
+  f.setChoreCompleted("chore", false);
+  f.setChoreCompleted("chore", true);
+  assert.deepEqual(batches.map(batch => batch.steps[0].body.find((row: any) => row.id === "chore").completion_revision), [1, 2, 3], "the actual completion callback journals each rapid complete/undo intent with its successive version");
   await tick();
 }
 console.log("Pickup completion stages its full reward atomically and refuses repeated or wrong-actor credit");
+
+// Pre-migration characterization, not a server concurrency acceptance test. Execute
+// the real completion callback on two disconnected views of the same household.
+// Apply captured requests with collection-upsert / whole-state replacement
+// semantics without server accounting triggers. The fixed path is exercised in
+// scripts/chores/test-points-concurrency.mjs using real independent SQL sessions.
+for (const order of [[0, 1], [1, 0]]) {
+  const clients = [fixture(), fixture()];
+  const second: Chore = { ...base, id: "second", assignedTo: "peer", points: 7 };
+  const initial = materializeRecurringOccurrences([base, second], new Date("2026-11-27T16:00:00.000Z"), "2026-11-27T16:00:00.000Z", "UTC", ["actor", "peer"]);
+  const rows = new Map(initial.map(chore => [chore.id, choreToRow(chore)!]));
+  const batches: any[][] = [];
+  for (const [index, client] of clients.entries()) {
+    client.choresRef.current = initial.map(chore => ({ ...chore }));
+    client.bindings.persistedChoreRowsRef.current = new Map(rows);
+    const actor = index === 0 ? "actor" : "peer";
+    client.bindings.currentUserId = actor;
+    client.bindings.session = { user: { id: actor } };
+    client.bindings.pendingOperations = {
+      submitBatch: async (steps: any[]) => {
+        batches[index] = JSON.parse(JSON.stringify(steps));
+        return { status: 200 };
+      },
+    };
+    client.setChoreCompleted(index === 0 ? "chore" : "second", true);
+  }
+  assert.equal(batches[0][0].body.length, 1);
+  assert.equal(batches[1][0].body.length, 1);
+  let state: any;
+  const receipts = new Set<number>();
+  function commit(index: number) {
+    if (receipts.has(index)) return;
+    for (const step of batches[index]) {
+      if (step.name === "chores") {
+        for (const row of step.body) rows.set(row.id, row);
+      } else if (step.name === "household_states") state = step.body.state;
+      else assert.fail(`Unexpected collection ${step.name}`);
+    }
+    receipts.add(index);
+  }
+  order.forEach(commit);
+  assert([...rows.values()].every(row => row.completed), "both independent chore writes survive");
+  const balances = Object.fromEntries(state.roommates.map((member: any) => [member.id, member.points]));
+  assert.notDeepEqual(balances, { actor: 15, peer: 7 }, "KNOWN BUG: the last snapshot loses a different member's reward");
+  assert.deepEqual(balances, order[1] === 1 ? { actor: 10, peer: 7 } : { actor: 15, peer: 0 });
+  const saved = JSON.stringify(state);
+  order.forEach(commit);
+  assert.equal(JSON.stringify(state), saved, "operation receipts prevent replay but cannot recover a lost independent reward");
+  await tick();
+}
+console.log("Pre-migration race reproduced in both write orders; real server accounting coverage is in scripts/chores/test-points-concurrency.mjs.");

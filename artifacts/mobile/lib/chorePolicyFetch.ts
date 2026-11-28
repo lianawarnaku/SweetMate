@@ -7,6 +7,7 @@ export function createChorePolicyFetch(baseUrl: string, fetcher: typeof fetch = 
     const originalHeaders = typeof input === "object" && "headers" in input ? input.headers : undefined;
     const headers = new Headers(init?.headers ?? originalHeaders);
     headers.set("x-sweetmate-chore-policy", "single-obligation-v1");
+    headers.set("x-sweetmate-completion-policy", "completion-cas-v1");
     return fetcher(input, { ...init, headers });
   };
 }

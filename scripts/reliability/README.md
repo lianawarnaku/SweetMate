@@ -41,6 +41,25 @@ production-setting evidence, coverage and limits.
 
 ## Durable saves and process termination
 
+`node scripts/reliability/test-isolated-auth-realtime.mjs` creates an independent
+internal-only network and new PostgreSQL/Auth/PostgREST/Realtime/observer
+containers using installed images. It publishes no ports and copies no user data.
+It tests issued Auth tokens, refresh/sign-in during pause, canonical Realtime
+points/versions, outsider and revoked-member isolation, stale conflicts, stable
+HTTP receipt replay, signout and disposable deletion. Its companion
+`isolated-realtime-observer.mjs` runs inside that network with read-only source.
+It removes only its own resources. This tests actual local services, not Cloud
+configuration or native devices; see `docs/qa/isolated-auth-realtime-2026-11-28.md`.
+
+`node scripts/reliability/test-isolated-rest-safeguards.mjs` uses the already
+installed database/PostgREST images to create a separate internal-only network
+and disposable database/API containers. It applies migrations only to that new
+database, uses synthetic identities, and tests actual pause/conflict HTTP codes,
+permissions, staged guard activation and canonical complete/undo points. It
+publishes no ports, contacts no live API, downloads/builds nothing and removes
+only its own resources. Auth functions and extension scheduling are fixture
+substitutes; managed Auth/Realtime and phone acceptance remain separate.
+
 `node scripts/reliability/test-durable-termination.mjs` uses the named local QA
 Supabase stack, creates disposable accounts, runs each mutation through two
 SIGKILL checkpoints, checks receipt replay, and cleans up its fixtures. It must

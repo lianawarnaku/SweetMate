@@ -190,6 +190,7 @@ export interface Chore {
   materializationStartsOn?: string;
   recurrenceEndsOn?: string;
   completed: boolean;
+  completionRevision?: number;
   completedAt?: string;
   completedByUserId?: string;
   points: number;
@@ -814,6 +815,8 @@ function mergeVersionedShopping<T extends { id: string }>(
 }
 
 interface SharedHouseholdState {
+  /** Server-owned monotonic count of awarded/reversed score entries. */
+  chorePointsRevision?: number;
   roommates: Roommate[];
   chores: Chore[];
   expenses: Expense[];
@@ -2479,6 +2482,7 @@ export function AppProvider({
   }), [roommates, chores, expenses, shoppingLists, shoppingItems, shoppingSyncMeta, borrowItems, essentialOwned, essentialShortlistUpdatedBy, roommateStatuses, sleepStartedAt, choreChart, choreChartStartedAt, homeProfile, liveChart, customTasks, customTaskSyncMeta]);
 
   const latestSharedStateRef = useRef(sharedState);
+  const canonicalPointsRevisionRef = useRef({ scope: "", revision: -1 });
   latestSharedStateRef.current = sharedState;
   const chorePersistenceQueueRef = useRef<Promise<void>>(Promise.resolve());
   const persistedChoreRowsRef = useRef<Map<string, ChoreRow>>(new Map());
@@ -2542,7 +2546,17 @@ export function AppProvider({
       : false;
     const progressSaveOutstanding = saveFeedback.getSnapshot().scope === `${activeUserIdRef.current}:${activeSetupHouseholdRef.current}` &&
       saveFeedback.getSnapshot().issues.some(issue => issue.key === "household-state");
-    if (Array.isArray(next.roommates) && !hasNewerLocalChoreChange && !progressSaveOutstanding) {
+    const pointsScope = `${activeUserIdRef.current}:${activeSetupHouseholdRef.current}`;
+    const knownPointsRevision = canonicalPointsRevisionRef.current.scope === pointsScope
+      ? canonicalPointsRevisionRef.current.revision : -1;
+    const serverPoints = Number.isSafeInteger(next.chorePointsRevision) && next.chorePointsRevision! >= 0;
+    // Canonical server balances must not be discarded just because a stale
+    // whole-household save is pending. Older responses must not roll them back.
+    const acceptPoints = serverPoints
+      ? next.chorePointsRevision! >= knownPointsRevision
+      : knownPointsRevision < 0 && !hasNewerLocalChoreChange && !progressSaveOutstanding;
+    if (Array.isArray(next.roommates) && acceptPoints) {
+      if (serverPoints) canonicalPointsRevisionRef.current = { scope: pointsScope, revision: next.chorePointsRevision! };
       const snapshotById = new Map(next.roommates.map((member) => [member.id, member]));
       memberMetadataRef.current = snapshotById;
       setRoommates((activeMembers) =>
@@ -3864,7 +3878,7 @@ export function AppProvider({
 
     const nextChores = materializeRecurringOccurrences(
       choresRef.current.map(candidate => candidate.id === id ? {
-        ...candidate, completed,
+        ...candidate, completed, completionRevision: (candidate.completionRevision ?? 0) + 1,
         completedAt: completed ? completedAt : undefined,
         completedByUserId: completed ? currentUserId : undefined,
         nextOccurrenceId: undefined, updatedAt: completedAt,

@@ -1,4 +1,5 @@
 /** Write-ahead journal. Contains app data, never authorization headers or auth credentials. */
+import type { JournalCoordination } from "./journalCoordination";
 export type OperationRequest = {
   name: string;
   method: string;
@@ -16,6 +17,9 @@ export type PendingOperation = {
   scope: string;
   fingerprint: string;
   rejected?: boolean;
+  conflict?: boolean;
+  response?: OperationResponse;
+  resolved?: boolean;
 };
 type Storage = {
   getItem(key: string): Promise<string | null>;
@@ -30,7 +34,8 @@ export class PendingOperationError extends Error {
     );
   }
 }
-function resource(request: OperationRequest) {
+function resource(request: OperationRequest): string {
+  if (request.name === "batch" && Array.isArray(request.body)) return "batch:" + request.body.map(resource).sort().join(";");
   const body = request.body as Record<string, unknown> | null;
   const rows = Array.isArray(body) ? body : [body];
   const ids = rows.flatMap((row) =>
@@ -78,6 +83,18 @@ const fingerprint = (request: OperationRequest) =>
   JSON.stringify(request, (key, value) =>
     key === "updated_at" || key === "updatedAt" ? undefined : value,
   );
+function choreResources(request: OperationRequest): string[] {
+  if (request.name === "batch" && Array.isArray(request.body)) return request.body.flatMap(choreResources);
+  if (request.name !== "chores") return [];
+  const body = Array.isArray(request.body) ? request.body : [request.body];
+  const ids = body.flatMap(row => typeof row?.id === "string" ? [row.id] : []);
+  if (ids.length) return ids.map(id => `chores:${id}`);
+  return resource(request).slice("chores:".length).split("|").map(id => `chores:${id}`);
+}
+function completionConflict(response: OperationResponse) {
+  const data = response.data as { code?: string; details?: string } | null;
+  return response.status === 409 && data?.code === "PT409" && data.details === "SM_CHORE_CONFLICT";
+}
 export class DurableOperations {
   private tail: Promise<unknown> = Promise.resolve();
   private entries: PendingOperation[] = [];
@@ -87,15 +104,27 @@ export class DurableOperations {
     userId: string;
     storageKey?: string;
     storage: Storage;
+    coordination?: JournalCoordination;
     makeId(): string;
     send(operation: PendingOperation): Promise<OperationResponse>;
     changed(operations: readonly PendingOperation[], saving: boolean): void;
   };
   constructor(options: DurableOperations["options"]) {
     this.options = options;
+    this.unsubscribe = options.coordination?.subscribe?.(this.key, () => {
+      if (this.active) void this.serial(() => this.load()).catch(() => {});
+    });
   }
+  private unsubscribe?: () => void;
+  private get key() { return this.options.storageKey ?? operationStorageKey(this.options.userId); }
   private serial<T>(work: () => Promise<T>) {
-    const result = this.tail.then(work, work);
+    const locked = () => this.options.coordination
+      ? this.options.coordination.exclusive(`${this.key}:storage`, async () => {
+        this.loaded = false;
+        await this.load();
+        return work();
+      }) : work();
+    const result = this.tail.then(locked, locked);
     this.tail = result.catch(() => {});
     return result;
   }
@@ -116,6 +145,9 @@ export class DurableOperations {
             typeof op.scope !== "string" ||
             !op.scope.startsWith(`${this.options.userId}:`) ||
             typeof op.fingerprint !== "string" ||
+            [op.rejected, op.conflict, op.resolved].some(value => value !== undefined && typeof value !== "boolean") ||
+            (op.resolved === true && op.rejected !== true) ||
+            (op.response !== undefined && (!op.response || !Number.isInteger(op.response.status) || !("data" in op.response))) ||
             !op.request ||
             !Array.isArray(op.request.query) ||
             typeof op.request.name !== "string" ||
@@ -126,12 +158,12 @@ export class DurableOperations {
           "Saved changes could not be read. They remain on this device.",
         );
       this.entries = value.operations;
-    }
+    } else this.entries = [];
     this.loaded = true;
     this.publish();
   }
   private publish() {
-    if (this.active) this.options.changed(this.entries, this.saving);
+    if (this.active) this.options.changed(this.entries.filter(entry => !entry.resolved), this.saving);
   }
   private async persist(next: PendingOperation[]) {
     // Never send before storage confirms, and never discard before its removal is durable.
@@ -147,8 +179,12 @@ export class DurableOperations {
     retryRejected: boolean,
     outcomes = new Map<string, OperationResponse>(),
   ) {
-    for (const operation of [...this.entries]) {
+    for (const queued of [...this.entries]) {
+      const operation = this.entries.find(entry => entry.id === queued.id);
+      if (!operation) continue;
       if (!this.active) return outcomes;
+      if (operation.resolved) continue;
+      if (operation.conflict) continue; // Retry refreshes; it never rebases a rejected intent.
       if (operation.rejected && !retryRejected) continue;
       let response: OperationResponse;
       try {
@@ -167,16 +203,22 @@ export class DurableOperations {
         );
         outcomes.set(operation.id, response);
         this.results.set(operation.id, response);
-      } else if (
+      } else if (completionConflict(response) || (
         response.status >= 400 &&
         response.status < 500 &&
         ![401, 408, 409, 429].includes(response.status)
-      ) {
+      )) {
+        const conflict = completionConflict(response);
+        const resources = choreResources(operation.request);
         await this.serial(() =>
           this.persist(
-            this.entries.map((entry) =>
-              entry.id === operation.id ? { ...entry, rejected: true } : entry,
-            ),
+            this.entries.map((entry, index, entries) => {
+              const dependent = conflict && entry.scope === operation.scope && index >= entries.findIndex(value => value.id === operation.id) &&
+                choreResources(entry.request).some(value => resources.includes(value));
+              return entry.id === operation.id || dependent
+                ? { ...entry, rejected: true, ...(conflict ? { conflict: true } : {}), response }
+                : entry;
+            }),
           ),
         );
         outcomes.set(operation.id, response);
@@ -192,6 +234,8 @@ export class DurableOperations {
     request: OperationRequest,
     scope: string,
   ): Promise<{ send: () => Promise<OperationResponse> }> {
+    // Capture action-time content before waiting for either tab's storage lock.
+    request = JSON.parse(JSON.stringify(request));
     // Append separately from network draining: a second tap must reach disk even while an earlier request is stalled.
     const appended = this.serial(async () => {
       await this.load();
@@ -201,16 +245,18 @@ export class DurableOperations {
       const signature = fingerprint(request);
       const last = this.entries.at(-1);
       const existing =
-        last?.scope === scope && last.fingerprint === signature
+        !last?.resolved && last?.scope === scope && last.fingerprint === signature
           ? last
           : undefined;
       if (existing) {
+        if (existing.conflict) throw new Error("This chore changed on another device. Refresh it before choosing complete or undo again.");
         if (existing.rejected)
           await this.persist(
             this.entries.map((entry) =>
               entry.id === existing.id ? { ...entry, rejected: false } : entry,
             ),
           );
+        this.prepared.set(existing.id, existing);
         return existing.id;
       }
       const entry = {
@@ -220,16 +266,11 @@ export class DurableOperations {
         fingerprint: signature,
       };
       await this.persist([
-        ...this.entries.filter(
-          (old) =>
-            !(
-              old.rejected &&
-              old.scope === scope &&
-              resource(old.request) === resource(request)
-            ),
-        ),
+        ...this.entries.map(old => old.rejected && old.scope === scope && resource(old.request) === resource(request)
+          ? { ...old, resolved: true } : old),
         entry,
       ]);
+      this.prepared.set(entry.id, entry);
       return entry.id;
     });
     return appended.then((id) => ({ send: () => this.flush(id) }));
@@ -245,6 +286,8 @@ export class DurableOperations {
     const work = async () => {
       // Include all append jobs accepted before this send begins.
       await this.tail;
+      if (this.options.coordination) await this.serial(() => this.load());
+      if (!this.active) throw new PendingOperationError();
       this.saving = true;
       this.publish();
       let outcomes: Map<string, OperationResponse>;
@@ -261,13 +304,26 @@ export class DurableOperations {
       // so re-read the server receipt using the captured request rather than inventing a success result.
       const result = this.results.get(id);
       if (result) return result;
+      const rejected = this.entries.find(entry => entry.id === id && entry.rejected);
+      if (rejected?.response) return rejected.response;
+      // Another tab may have drained our request. Read its stable receipt with
+      // the original ID/request rather than inventing a successful response.
+      const prepared = this.prepared.get(id);
+      if (prepared && this.active && !this.entries.some(entry => entry.id === id)) {
+        const receipt = await this.options.send(prepared);
+        this.results.set(id, receipt);
+        return receipt;
+      }
       throw new PendingOperationError();
     };
-    const result = this.network.then(work, work);
+    const locked = () => this.options.coordination
+      ? this.options.coordination.exclusive(`${this.key}:network`, work) : work();
+    const result = this.network.then(locked, locked);
     this.network = result.catch(() => {});
     return result;
   }
   private results = new Map<string, OperationResponse>();
+  private prepared = new Map<string, PendingOperation>();
   async initialize() {
     await this.serial(() => this.load());
     await this.flush();
@@ -278,8 +334,9 @@ export class DurableOperations {
   }
   dispose() {
     this.active = false;
+    this.unsubscribe?.();
   }
   get pending() {
-    return this.entries;
+    return this.entries.filter(entry => !entry.resolved);
   }
 }

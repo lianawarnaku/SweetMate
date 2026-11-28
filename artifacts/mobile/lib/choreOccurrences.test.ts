@@ -64,6 +64,10 @@ const recurring: Chore = {
   initialDueDate: due,
   occurrenceIndex: 0,
 };
+const versionedOccurrence = { ...recurring, completed: true, completionRevision: 7, completedAt: new Date(2026, 6, 27, 12).toISOString() };
+const versionedSeries = materializeRecurringOccurrences([versionedOccurrence], new Date(2026, 6, 28, 12));
+assert(versionedSeries.some(chore => !chore.completed && !chore.skippedAt && chore.completionRevision === 0), "a new recurring occurrence must start its own completion version at zero");
+assert(versionedSeries.find(chore => chore.id === versionedOccurrence.id)?.completionRevision === 7, "materialization must preserve the completed occurrence's version");
 const materialized = materializeRecurringOccurrences(
   [recurring],
   new Date(2026, 6, 29, 12),

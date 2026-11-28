@@ -52,6 +52,7 @@ const live = fixture(), applyingRemoteRef = { current: true };
 const emptyShopping = { listVersions: {}, itemVersions: {}, deletedLists: {}, deletedItems: {} };
 const exports: any = {};
 const bindings: any = { exports, saveFeedback, activeUserIdRef: { current: "actor" }, activeSetupHouseholdRef: { current: "home" }, customTasks: [], prepareItemNameAnalytics: () => () => 0, applyingRemoteRef, makeId: () => "real-context-task", mutateCustomTask: (id: string, value: any) => live.render().mutate(id, value),
+  canonicalPointsRevisionRef: { current: { scope: "", revision: -1 } },
   applyRemoteCustomTasks: (items: any, meta: any) => live.render().applyRemote(items, meta),
   choresTableReadyRef: { current: true }, choresRef: { current: [] }, shoppingSyncMetaRef: { current: emptyShopping }, EMPTY_SHOPPING_SYNC_META: emptyShopping,
   shoppingListsTableReadyRef: { current: true }, shoppingItemsTableReadyRef: { current: true }, sharedBorrowTableReadyRef: { current: true }, setShoppingSyncMeta: () => {} };

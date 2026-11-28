@@ -33,6 +33,7 @@ export type ChoreRow = {
   materialization_starts_on: string | null;
   recurrence_ends_on: string | null;
   completed: boolean;
+  completion_revision?: number;
   completed_at: string | null;
   completed_by_user_id: string | null;
   points: number;
@@ -79,6 +80,7 @@ export function choreToRow(chore: Chore): ChoreRow | null {
     materialization_starts_on: chore.materializationStartsOn ?? null,
     recurrence_ends_on: chore.recurrenceEndsOn ?? null,
     completed: chore.completed,
+    ...(chore.completionRevision !== undefined ? { completion_revision: chore.completionRevision } : {}),
     completed_at: chore.completedAt ?? null,
     completed_by_user_id: chore.completedByUserId ?? null,
     points: chore.points,
@@ -129,6 +131,7 @@ export function rowToChore(row: ChoreRow): Chore {
     materializationStartsOn: row.materialization_starts_on ?? undefined,
     recurrenceEndsOn: row.recurrence_ends_on ?? undefined,
     completed: row.completed,
+    ...(row.completion_revision !== undefined ? { completionRevision: row.completion_revision } : {}),
     completedAt: row.completed_at ?? undefined,
     completedByUserId: row.completed_by_user_id ?? undefined,
     points: row.points,

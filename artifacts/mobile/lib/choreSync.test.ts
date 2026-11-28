@@ -14,6 +14,10 @@ const base: Chore = {
   createdAt: "2026-08-27T12:00:00.000Z", updatedAt: "2026-08-27T12:00:00.000Z",
 };
 const future = { ...base, id: "series-1:1", scheduledDate: "2026-08-28", occurrenceIndex: 1 };
+const localRevision = [{ ...base, completionRevision: 2 }];
+const revised = applyChoreRowEvent(localRevision, "UPDATE", choreToRow({ ...base, completed: true, completionRevision: 3, updatedAt: "2026-08-26T12:00:00Z" })!);
+assert(revised[0].completionRevision === 3 && revised[0].completed, "newer completion revision must win even with an older device timestamp");
+assert(applyChoreRowEvent(revised, "UPDATE", choreToRow({ ...base, completionRevision: 2, updatedAt: "2026-08-29T12:00:00Z" })!) === revised, "clock-skewed stale completion events cannot overwrite a newer cycle");
 const unrelated = { ...base, id: "one-off", recurring: undefined, recurrenceSeriesId: undefined };
 
 const occurrence = planChoreSync([future, unrelated], new Set([base.id, future.id, unrelated.id]));
