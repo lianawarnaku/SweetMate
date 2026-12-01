@@ -125,6 +125,8 @@ for (const name of ["household_members", "households"]) {
   assert.equal((await app.fetch(`https://local.invalid/rest/v1/${name}?select=id`)).status, 200,
     "pending household edits must not block account membership discovery");
 }
+assert.equal((await app.fetch("https://local.invalid/rest/v1/rpc/get_notification_preferences", post({}))).status, 200,
+  "notification preferences do not wait behind unrelated household pending saves");
 assert.deepEqual(disk, routingDisk, "routing reads preserve every saved operation");
 assert.equal(app.pending[0].id, original);
 assert.equal((await app.fetch("https://local.invalid/rest/v1/household_states")).status, 503,

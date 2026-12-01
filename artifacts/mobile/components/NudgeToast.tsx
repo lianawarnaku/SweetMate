@@ -1,7 +1,12 @@
+import { expenseRemainingCents } from "@/lib/expensePolicy";
+import { router } from "expo-router";
+import { useNotificationPreferences } from "@/lib/notificationPreferences";
+import { nudgeAlertAllowed } from "@/lib/notificationPolicy";
 import { Feather } from "@expo/vector-icons";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
+  AppState,
   Animated,
   PanResponder,
   Platform,
@@ -14,25 +19,40 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTheme } from "@/constants/colors";
 import { useAppContextSelector } from "@/context/AppContext";
-import { shouldDismissNudge, visibleNudges } from "@/lib/nudgeDisplay";
+import { shouldDismissNudge, visibleNudges, nextNudgePopup } from "@/lib/nudgeDisplay";
 import { reportRuntimeError } from "@/lib/runtimeDiagnostics";
 
 export function NudgeToast() {
   const colors = useTheme();
   const insets = useSafeAreaInsets();
-  const { currentUserId, nudges, nudgesReady, acknowledgeNudge, dismissNudge } =
+  const { currentUserId, householdId, expenses, expenseSync, nudges, nudgesReady, acknowledgeNudge, dismissNudge } =
     useAppContextSelector((context) => ({
       currentUserId: context.currentUserId,
+      householdId: context.householdId,
+      expenses: context.expenses,
+      expenseSync: context.expenseSync,
       nudges: context.nudges,
       nudgesReady: context.nudgesReady,
       acknowledgeNudge: context.acknowledgeNudge,
       dismissNudge: context.dismissNudge,
     }));
+  const notificationState = useNotificationPreferences();
+  const scope = `${currentUserId}:${householdId}`;
+  const [presented, setPresented] = useState<{ scope: string; id?: string }>({ scope: "" });
+  const [clock, setClock] = useState(Date.now());
+  useEffect(() => { const timer = setInterval(() => setClock(Date.now()), 60000); const listener = AppState.addEventListener("change", state => { if (state === "active") setClock(Date.now()); }); return () => { clearInterval(timer); listener.remove(); }; }, []);
   const queue = useMemo(
-    () => visibleNudges(nudges, currentUserId),
-    [currentUserId, nudges],
+    () => notificationState.ready ? visibleNudges(nudges, currentUserId).filter(n => {
+      if (!nudgeAlertAllowed(notificationState.preferences, Boolean(n.expenseId), new Date(clock))) return false;
+      if (!n.expenseId) return true;
+      const expense = expenses.find(e => e.id === n.expenseId);
+      return expenseSync.ready && expense && !expense.settled && !expense.voidedAt && expenseRemainingCents(expense, currentUserId) > 0;
+    }) : [],
+    [currentUserId, nudges, notificationState.ready, notificationState.preferences, clock, expenses, expenseSync.ready],
   );
-  const current = queue[0];
+  const current = nextNudgePopup(queue, currentUserId, presented.scope === scope ? presented.id : undefined, notificationState.openedNudges);
+  useEffect(() => { setPresented({ scope, id: current?.id }); }, [scope, current?.id]);
+  const waitingCount = queue.filter(n => !n.seen && n.id !== current?.id && !notificationState.openedNudges.includes(n.id)).length;
   const translateX = useRef(new Animated.Value(0)).current;
   const dismissingRef = useRef(false);
   const [dismissingId, setDismissingId] = useState<string | null>(null);
@@ -137,8 +157,9 @@ export function NudgeToast() {
         </Text>
         <Text style={[styles.copy, { color: colors.background }]}>
           Someone in your Sweet sent you a reminder.
-          {queue.length > 1 ? ` ${queue.length - 1} more waiting.` : ""}
+          {waitingCount > 0 ? ` ${waitingCount} more waiting.` : ""}
         </Text>
+        {current.expenseId ? <Pressable accessibilityRole="button" accessibilityLabel="View nudged expense" style={{ minHeight: 44, justifyContent: "center" }} onPress={() => router.push({ pathname: "/(tabs)/expenses", params: { expenseId: current.expenseId, ...(householdId ? { householdId } : {}) } })}><Text style={{ color: colors.background, fontFamily: "Inter_600SemiBold" }}>View expense</Text></Pressable> : null}
         {error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: colors.destructive }]}>{error}</Text> : null}
       </View>
       <Pressable

@@ -55,6 +55,7 @@ const EDGE_MUTATIONS = [
   "calendar/disconnect",
 ];
 const BYPASS_RPCS = [
+  "initialize_notification_preferences", "acknowledge_received_nudge", "record_notification_permission", "get_notification_preferences", "set_notification_preferences", "get_household_notification_status", "send_expense_nudge",
   "mutate_expense",
   "register_push_device",
   "unregister_push_device",
@@ -344,8 +345,9 @@ export function createDurableMutationFetch(options: {
     // for the journal here can strand startup behind the very save it must show.
     // Keep RLS/auth headers and errors unchanged; mutations and content reads
     // still use the normal journal/recovery barriers below.
-    if (["GET", "HEAD"].includes(method) && !rpc &&
-        ["household_members", "households"].includes(name)) {
+    if ((["GET", "HEAD"].includes(method) && !rpc &&
+        ["household_members", "households"].includes(name)) ||
+        (rpc && method === "POST" && ["initialize_notification_preferences", "acknowledge_received_nudge", "get_notification_preferences", "set_notification_preferences", "get_household_notification_status", "record_notification_permission"].includes(name))) {
       return options.fetcher(input, init);
     }
     if (

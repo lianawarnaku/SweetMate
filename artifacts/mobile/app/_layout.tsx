@@ -139,7 +139,7 @@ export default function RootLayout() {
                     >
                       <>
                         <HouseholdSetupRouteGuard />
-                        <PushNotificationManager userId={session?.user.id ?? null} />
+                        <PushNotificationManager userId={session?.user.id ?? null} promptReady={!launching} />
                         <Stack
                           screenOptions={{
                             headerShown: false,

@@ -225,6 +225,21 @@ export default function PrivacyPage() {
           published and the app offers the separate choice.
         </p>
 
+        <h2>Nudge notification preferences and household status</h2>
+        <p>
+          Optional phone alerts are sent only when another household member nudges
+          you about a chore or an outstanding shared expense. You control chore
+          and expense alerts, the nudge-alert switch, and quiet hours. Declining
+          phone permission does not stop you from using SweetMate or viewing
+          nudges in the app. We store notification preferences, device push tokens,
+          and the last permission status reported when the app checks your device.
+          Active members of your household can see a limited on, off, or not-confirmed
+          alert-status summary to encourage enabling nudges. They cannot see your
+          device tokens or detailed device settings. This summary reflects the last
+          check, not guaranteed delivery or whether you have read a notification.
+          Device records and preferences are removed with account deletion.
+        </p>
+
         <h2>Service providers and website requests</h2>
         <p>
           Supabase provides authentication, database, and realtime services.
@@ -232,7 +247,7 @@ export default function PrivacyPage() {
           supports app delivery, updates, and optional push notifications, with
           Apple or Google providing device notification delivery. Device push
           tokens are used for notification delivery; nudge push content does not
-          include chore text or the sender’s identity. PostHog and Sentry support
+          include chore text, expense descriptions, amounts, or the sender’s identity. PostHog and Sentry support
           the optional telemetry described above. Cloudflare and the website
           hosting infrastructure process web requests and related technical data,
           such as IP addresses, browser details, and security cookies, to deliver

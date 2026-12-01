@@ -167,6 +167,7 @@ export default function AlertsScreen() {
                   onPress={() => {
                     markAlertRead(feedItem.id);
                     if (feedItem.alert.type === "nudge") {
+                      if (feedItem.alert.relatedEntityType === "expense" && feedItem.alert.relatedEntityId) router.push({ pathname: "/(tabs)/expenses", params: { expenseId: feedItem.alert.relatedEntityId } });
                       const nudgeId = feedItem.alert.id.replace(/^nudge:/, "");
                       void acknowledgeNudge(nudgeId).catch(() => {
                         hapticError();

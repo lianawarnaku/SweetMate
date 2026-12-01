@@ -1,3 +1,4 @@
+import { ExpenseNudgeActions } from "@/components/ExpenseNudgeActions";
 import { useModalDismissal } from "@/hooks/useModalDismissal";
 import { KEYBOARD_BEHAVIOR } from "@/lib/keyboard";
 import { Feather } from "@expo/vector-icons";
@@ -126,6 +127,7 @@ export default function ExpensesScreen() {
   const { height: windowHeight } = useWindowDimensions();
   const { scrollBottomPadding } = useFloatingActionMetrics();
   const {
+    householdId,
     roommates,
     expenses,
     addExpense,
@@ -149,6 +151,7 @@ export default function ExpensesScreen() {
     canEditExpense,
     canManageExpense,
   } = useAppContextSelector((context) => ({
+    householdId: context.householdId,
     roommates: context.roommates,
     expenses: context.expenses,
     addExpense: context.addExpense,
@@ -595,6 +598,18 @@ export default function ExpensesScreen() {
     setRecoveryWarning(null);
   };
 
+  const nudgeRoute = useLocalSearchParams<{ expenseId?: string; householdId?: string }>();
+  const handledNudgeExpense = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const id = nudgeRoute.expenseId;
+    if (!id) { handledNudgeExpense.current = undefined; return; }
+    if ((nudgeRoute.householdId && nudgeRoute.householdId !== householdId) || !expenseSync.ready || handledNudgeExpense.current === id) return;
+    handledNudgeExpense.current = id;
+    if (expenses.some(expense => expense.id === id)) openDetails(id);
+    else setActionError("This expense is no longer available in this household.");
+    router.setParams({ expenseId: undefined, householdId: undefined });
+  }, [nudgeRoute.expenseId, nudgeRoute.householdId, householdId, expenseSync.ready, expenses]);
+
   // Home's quick-add menu navigates here with a fresh `add` token to open the form.
   const { add: addToken } = useLocalSearchParams<{ add?: string }>();
   useEffect(() => {
@@ -972,6 +987,7 @@ export default function ExpensesScreen() {
                       </View>
                     </View>
                     <View style={styles.expRight}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                       <CompletionText
                         completed={item.settled}
                         containerStyle={{ alignSelf: "flex-end", maxWidth: "100%" }}
@@ -982,6 +998,8 @@ export default function ExpensesScreen() {
                       >
                         {personalLabel}
                       </CompletionText>
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`More actions for ${item.title}`} hitSlop={8} style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", alignSelf: "flex-end" }} onPress={event => { event.stopPropagation(); openDetails(item.id); }}><Feather name="more-horizontal" size={20} color={colors.mutedForeground} /></TouchableOpacity>
+                      </View>
                       <Text style={[styles.householdTotal, { color: colors.mutedForeground }]}>Household total ${item.amount.toFixed(2)}</Text>
                       {canManageExpense(item) && !item.settled ? (
                         <View style={styles.expActions}>
@@ -1204,6 +1222,7 @@ export default function ExpensesScreen() {
                       </View>
                     ) : (
                       <View style={styles.detailPayerActions}>
+                        <ExpenseNudgeActions key={detailExp.id} expense={detailExp} disabled={disabled} />
                         {!detailExp.voidedAt && canEditExpense(detailExp) ? <TouchableOpacity disabled={disabled} accessibilityRole="button" style={[styles.detailActionBtn, { backgroundColor: colors.primary + "14", borderColor: colors.primary + "30", opacity: disabled ? 0.45 : 1 }]} onPress={() => { pendingEditRef.current = detailExp; closeDetails(); }}><Feather name="edit-2" size={14} color={colors.primary} /><Text style={[styles.detailActionBtnText, { color: colors.primary }]}>Edit</Text></TouchableOpacity> : null}
                         {!detailExp.voidedAt && iAmOwer && myPaid > 0 && !detailExp.manuallySettled ? <TouchableOpacity disabled={disabled} accessibilityRole="button" style={[styles.detailActionBtn, { borderColor: colors.border, opacity: disabled ? 0.45 : 1 }]} onPress={() => requestExpenseAction(detailExp, "undo", latestOwnPayment?.id)}><Feather name="rotate-ccw" size={14} color={colors.primary} /><Text style={[styles.detailActionBtnText, { color: colors.primary }]}>Reverse latest repayment</Text></TouchableOpacity> : null}
                         {canManageExpense(detailExp) ? <>

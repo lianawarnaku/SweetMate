@@ -1,3 +1,4 @@
+import { NotificationPreferencesPanel, MemberNotificationBell, useMemberNotificationStatuses } from "@/components/NotificationControls";
 import { HouseholdInvitationControls } from "@/components/HouseholdInvitationControls";
 import { backWithFallback } from "@/lib/navigation";
 import { ChangePasswordSection } from "@/components/PasswordRecoveryScreen";
@@ -356,6 +357,7 @@ export default function SettingsScreen() {
     }
   };
 
+  const notificationStatuses = useMemberNotificationStatuses(householdId);
   const collapseHouseholdSection = Boolean(householdId) && planningStatus.setupReady && planningStatus.setupComplete;
   const householdCard = (
     <View
@@ -432,8 +434,7 @@ export default function SettingsScreen() {
         />
       </View>
       {isHost && householdId ? <HouseholdInvitationControls householdId={householdId} userId={currentUserId} onChanged={refreshHousehold} /> : null}
-      {isHost &&
-      roommates.some((roommate) => roommate.id !== currentUserId) ? (
+      {roommates.length > 0 ? (
         <View
           style={[
             styles.memberManagement,
@@ -448,8 +449,8 @@ export default function SettingsScreen() {
           >
             HOUSEHOLD MEMBERS
           </Text>
+          <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>Enable nudge alerts so your Sweetmates can reach you. Bells show the last checked device status; phone-setting changes sync when SweetMate opens.</Text>
           {roommates
-            .filter((roommate) => roommate.id !== currentUserId)
             .map((roommate) => (
               <View key={roommate.id} style={styles.memberManagementRow}>
                 <RoommateAvatar
@@ -466,8 +467,9 @@ export default function SettingsScreen() {
                 >
                   {roommate.name}
                 </Text>
-                <Text style={[styles.memberRole, { color: colors.mutedForeground }]}>Member</Text>
-                <TouchableOpacity
+                <MemberNotificationBell status={notificationStatuses[roommate.id]} />
+                <Text style={[styles.memberRole, { color: colors.mutedForeground }]}>{roommate.id === currentUserId ? "You" : roommate.role === "owner" ? "Owner" : "Member"}</Text>
+                {isHost && roommate.id !== currentUserId ? <TouchableOpacity
                   onPress={() =>
                     confirmRemoveRoommate(roommate.id, roommate.name)
                   }
@@ -497,7 +499,7 @@ export default function SettingsScreen() {
                       ? "Removing…"
                       : "Remove"}
                   </Text>
-                </TouchableOpacity>
+                </TouchableOpacity> : null}
               </View>
             ))}
         </View>
@@ -1046,6 +1048,7 @@ export default function SettingsScreen() {
             </View>
           </View>
 
+          {session?.user.id ? <NotificationPreferencesPanel /> : null}
           {session?.user.id ? <ChangePasswordSection key={`password-security:${session.user.id}`} userId={session.user.id} email={session.user.email ?? ""} /> : null}
 
           {collapseHouseholdSection && householdSection}

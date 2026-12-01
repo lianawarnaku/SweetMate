@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { shouldDismissNudge, visibleNudges } from "./nudgeDisplay.ts";
+import { shouldDismissNudge, visibleNudges, nextNudgePopup } from "./nudgeDisplay.ts";
 
 const nudges = [
   { id: "new", toRoommateId: "user-b", sentAt: "2028-01-03T00:00:00Z" },
@@ -66,3 +66,8 @@ assert.match(
   /create policy "recipients can update nudges"[\s\S]*to_member_id = auth\.uid\(\)/,
   "only the recipient may persist nudge dismissal",
 );
+
+const acknowledged = [{ ...nudges[3], seen: true }];
+assert.equal(nextNudgePopup(acknowledged,"user-b"),undefined,"seen nudges do not pop again after reopening");
+assert.equal(nextNudgePopup(acknowledged,"user-b","old")?.id,"old","acknowledgement does not immediately remove a toast already being shown");
+assert.equal(nextNudgePopup(acknowledged,"user-b","old",["old"]),undefined,"a tapped system notification never creates another in-app popup");

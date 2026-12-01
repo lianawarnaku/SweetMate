@@ -1,2 +1,7 @@
-/** Web uses in-app nudges. Native implementation registers iOS push only; Android keeps in-app nudges. */
-export function PushNotificationManager({ userId }: { userId: string | null }) { return null; }
+import { useEffect } from "react";
+import { notificationPreferences } from "@/lib/notificationPreferences";
+/** Web keeps in-app nudges, without asking for device push permission. */
+export function PushNotificationManager({ userId }: { userId: string | null; promptReady?: boolean }) {
+ useEffect(() => { void notificationPreferences.setUser(userId).then(() => notificationPreferences.setPermission("unavailable")); }, [userId]);
+ return null;
+}

@@ -28,10 +28,19 @@ export async function processNudgePush(admin: SupabaseClient, accessToken?: stri
     let outcome;
     try {
       const receipt = job.state === "receipt";
+      if (!receipt) {
+        const { data: permitted, error } = await admin.rpc("may_send_nudge_push", { p_delivery: job.id, p_claim: job.claim_id });
+        if (error) throw new Error("push_authorization_failed");
+        if (!permitted) {
+          const { error: deferError } = await admin.from("nudge_push_deliveries").update({ locked_until: null, claim_id: null, next_attempt_at: new Date(Date.now() + 300000).toISOString() }).eq("id", job.id).eq("claim_id", job.claim_id);
+          if (deferError) throw new Error("push_deferral_failed");
+          continue;
+        }
+      }
       const response = await request(`https://exp.host/--/api/v2/push/${receipt ? "getReceipts" : "send"}`, {
         method: "POST", headers, signal: AbortSignal.timeout(10000),
         body: JSON.stringify(receipt ? { ids: [job.ticket_id] } : [{
-          to: job.expo_token, title: "A friendly nudge", body: "A Sweetmate sent you a chore reminder. Open SweetMate to see it.",
+          to: job.expo_token, title: "A friendly nudge", body: "A Sweetmate sent you a reminder. Open SweetMate to see it.",
           sound: "default", channelId: "nudges", ttl: 3600,
           data: { type: "nudge", nudgeId: job.nudge_id },
         }]),

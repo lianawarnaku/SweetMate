@@ -402,6 +402,7 @@ export interface Nudge {
   id: string;
   toRoommateId: string;
   choreId: string;
+  expenseId?: string;
   sentAt: string;
   seen: boolean;
   seenAt?: string;
@@ -2314,13 +2315,13 @@ export function AppProvider({
         return {
           id: `nudge:${nudge.id}`,
           type: "nudge",
-          title: "You received a nudge",
-          message: chore
+          title: nudge.expenseId ? "You received an expense nudge" : "You received a nudge",
+          message: nudge.expenseId ? "Someone in your Sweet sent you a reminder about a shared expense." : chore
             ? `Someone in your Sweet sent you a reminder about “${chore.title}”.`
             : "Someone in your Sweet sent you a reminder.",
           createdAt: nudge.sentAt,
-          relatedEntityId: nudge.choreId,
-          relatedEntityType: "chore",
+          relatedEntityId: nudge.expenseId ?? nudge.choreId,
+          relatedEntityType: nudge.expenseId ? "expense" : "chore",
           deduplicationKey: `nudge:${householdId}:${currentUserId}:${nudge.id}`,
           recipientId: currentUserId,
           severity: "info",
@@ -3355,19 +3356,18 @@ export function AppProvider({
     const refreshNudges = async () => {
       const { data, error } = await fetchAllRows(() => supabase
         .from("nudges")
-        .select("id, to_member_id, chore_id, sent_at, seen, seen_at, dismissed_at")
+        .select("id, to_member_id, chore_id, expense_id, sent_at, seen, seen_at, dismissed_at")
         .eq("household_id", householdId)
         .is("dismissed_at", null), [{ column: "sent_at", ascending: false }, { column: "id", ascending: false }], { isCurrent: () => active });
       if (!active) return;
       if (error) {
-        // Allow the app to remain usable while the additive `seen` migration
-        // is being rolled out. The fallback can be removed after every
-        // environment has 202607240001.
+        // Preserve the chore inbox and its read/dismiss state until the
+        // additive expense target column has been installed.
         if (error.code === "42703") {
           const legacyResult = await fetchAllRows(() => supabase
             .from("nudges")
-            .select("id, to_member_id, chore_id, sent_at")
-            .eq("household_id", householdId), [{ column: "sent_at", ascending: false }, { column: "id", ascending: false }], { isCurrent: () => active });
+            .select("id, to_member_id, chore_id, sent_at, seen, seen_at, dismissed_at")
+            .eq("household_id", householdId).is("dismissed_at", null), [{ column: "sent_at", ascending: false }, { column: "id", ascending: false }], { isCurrent: () => active });
           if (!active) return;
           if (legacyResult.error) {
             reportSupabaseError("load legacy household nudges", legacyResult.error, { householdId });
@@ -3378,7 +3378,9 @@ export function AppProvider({
             toRoommateId: row.to_member_id,
             choreId: row.chore_id,
             sentAt: row.sent_at,
-            seen: false,
+            seen: row.seen ?? false,
+            seenAt: row.seen_at ?? undefined,
+            dismissedAt: row.dismissed_at ?? undefined,
           })));
           setNudgesReady(true);
           return;
@@ -3389,7 +3391,8 @@ export function AppProvider({
       setNudges((data ?? []).map((row) => ({
         id: row.id,
         toRoommateId: row.to_member_id,
-        choreId: row.chore_id,
+        choreId: row.chore_id ?? "",
+        expenseId: row.expense_id ?? undefined,
         sentAt: row.sent_at,
         seen: row.seen,
         seenAt: row.seen_at ?? undefined,

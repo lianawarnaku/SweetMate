@@ -37,3 +37,13 @@ export async function signOutWithPushCleanup() {
   try { await unregisterPushDevice(); return await supabase.auth.signOut(); }
   finally { signingOut = false; }
 }
+
+/** Reports only the owner's OS decision; no device/token details are shared. */
+export async function recordNotificationPermission(userId: string, permission: string) {
+ return serialize(async () => {
+  const session = (await supabase.auth.getSession()).data.session;
+  if (signingOut || session?.user.id !== userId) return;
+  const { error } = await supabase.rpc("record_notification_permission", { p_installation_id: await pushInstallationId(), p_permission: permission });
+  if (error) throw error;
+ });
+}

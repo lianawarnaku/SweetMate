@@ -29,3 +29,10 @@ export function shouldDismissNudge(translationX: number, velocityX: number) {
     Math.abs(velocityX) >= NUDGE_DISMISS_VELOCITY
   );
 }
+
+/** Hold a currently shown toast through its seen acknowledgement, but don't
+ * pop it again on the next launch or after its system notification was opened. */
+export function nextNudgePopup<T extends DisplayNudge & { seen?: boolean }>(nudges: readonly T[], recipientId: string, currentId?: string, openedIds: readonly string[] = []): T | undefined {
+ const available = visibleNudges(nudges, recipientId).filter(n => !openedIds.includes(n.id));
+ return available.find(n => n.id === currentId) ?? available.find(n => !n.seen);
+}
