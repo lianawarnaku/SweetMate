@@ -11,9 +11,11 @@ import { Surface } from "@/components/Surface";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import { router } from "expo-router";
-import React, { ReactNode, useEffect, useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { isSettingsSection, type SettingsSectionId } from "@/lib/settingsDrawer";
+import React, { ReactNode, useEffect, useRef, useState } from "react";
 import {
+  type LayoutChangeEvent,
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
@@ -67,6 +69,7 @@ function CollapsibleSettingsSection({
   children,
   defaultOpen = false,
   headerAccessory,
+  onLayout,
 }: {
   title: string;
   subtitle?: string;
@@ -74,12 +77,14 @@ function CollapsibleSettingsSection({
   children: ReactNode;
   defaultOpen?: boolean;
   headerAccessory?: ReactNode;
+  onLayout?: (event: LayoutChangeEvent) => void;
 }) {
   const colors = useTheme();
   const [open, setOpen] = useState(defaultOpen);
+  useEffect(() => { if (defaultOpen) setOpen(true); }, [defaultOpen]);
 
   return (
-    <View style={styles.collapsibleSection}>
+    <View onLayout={onLayout} style={styles.collapsibleSection}>
       <View style={[styles.collapsibleHeader, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <TouchableOpacity
         accessibilityRole="button"
@@ -125,6 +130,28 @@ function CollapsibleSettingsSection({
 }
 
 export default function SettingsScreen() {
+  const params = useLocalSearchParams<{ section?: string }>();
+  const section = isSettingsSection(params.section) ? params.section : null;
+  const settingsScroll = useRef<ScrollView>(null);
+  const positions = useRef<Partial<Record<SettingsSectionId, number>>>({});
+  const scrolledSection = useRef<string | null>(null);
+  const scrollFrame = useRef<number | null>(null);
+  const scrollToSection = () => {
+    if (!settingsScroll.current || !section || scrolledSection.current === section || positions.current[section] === undefined) return;
+    settingsScroll.current?.scrollTo({ y: Math.max(0, positions.current[section]! - 12), animated: false });
+    scrolledSection.current = section;
+  };
+  const scheduleSectionScroll = () => {
+    if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
+    scrollFrame.current = requestAnimationFrame(() => { scrollFrame.current = null; scrollToSection(); });
+  };
+  useEffect(() => () => { if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current); }, []);
+  const recordSection = (id: SettingsSectionId) => (event: LayoutChangeEvent) => {
+    positions.current[id] = event.nativeEvent.layout.y;
+    scheduleSectionScroll();
+  };
+  useEffect(() => { scrolledSection.current = null; scrollToSection(); }, [section]);
+
   const colors = useTheme();
   const insets = useSafeAreaInsets();
   const planningStatus = useHouseholdPlanningStatus();
@@ -523,7 +550,7 @@ export default function SettingsScreen() {
     </View>
   );
   const householdSection = collapseHouseholdSection ? (
-    <CollapsibleSettingsSection key={`household:${householdId}`} title="YOUR HOUSEHOLD" icon="home">
+    <CollapsibleSettingsSection key={`household:${householdId}`} title="YOUR HOUSEHOLD" icon="home" defaultOpen={section === "household"}>
       {householdCard}
     </CollapsibleSettingsSection>
   ) : (
@@ -547,6 +574,7 @@ export default function SettingsScreen() {
       </Text>
       <CollapsibleSettingsSection
         title="HOUSEHOLD PREFERENCES"
+        defaultOpen={section === "planning"}
         subtitle="Setup, task difficulty, and household planning"
         icon="home"
         headerAccessory={<HouseholdCompletionControl compact chartStatus={planningStatus.chartStatus} />}
@@ -709,6 +737,8 @@ export default function SettingsScreen() {
         behavior={KEYBOARD_BEHAVIOR}
       >
         <ScrollView
+          ref={settingsScroll}
+          onContentSizeChange={() => scheduleSectionScroll()}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
           keyboardShouldPersistTaps="handled"
@@ -727,8 +757,8 @@ export default function SettingsScreen() {
               </Text>
             </View>
           </View>
-          {planningStatus.needsAttention && householdPreferencesSection}
-          {!collapseHouseholdSection && householdSection}
+          {planningStatus.needsAttention && <View onLayout={recordSection("planning")}>{householdPreferencesSection}</View>}
+          {!collapseHouseholdSection && <View onLayout={recordSection("household")}>{householdSection}</View>}
 
           <Modal
             visible={householdSwitcherOpen}
@@ -931,6 +961,7 @@ export default function SettingsScreen() {
 
           <Text
             style={[styles.sectionLabel, { color: colors.mutedForeground }]}
+            onLayout={recordSection("profile")}
           >
             YOUR PROFILE
           </Text>
@@ -1048,12 +1079,12 @@ export default function SettingsScreen() {
             </View>
           </View>
 
-          {session?.user.id ? <NotificationPreferencesPanel /> : null}
+          {session?.user.id ? <View onLayout={recordSection("notifications")}><NotificationPreferencesPanel /></View> : null}
           {session?.user.id ? <ChangePasswordSection key={`password-security:${session.user.id}`} userId={session.user.id} email={session.user.email ?? ""} /> : null}
 
-          {collapseHouseholdSection && householdSection}
+          {collapseHouseholdSection && <View onLayout={recordSection("household")}>{householdSection}</View>}
 
-          {!planningStatus.needsAttention && householdPreferencesSection}
+          {!planningStatus.needsAttention && <View onLayout={recordSection("planning")}>{householdPreferencesSection}</View>}
 
           <Text
             style={[styles.sectionLabel, { color: colors.mutedForeground }]}
@@ -1062,6 +1093,8 @@ export default function SettingsScreen() {
           </Text>
           <CollapsibleSettingsSection
             title="APP PREFERENCES"
+            onLayout={recordSection("preferences")}
+            defaultOpen={section === "preferences"}
             subtitle="Appearance, features, and behavior"
             icon="sliders"
           >
@@ -1071,6 +1104,8 @@ export default function SettingsScreen() {
           {session?.user.id ? (
             <CollapsibleSettingsSection
               title="PRIVACY & DIAGNOSTICS"
+            onLayout={recordSection("privacy")}
+            defaultOpen={section === "privacy"}
               icon="shield"
             >
               <AnalyticsPreferencesPanel userId={session.user.id} />
@@ -1134,6 +1169,7 @@ export default function SettingsScreen() {
 
           <Text
             style={[styles.sectionLabel, { color: colors.mutedForeground }]}
+            onLayout={recordSection("help")}
           >
             HELP
           </Text>
@@ -1179,6 +1215,8 @@ export default function SettingsScreen() {
 
           <CollapsibleSettingsSection
             title="ACCOUNT"
+            onLayout={recordSection("account")}
+            defaultOpen={section === "account"}
             subtitle={session?.user.email ?? "Sign-in and account controls"}
             icon="user"
           >

@@ -1,3 +1,4 @@
+import { SettingsDrawer } from "@/components/SettingsDrawer";
 import { Feather } from "@expo/vector-icons";
 import { Tabs, type BottomTabBarProps } from "expo-router/js-tabs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -447,7 +448,7 @@ export default function TabLayout() {
   );
 
   return (
-    <Tabs
+    <SettingsDrawer><Tabs
       tabBar={(props) => <ScrollableTabBar {...props} />}
       detachInactiveScreens={false}
       screenOptions={{
@@ -520,7 +521,7 @@ export default function TabLayout() {
           ),
         }}
       />
-    </Tabs>
+    </Tabs></SettingsDrawer>
   );
 }
 

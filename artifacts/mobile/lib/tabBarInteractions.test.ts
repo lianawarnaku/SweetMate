@@ -54,6 +54,7 @@ function fixture() {
   const source = readFileSync("app/(tabs)/_layout.tsx", "utf8") + "\nexport { ScrollableTabBar };";
   const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   runInNewContext(code, { exports, require: (name: string) => {
+    if (name === "@/components/SettingsDrawer") return { SettingsDrawer: "SettingsDrawer" };
     if (name === "react") return react;
     if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "Fragment" };
     if (name === "react-native") return {

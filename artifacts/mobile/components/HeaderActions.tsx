@@ -1,3 +1,4 @@
+import { useOpenSettingsDrawer } from "@/components/SettingsDrawer";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React from "react";
@@ -10,6 +11,7 @@ import { useAppContextSelector } from "@/context/AppContext";
 
 export function HeaderActions() {
   const colors = useTheme();
+  const openSettingsDrawer = useOpenSettingsDrawer();
   const { currentProposedChart, currentUserId, nudges, appAlerts } =
     useAppContextSelector((context) => ({
       currentProposedChart: context.currentProposedChart,
@@ -52,7 +54,7 @@ export function HeaderActions() {
         accessibilityRole="button"
         accessibilityLabel="Open settings"
         accessibilityHint="Opens appearance, accessibility, and account settings"
-        onPress={() => router.push("/settings")}
+        onPress={() => openSettingsDrawer ? openSettingsDrawer() : router.push("/settings")}
         containerStyle={styles.hitArea}
         style={styles.button}
       >
