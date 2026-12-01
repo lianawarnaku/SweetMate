@@ -10,6 +10,7 @@ import {
   KeyboardAvoidingView,
   Linking,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -629,24 +630,19 @@ export function ChangePasswordSection({
     }
   };
   return (
-    <View
-      style={[
-        styles.settingsCard,
-        { backgroundColor: colors.card, borderColor: colors.border },
-      ]}
-    >
-      <Text
-        accessibilityRole="header"
-        style={[styles.sectionTitle, { color: colors.foreground }]}
-      >
-        Account security
-      </Text>
+    <View>
       {view === "closed" ? (
-        <Button
-          label="Change password"
-          secondary
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Change password - click here"
+          accessibilityHint="Opens the change password form"
           onPress={() => setView("change")}
-        />
+          style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
+        >
+          <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_400Regular", fontSize: 14, textDecorationLine: "underline" }}>
+            Change password - click here
+          </Text>
+        </Pressable>
       ) : null}
       {view === "change" ? (
         <>

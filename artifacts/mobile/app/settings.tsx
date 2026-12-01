@@ -1025,6 +1025,8 @@ export default function SettingsScreen() {
               maxLength={32}
             />
 
+            {session?.user.id ? <ChangePasswordSection key={`password-security:${session.user.id}`} userId={session.user.id} email={session.user.email ?? ""} /> : null}
+
             {/* Color picker */}
             <Text
               style={[styles.fieldLabel, { color: colors.mutedForeground }]}
@@ -1062,7 +1064,6 @@ export default function SettingsScreen() {
           </View>
 
           {session?.user.id ? <View onLayout={recordSection("notifications")}><NotificationPreferencesPanel defaultOpen={section === "notifications"} /></View> : null}
-          {session?.user.id ? <ChangePasswordSection key={`password-security:${session.user.id}`} userId={session.user.id} email={session.user.email ?? ""} /> : null}
 
           {collapseHouseholdSection && <View onLayout={recordSection("household")}>{householdSection}</View>}
 
