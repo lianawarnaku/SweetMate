@@ -6,6 +6,11 @@ VALID, beta APPROVED and IN_BETA_TESTING for both existing tester groups. Every 
 cannot validate this new source. Browser mocks, SQL tests and provider receipts
 do not establish phone display, sound or whether a person read an alert.
 
+Current candidate: **1.0.0 (59)**, source `d7593c4`, VALID / beta APPROVED /
+IN_BETA_TESTING for both existing groups. All physical-phone cases below remain
+NOT RUN. Build 59 includes startup recovery prepared after the reported build-58
+logo stall; that outcome still needs the owner’s phone observation.
+
 Owner-reported device: iPhone 17, iOS 27.2.1. Liana has real household data and
 no unsynced work reported. Update in place; do not reinstall, clear storage or
 modify real expenses/chores for acceptance. Obtain a consenting second tester
