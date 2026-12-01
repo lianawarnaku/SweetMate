@@ -18,7 +18,7 @@ const variantLevel: Record<Exclude<GlassVariant, "destructive">, GlassLevel> = {
   modal: "modal",
 };
 
-export function GlassSurface({ children, style, variant = "regular", material = "solid", interactive = false, ...props }: ViewProps & { variant?: GlassVariant; material?: SurfaceMaterial; interactive?: boolean }) {
+export function GlassSurface({ children, style, variant = "regular", material = "solid", interactive = false, navigationTint = false, ...props }: ViewProps & { variant?: GlassVariant; material?: SurfaceMaterial; interactive?: boolean; navigationTint?: boolean }) {
   const colors = useTheme();
   const { reduceTransparency } = useAccessibilityPreferences();
   // General surfaces default to solid. Only button/navigation controls opt
@@ -66,9 +66,13 @@ export function GlassSurface({ children, style, variant = "regular", material = 
     return <View {...props} style={surfaceStyle}>{children}</View>;
   }
 
+  const subtleIosTabTint = navigationTint && Platform.OS === "ios" && !reduceTransparency;
+
   if (nativeGlass) {
     return (
-      <GlassView {...props} colorScheme={colors.mode} glassEffectStyle="regular" isInteractive={interactive} tintColor={colors.mode === "dark" ? "#242428" : "#E8E8ED"} style={surfaceStyle}>
+      <GlassView {...props} colorScheme={colors.mode} glassEffectStyle="regular" isInteractive={interactive} tintColor={subtleIosTabTint
+        ? colors.mode === "dark" ? "rgba(36,36,40,0.90)" : "rgba(232,232,237,0.90)"
+        : colors.mode === "dark" ? "#242428" : "#E8E8ED"} style={surfaceStyle}>
         {children}
       </GlassView>
     );
@@ -78,7 +82,9 @@ export function GlassSurface({ children, style, variant = "regular", material = 
   const opaqueFallback = reduceTransparency || Platform.OS === "android";
   const fill = opaqueFallback
     ? isSheet ? opaqueFill : colors.controlSurfaceOpaque
-    : baseColor;
+    : subtleIosTabTint
+      ? colors.mode === "dark" ? "rgba(30,30,33,0.70)" : "rgba(255,255,255,0.78)"
+      : baseColor;
   return (
     <View {...props} style={surfaceStyle}>
       {!opaqueFallback && Platform.OS !== "web" && (
@@ -130,7 +136,7 @@ export function GlassSheet(props: ViewProps & { variant?: GlassVariant }) {
 }
 
 export function GlassTabBar(props: ViewProps) {
-  return <GlassSurface {...props} variant="elevated" material="glass" />;
+  return <GlassSurface {...props} variant="elevated" material="glass" navigationTint />;
 }
 
 const styles = StyleSheet.create({
