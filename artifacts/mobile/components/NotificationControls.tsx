@@ -10,7 +10,6 @@ import {
   Switch,
   Text as BaseText,
   type TextProps,
-  TextInput,
   View,
 } from "react-native";
 import { useTheme } from "@/constants/colors";
@@ -26,7 +25,6 @@ import {
   openNotificationSettings,
   refreshNotificationRegistration,
 } from "@/lib/notificationDevice";
-import { formatQuietTime, parseQuietTime } from "@/lib/notificationPolicy";
 import { supabase } from "@/lib/supabase";
 
 function Text({ style, ...props }: TextProps) {
@@ -102,7 +100,7 @@ export function NotificationPrompt({ eligible }: { eligible: boolean }) {
                 fontSize: 22,
               }}
             >
-              Get reminded about chores and shared expenses
+              Get notified when a housemate nudges you
             </Text>
             <Text
               style={{
@@ -146,228 +144,43 @@ export function NotificationPrompt({ eligible }: { eligible: boolean }) {
     </Modal>
   );
 }
-export function NotificationPreferencesPanel() {
-  const state = useNotificationPreferences(),
-    p = state.preferences,
-    colors = useTheme();
-  const [start, setStart] = useState(formatQuietTime(p.quiet_start)),
-    [end, setEnd] = useState(formatQuietTime(p.quiet_end)),
-    [error, setError] = useState("");
-  useEffect(() => {
-    setStart(formatQuietTime(p.quiet_start));
-    setEnd(formatQuietTime(p.quiet_end));
-  }, [p.quiet_start, p.quiet_end, state.userId]);
+export function NotificationPreferencesPanel({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
+  const state = useNotificationPreferences(), p = state.preferences, colors = useTheme();
+  const [expanded, setExpanded] = useState(defaultOpen), [error, setError] = useState("");
+  useEffect(() => { setExpanded(defaultOpen);setError(""); }, [defaultOpen, state.userId]);
   const disabled = !state.ready || state.busy;
-  const row = (
-    key: "chores" | "expenses" | "housemate_nudges" | "quiet_enabled",
-    label: string,
-  ) => (
-    <View
-      key={key}
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 12,
-        minHeight: 48,
-      }}
-    >
-      <Text
-        style={{
-          color: colors.foreground,
-          fontFamily: "Inter_500Medium",
-          fontSize: 15,
-          flex: 1,
-        }}
-      >
-        {label}
-      </Text>
-      <Switch
-        accessibilityLabel={label}
-        disabled={disabled}
-        value={p[key]}
-        onValueChange={(value) => {
-          void notificationPreferences.save({ [key]: value });
-        }}
-        trackColor={{ true: colors.primary, false: colors.border }}
-      />
-    </View>
-  );
-  return (
-    <Surface
-      style={{
-        padding: 18,
-        gap: 12,
-        borderColor: colors.border,
-        borderWidth: 1,
-        borderRadius: 16,
-      }}
-    >
-      <Text
-        accessibilityRole="header"
-        style={{
-          color: colors.foreground,
-          fontFamily: "Inter_600SemiBold",
-          fontSize: 18,
-        }}
-      >
-        Nudge notifications
-      </Text>
-      <Text style={{ color: colors.mutedForeground, fontSize: 14 }}>
-        Only when someone nudges you. Nudges always stay in your in-app inbox;
-        these controls manage pop-up alerts. Your household sees only your last
-        checked alert status, not your device details.
-      </Text>
-      <Text
-        accessibilityLiveRegion="polite"
-        style={{ color: colors.foreground }}
-      >
-        Phone alerts:{" "}
-        {
-          {
-            enabled: "Enabled",
-            disabled: "Off in phone settings",
-            quiet: "Quiet delivery only",
-            not_requested: "Not enabled yet",
-            checking: "Checking…",
-            unavailable:
-              "Available on iPhone; in-app nudges remain available here",
-          }[state.permission]
-        }
-      </Text>
-      {Platform.OS === "ios" &&
-      state.permission !== "enabled" &&
-      state.permission !== "unavailable" ? (
-        <GlassButton
-          disabled={disabled}
-          onPress={() => {
-            void (
-              state.permission === "not_requested"
-                ? enableNotifications()
-                : openNotificationSettings()
-            ).catch(() => setError("Could not open phone settings."));
-          }}
-        >
-          <Text style={{ color: colors.primaryForeground }}>
-            {state.permission === "not_requested"
-              ? "Enable notifications"
-              : "Open phone settings"}
-          </Text>
-        </GlassButton>
-      ) : null}
-      {row("housemate_nudges", "Housemate nudge alerts")}
-      {row("chores", "Chore nudges")}
-      {row("expenses", "Expense nudges")}
-      {row("quiet_enabled", "Quiet hours")}
-      {p.quiet_enabled ? (
-        <>
-          <Text style={{ color: colors.mutedForeground }}>
-            Quiet hours use {p.timezone}. Enter 24-hour times.
-          </Text>
-          {Intl.DateTimeFormat().resolvedOptions().timeZone !== p.timezone ? (
-            <GlassButton
-              tone="neutral"
-              disabled={disabled}
-              onPress={() => {
-                void notificationPreferences.save({
-                  timezone:
-                    Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-                });
-              }}
-            >
-              <Text style={{ color: colors.foreground }}>
-                Use current time zone
-              </Text>
-            </GlassButton>
-          ) : null}
-          <View style={{ flexDirection: "row", gap: 12 }}>
-            {(
-              [
-                ["Start", start, setStart],
-                ["End", end, setEnd],
-              ] as const
-            ).map(([label, value, setValue]) => (
-              <View key={label} style={{ flex: 1, gap: 6 }}>
-                <Text style={{ color: colors.foreground }}>{label}</Text>
-                <TextInput
-                  accessibilityLabel={`Quiet hours ${label.toLowerCase()}`}
-                  value={value}
-                  onChangeText={setValue}
-                  editable={!disabled}
-                  placeholder="22:00"
-                  placeholderTextColor={colors.mutedForeground}
-                  maxLength={5}
-                  style={{
-                    color: colors.foreground,
-                    borderColor: colors.border,
-                    borderWidth: 1,
-                    borderRadius: 10,
-                    minHeight: 48,
-                    padding: 12,
-                  }}
-                />
-              </View>
-            ))}
-          </View>
-          <GlassButton
-            tone="neutral"
-            disabled={disabled}
-            onPress={() => {
-              const a = parseQuietTime(start),
-                b = parseQuietTime(end);
-              if (a === null || b === null || a === b) {
-                setError(
-                  "Enter different start and end times, such as 22:00 and 08:00.",
-                );
-                return;
-              }
-              setError("");
-              void notificationPreferences.save({
-                quiet_start: a,
-                quiet_end: b,
-              });
-            }}
-          >
-            <Text style={{ color: colors.foreground }}>Save quiet hours</Text>
-          </GlassButton>
-        </>
-      ) : null}
-      <Text style={{ color: colors.mutedForeground }}>
-        Focus, Silent mode and Scheduled Summary can affect alerts. Open
-        Settings → Notifications → SweetMate to choose banners, Lock Screen and
-        sounds.
-      </Text>
-      {state.deviceError ? (
-        <>
-          <Text accessibilityRole="alert" style={{ color: colors.destructive }}>
-            {state.deviceError}
-          </Text>
-          <GlassButton tone="neutral" onPress={refreshNotificationRegistration}>
-            <Text style={{ color: colors.foreground }}>
-              Retry phone registration
-            </Text>
-          </GlassButton>
-        </>
-      ) : null}
-      {state.error || error ? (
-        <Text accessibilityRole="alert" style={{ color: colors.destructive }}>
-          {state.error || error}
-        </Text>
-      ) : null}
-      {!state.ready ? (
-        <GlassButton
-          tone="neutral"
-          onPress={() => {
-            void notificationPreferences.refresh();
-          }}
-        >
-          <Text style={{ color: colors.foreground }}>
-            Retry notification settings
-          </Text>
-        </GlassButton>
-      ) : null}
-    </Surface>
-  );
+  const enabled = p.housemate_nudges && (p.chores || p.expenses);
+  const toggle = async (value: boolean) => {
+    setError("");
+    try {
+      if (value && state.permission === "not_requested") await enableNotifications();
+      else await notificationPreferences.save(value ? { housemate_nudges: true, chores: true, expenses: true, quiet_enabled: false } : { housemate_nudges: false });
+    } catch { setError("Could not update notifications. Please try again."); }
+  };
+  return <Surface style={{padding:18,gap:12,borderColor:colors.border,borderWidth:1,borderRadius:16}}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Notifications" accessibilityState={{expanded}} aria-expanded={expanded}
+      onPress={()=>setExpanded(value=>!value)} style={{minHeight:44,flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:12}}>
+      <Text style={{color:colors.foreground,fontFamily:"Inter_600SemiBold",fontSize:18}}>Notifications</Text>
+      <Feather accessible={false} name={expanded?"chevron-down":"chevron-right"} size={19} color={colors.mutedForeground}/>
+    </Pressable>
+    {expanded && <View style={{gap:12}}>
+      <Text style={{color:colors.mutedForeground,fontSize:15}}>Get a phone alert only when a housemate nudges you about a chore or shared expense. No automatic reminders.</Text>
+      <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:12,minHeight:48}}>
+        <Text style={{color:colors.foreground,fontFamily:"Inter_500Medium",fontSize:16,flex:1}}>Allow nudge notifications</Text>
+        <Switch accessibilityLabel="Allow nudge notifications" disabled={disabled} value={enabled}
+          onValueChange={value=>void toggle(value)} trackColor={{true:colors.primary,false:colors.border}}/>
+      </View>
+      <Text accessibilityLiveRegion="polite" style={{color:colors.foreground}}>Phone alerts: {{enabled:"Enabled",disabled:"Off in phone settings",quiet:"Silent alerts in phone settings",not_requested:"Not enabled yet",checking:"Checking…",unavailable:"Available on iPhone; in-app nudges remain available here"}[state.permission]}</Text>
+      {Platform.OS === "ios" && state.permission !== "enabled" && state.permission !== "unavailable" && <GlassButton disabled={disabled}
+        onPress={()=>{void (state.permission === "not_requested" ? enableNotifications() : openNotificationSettings()).catch(()=>setError("Could not open phone settings."));}}>
+        <Text style={{color:colors.primaryForeground}}>{state.permission === "not_requested" ? "Enable notifications" : "Open phone settings"}</Text>
+      </GlassButton>}
+      <Text style={{color:colors.mutedForeground}}>Nudges stay in your in-app inbox. Your household sees your last checked notification status. iPhone Focus, Silent mode and notification settings can affect banners and sounds.</Text>
+      {state.deviceError && <><Text accessibilityRole="alert" style={{color:colors.destructive}}>{state.deviceError}</Text><GlassButton tone="neutral" onPress={refreshNotificationRegistration}><Text style={{color:colors.foreground}}>Retry phone registration</Text></GlassButton></>}
+      {(state.error || error) && <Text accessibilityRole="alert" style={{color:colors.destructive}}>{state.error || error}</Text>}
+      {!state.ready && <GlassButton tone="neutral" onPress={()=>void notificationPreferences.refresh()}><Text style={{color:colors.foreground}}>Retry notification settings</Text></GlassButton>}
+    </View>}
+  </Surface>;
 }
 export function MemberNotificationBell({
   status,

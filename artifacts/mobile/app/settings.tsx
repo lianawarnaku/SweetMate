@@ -1061,7 +1061,7 @@ export default function SettingsScreen() {
             </View>
           </View>
 
-          {session?.user.id ? <View onLayout={recordSection("notifications")}><NotificationPreferencesPanel /></View> : null}
+          {session?.user.id ? <View onLayout={recordSection("notifications")}><NotificationPreferencesPanel defaultOpen={section === "notifications"} /></View> : null}
           {session?.user.id ? <ChangePasswordSection key={`password-security:${session.user.id}`} userId={session.user.id} email={session.user.email ?? ""} /> : null}
 
           {collapseHouseholdSection && <View onLayout={recordSection("household")}>{householdSection}</View>}

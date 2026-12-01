@@ -38,7 +38,7 @@ begin
  perform set_config('request.jwt.claim.sub',b::text,true);perform public.set_notification_preferences(pref||'{"expenses":false}');
  if public.may_send_nudge_push(claim.id,claim.claim_id) then raise exception 'Changed category ignored'; end if;
  perform public.set_notification_preferences(pref||jsonb_build_object('quiet_enabled',true,'quiet_start',extract(hour from now() at time zone 'UTC')::integer*60+extract(minute from now() at time zone 'UTC')::integer,'quiet_end',(extract(hour from now() at time zone 'UTC')::integer*60+extract(minute from now() at time zone 'UTC')::integer+1)%1440,'timezone','UTC'));
- if public.may_send_nudge_push(claim.id,claim.claim_id) then raise exception 'Quiet hours ignored'; end if;
+ if public.notification_quiet_now(b) or not public.may_send_nudge_push(claim.id,claim.claim_id) then raise exception 'Removed quiet-hour settings still suppress a valid manual nudge'; end if;
  perform public.set_notification_preferences(pref);perform public.unregister_push_device(device);
  if public.may_send_nudge_push(claim.id,claim.claim_id) then raise exception 'Signout registration ignored'; end if;
  if (select status from public.get_household_notification_status(home) where user_id=b)<>'off' then raise exception 'Disabled bell missing';end if;

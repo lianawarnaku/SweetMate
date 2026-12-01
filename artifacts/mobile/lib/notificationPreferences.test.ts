@@ -76,10 +76,10 @@ assert(writes.at(-1).p_timezone);
 assert.equal(
   prefs.getSnapshot().ready,
   true,
-  "initial quiet-hour defaults persist on the server before registration",
+  "initial notification defaults persist on the server before registration",
 );
 await prefs.setUser(null);
 assert.equal(prefs.getSnapshot().ready, false);
 console.log(
-  "Notification preferences isolate account switches, reject stale refreshes and persist matching quiet-hour defaults.",
+  "Notification preferences isolate account switches, reject stale refreshes and persist matching notification defaults.",
 );

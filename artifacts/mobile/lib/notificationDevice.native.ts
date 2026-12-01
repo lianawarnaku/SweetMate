@@ -38,6 +38,7 @@ export async function enableNotifications() {
     await notificationPreferences.save({
       prompt_seen: true,
       housemate_nudges: true,
+      chores: true, expenses: true, quiet_enabled: false,
     });
     return;
   }
@@ -48,6 +49,7 @@ export async function enableNotifications() {
   await notificationPreferences.save({
     prompt_seen: true,
     housemate_nudges: true,
+    chores: true, expenses: true, quiet_enabled: false,
   });
   for (const fn of listeners) fn();
 }

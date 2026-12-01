@@ -21,26 +21,15 @@ export function defaultNotificationPreferences(): NotificationPreferences {
     expenses: true,
     housemate_nudges: true,
     prompt_seen: false,
-    quiet_enabled: true,
+    quiet_enabled: false,
     quiet_start: 1320,
     quiet_end: 480,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
   };
 }
-export function quietAt(p: NotificationPreferences, now = new Date()): boolean {
-  if (!p.quiet_enabled) return false;
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: p.timezone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(now);
-  const minute =
-    Number(parts.find((x) => x.type === "hour")?.value) * 60 +
-    Number(parts.find((x) => x.type === "minute")?.value);
-  return p.quiet_start < p.quiet_end
-    ? minute >= p.quiet_start && minute < p.quiet_end
-    : minute >= p.quiet_start || minute < p.quiet_end;
+/** Legacy preference fields are retained for compatibility; quiet hours were removed. */
+export function quietAt(_p: NotificationPreferences, _now = new Date()): boolean {
+  return false;
 }
 export function nudgeAlertAllowed(
   p: NotificationPreferences,
