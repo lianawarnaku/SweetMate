@@ -1063,8 +1063,6 @@ export default function SettingsScreen() {
             </View>
           </View>
 
-          {session?.user.id ? <View onLayout={recordSection("notifications")}><NotificationPreferencesPanel defaultOpen={section === "notifications"} /></View> : null}
-
           {collapseHouseholdSection && <View onLayout={recordSection("household")}>{householdSection}</View>}
 
           {!planningStatus.needsAttention && <View onLayout={recordSection("planning")}>{householdPreferencesSection}</View>}
@@ -1074,6 +1072,7 @@ export default function SettingsScreen() {
           >
             PERSONAL
           </Text>
+          {session?.user.id ? <View onLayout={recordSection("notifications")}><NotificationPreferencesPanel defaultOpen={section === "notifications"} /></View> : null}
           <CollapsibleSettingsSection
             title="APP PREFERENCES"
             onLayout={recordSection("preferences")}
