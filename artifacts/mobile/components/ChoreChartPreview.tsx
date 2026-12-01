@@ -1,3 +1,4 @@
+import { setupChipText, setupChipColors } from "@/lib/setupChips";
 import React, { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
@@ -13,8 +14,8 @@ const dateLabel = (date: string, options: Intl.DateTimeFormatOptions) => new Dat
 
 function TaskDetail({ label }: { label: string }) {
   const colors = useTheme();
-  return <View style={[styles.detailBadge, { backgroundColor: colors.muted }]}>
-    <Text style={[styles.detailText, { color: colors.mutedForeground }]}>{label}</Text>
+  return <View style={[styles.detailBadge, setupChipColors(colors)]}>
+    <Text style={[styles.detailText, { color: colors.foreground }]}>{label}</Text>
   </View>;
 }
 
@@ -127,7 +128,7 @@ const styles = StyleSheet.create({
   taskRow: { minHeight: 64, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 12, gap: 8, marginTop: 8 },
   taskDetails: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   detailBadge: { maxWidth: "100%", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },
-  detailText: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 18 },
+  detailText: { ...setupChipText },
   meta: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 18 },
   controls: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
   navigation: { borderRadius: 12, maxWidth: "100%" },

@@ -1,3 +1,4 @@
+import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import { signOutWithPushCleanup } from "@/lib/pushRegistration";
 import { LEADERBOARD_ENABLED } from "@/constants/featureAvailability";
 import { KEYBOARD_BEHAVIOR } from "@/lib/keyboard";
@@ -549,15 +550,16 @@ export function HouseholdSetupScreen({
                 {TIMEZONE_PRESETS.map((option) => (
                   <Pressable
                     key={option.value}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: timezone === option.value }}
                     onPress={() => setTimezone(option.value)}
                     disabled={!(!householdId || (additionalHousehold && !createdAdditionalHouseholdId))}
                     style={[
                       styles.timezoneChip,
-                      { borderColor: colors.border },
-                      timezone === option.value && { backgroundColor: colors.primary + "14", borderColor: colors.primary },
+                      setupChipColors(colors, timezone === option.value),
                     ]}
                   >
-                    <Text style={[styles.timezoneChipText, { color: timezone === option.value ? colors.primary : colors.mutedForeground }]}>
+                    <Text accessibilityRole="text" style={[styles.timezoneChipText, { color: colors.foreground }]}>
                       {option.label}
                     </Text>
                   </Pressable>
@@ -900,7 +902,7 @@ function Progress({ step, colors, recovery = false }: any) {
 function Field({ label, icon, colors, ...props }: any) { return <View><Text style={[styles.label, { color: colors.mutedForeground }]}>{label}</Text><View style={[styles.inputWrap, { backgroundColor: colors.muted, borderColor: colors.border }]}><Feather name={icon} size={16} color={colors.mutedForeground} /><TextInput {...props} placeholderTextColor={colors.mutedForeground} style={[styles.input, { color: colors.foreground }]} /></View></View>; }
 function ColorPicker({ value, onChange, colors }: any) { return <View style={styles.swatches}>{COLORS.map((item) => <Pressable key={item} onPress={() => onChange(item)} style={[styles.swatch, { backgroundColor: item }, value === item && { borderColor: colors.foreground, borderWidth: 3 }]}>{value === item && <Feather name="check" size={16} color="#fff" />}</Pressable>)}</View>; }
 function SelectionCard({ title, subtitle, icon, selected, onPress, colors }: any) { return <Pressable onPress={onPress} style={[styles.selectionCard, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primary + "10" : colors.card }]}><View style={[styles.selectionIcon, { backgroundColor: selected ? colors.action : colors.muted }]}><Feather name={icon} size={20} color={selected ? colors.actionForeground : colors.mutedForeground} /></View><View style={{ flex: 1 }}><Text style={[styles.selectionTitle, { color: selected ? colors.primary : colors.foreground }]}>{title}</Text><Text style={[styles.selectionSub, { color: colors.mutedForeground }]}>{subtitle}</Text></View><Feather name={selected ? "check-circle" : "circle"} size={21} color={selected ? colors.primary : colors.border} /></Pressable>; }
-function Chip({ label, selected, onPress, colors }: any) { return <Pressable onPress={onPress} style={[styles.chip, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primary + "12" : colors.muted }]}><Feather name={selected ? "check" : "plus"} size={14} color={selected ? colors.primary : colors.mutedForeground} /><Text style={[styles.chipText, { color: selected ? colors.primary : colors.foreground }]}>{label}</Text></Pressable>; }
+function Chip({ label, selected, onPress, colors }: any) { return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress} style={[styles.chip, setupChipColors(colors, selected)]}><Feather name={selected ? "check" : "plus"} size={14} color={colors.foreground} /><Text style={[styles.chipText, { color: colors.foreground }]}>{label}</Text></Pressable>; }
 
 const styles = StyleSheet.create({
   choreTitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
@@ -920,9 +922,9 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 22, padding: 18, gap: 16 }, label: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 12, letterSpacing: 1, marginBottom: 7 }, inputWrap: { height: 52, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 10 }, input: { flex: 1, fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 16 },
   swatches: { flexDirection: "row", justifyContent: "space-between" },
   timezoneRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  timezoneChip: { paddingHorizontal: 14, height: 38, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  timezoneChipText: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 13 }, swatch: { width: 39, height: 39, borderRadius: 20, alignItems: "center", justifyContent: "center", borderColor: "transparent" }, optionList: { gap: 10 }, selectionCard: { borderWidth: 1.5, borderRadius: 16, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 }, selectionIcon: { width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center" }, selectionTitle: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 18 }, selectionSub: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 14, lineHeight: 18, marginTop: 2 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 9 }, chip: { minHeight: 40, borderWidth: 1, borderRadius: 20, paddingHorizontal: 13, flexDirection: "row", alignItems: "center", gap: 6 }, chipText: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 14 }, customRow: { height: 52, borderWidth: 1, borderRadius: 14, paddingLeft: 14, paddingRight: 6, flexDirection: "row", alignItems: "center" }, addButton: { width: 40, height: 40, borderRadius: 11, alignItems: "center", justifyContent: "center" }, customChore: { flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 5 }, customChoreText: { flex: 1, fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 15 },
+  timezoneChip: { ...setupChipShape },
+  timezoneChipText: { ...setupChipText }, swatch: { width: 39, height: 39, borderRadius: 20, alignItems: "center", justifyContent: "center", borderColor: "transparent" }, optionList: { gap: 10 }, selectionCard: { borderWidth: 1.5, borderRadius: 16, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 }, selectionIcon: { width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center" }, selectionTitle: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 18 }, selectionSub: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 14, lineHeight: 18, marginTop: 2 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 9 }, chip: { ...setupChipShape }, chipText: { ...setupChipText }, customRow: { height: 52, borderWidth: 1, borderRadius: 14, paddingLeft: 14, paddingRight: 6, flexDirection: "row", alignItems: "center" }, addButton: { width: 40, height: 40, borderRadius: 11, alignItems: "center", justifyContent: "center" }, customChore: { flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 5 }, customChoreText: { flex: 1, fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 15 },
   optionSectionHeader: { gap: 4 }, optionSectionTitle: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 15 }, optionSectionNote: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 13, lineHeight: 18 },
   itemSections: { gap: 14 }, itemSection: { borderBottomWidth: 1, paddingBottom: 14, gap: 12 }, itemSectionHeader: { flexDirection: "row", alignItems: "center", gap: 9 }, itemSectionIcon: { width: 34, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center" }, itemSectionTitle: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 20 },
   reviewList: { gap: 8 },

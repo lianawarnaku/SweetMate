@@ -1,5 +1,6 @@
+import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassButton } from "@/components/GlassButton";
@@ -75,25 +76,25 @@ export function GeneratedTasksSheet({ visible, tasks, onClose, onSave }: {
               />
               <Text style={[styles.label, { color: colors.mutedForeground }]}>DIFFICULTY</Text>
               <View accessibilityRole="radiogroup" style={styles.row}>
-                {([1, 2, 3, 4, 5] as const).map((difficulty) => <GlassButton
-                  key={difficulty} disabled={saving} tone={draft.difficulty === difficulty ? "primary" : "neutral"}
+                {([1, 2, 3, 4, 5] as const).map((difficulty) => <Pressable
+                  key={difficulty} disabled={saving}
                   accessibilityRole="radio" accessibilityState={{ checked: draft.difficulty === difficulty }}
                   aria-checked={draft.difficulty === difficulty} accessibilityLabel={`Difficulty ${difficulty} of 5`}
-                  onPress={() => setDraft((current) => current ? { ...current, difficulty } : null)} style={{ flex: 1, borderRadius: 10 }}
+                  onPress={() => setDraft((current) => current ? { ...current, difficulty } : null)} style={[setupChipShape, setupChipColors(colors, draft.difficulty === difficulty), { flex: 1, opacity: saving ? 0.42 : 1 }]}
                 >
-                  <Text style={[styles.buttonText, { color: draft.difficulty === difficulty ? colors.actionForeground : colors.foreground }]}>{difficulty}</Text>
-                </GlassButton>)}
+                  <Text style={[styles.buttonText, setupChipText, { color: colors.foreground }]}>{difficulty}</Text>
+                </Pressable>)}
               </View>
               <Text style={[styles.label, { color: colors.mutedForeground }]}>FREQUENCY</Text>
               <View accessibilityRole="radiogroup" style={[styles.row, { flexWrap: "wrap" }]}>
-                {FREQUENCIES.map((frequency) => <GlassButton
-                  key={frequency} disabled={saving} tone={draft.frequency === frequency ? "primary" : "neutral"}
+                {FREQUENCIES.map((frequency) => <Pressable
+                  key={frequency} disabled={saving}
                   accessibilityRole="radio" accessibilityState={{ checked: draft.frequency === frequency }}
                   aria-checked={draft.frequency === frequency} accessibilityLabel={frequencyLabel(frequency)}
-                  onPress={() => setDraft((current) => current ? { ...current, frequency } : null)} style={{ borderRadius: 10, maxWidth: "100%" }}
+                  onPress={() => setDraft((current) => current ? { ...current, frequency } : null)} style={[setupChipShape, setupChipColors(colors, draft.frequency === frequency), { maxWidth: "100%", opacity: saving ? 0.42 : 1 }]}
                 >
-                  <Text style={[styles.buttonText, { flexShrink: 1, color: draft.frequency === frequency ? colors.actionForeground : colors.foreground }]}>{frequencyLabel(frequency)}</Text>
-                </GlassButton>)}
+                  <Text style={[styles.buttonText, setupChipText, { flexShrink: 1, color: colors.foreground }]}>{frequencyLabel(frequency)}</Text>
+                </Pressable>)}
               </View>
             </> : tasks.length ? tasks.map((task) => <View key={task.id} style={[styles.taskRow, { borderBottomColor: colors.border }]}>
               <View style={{ flex: 1, minWidth: 0, gap: 5 }}>

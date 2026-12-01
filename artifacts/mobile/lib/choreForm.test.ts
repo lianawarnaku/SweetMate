@@ -1,3 +1,4 @@
+import * as setupChips from "./setupChips.ts";
 import type { Chore } from "../context/AppContext.ts";
 import { activeChores } from "./choreLifecycle.ts";
 import { householdDateKey } from "./choreTimezone.ts";
@@ -61,6 +62,7 @@ let cursor = 0;
 const inserted: any[] = [];
 const created: any[] = [];
 const imports: Record<string, any> = {
+  "@/lib/setupChips": setupChips,
   react: {
     createElement: (type: any, props: any, ...children: any[]) => ({ type, props: { ...props, children } }),
     Fragment: "Fragment",

@@ -1,3 +1,4 @@
+import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import { backWithFallback } from "@/lib/navigation";
 import { useChoreChartReview } from "@/hooks/useChoreChartReview";
 import { GlassActionBar } from "@/components/GlassActionBar";
@@ -115,27 +116,28 @@ function ChipToggle({
   textColor: string;
   mutedColor: string;
 }) {
+  const colors = useTheme();
   return (
     <TouchableOpacity
+      accessibilityRole="button" accessibilityState={{ selected }}
       style={[
         styles.chip,
         {
-          backgroundColor: selected ? accentColor + "18" : "transparent",
-          borderColor: selected ? accentColor : borderColor,
+          ...setupChipColors(colors, selected),
         },
       ]}
       onPress={onToggle}
       activeOpacity={0.7}
     >
       {selected ? (
-        <Feather name="check-circle" size={12} color={accentColor} />
+        <Feather name="check-circle" size={12} color={colors.foreground} />
       ) : (
-        <Feather name="circle" size={12} color={mutedColor} />
+        <Feather name="circle" size={12} color={colors.foreground} />
       )}
       <Text
         style={[
           styles.chipText,
-          { color: selected ? accentColor : mutedColor },
+          { color: colors.foreground },
         ]}
       >
         {label}
@@ -1251,11 +1253,10 @@ export default function PlanningScreen() {
                 key={value}
                 onPress={() => setCustomTaskDifficulty(value)}
                 style={[styles.customTaskChip, {
-                  backgroundColor: value === customTaskDifficulty ? colors.action : colors.muted,
-                  borderColor: value === customTaskDifficulty ? colors.primary : colors.border,
+                  ...setupChipColors(colors, value === customTaskDifficulty),
                 }]}
               >
-                <Text style={{ color: value === customTaskDifficulty ? colors.actionForeground : colors.mutedForeground, fontFamily: "Inter_700Bold" }}>{value}</Text>
+                <Text style={{ ...setupChipText, color: colors.foreground }}>{value}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -1263,10 +1264,9 @@ export default function PlanningScreen() {
           <View style={styles.customFrequencyOptions}>
             {(["daily", "everyOtherDay", "everyThreeDays", "weekly", "biweekly", "monthly"] as ChoreFrequency[]).map((value) => (
               <TouchableOpacity key={value} onPress={() => setCustomTaskFrequency(value)} style={[styles.customTextChip, styles.customFrequencyChip, {
-                backgroundColor: value === customTaskFrequency ? colors.action : colors.muted,
-                borderColor: value === customTaskFrequency ? colors.primary : colors.border,
+                ...setupChipColors(colors, value === customTaskFrequency),
               }]}>
-                <Text style={{ color: value === customTaskFrequency ? colors.actionForeground : colors.mutedForeground, fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 12, flexShrink: 1, textAlign: "center" }}>{frequencyLabel(value)}</Text>
+                <Text style={{ ...setupChipText, color: colors.foreground, flexShrink: 1, textAlign: "center" }}>{frequencyLabel(value)}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -1274,10 +1274,9 @@ export default function PlanningScreen() {
           <View style={styles.customTaskOptions}>
             {(["morning", "night", "any"] as ChoreTimeOfDay[]).map((value) => (
               <TouchableOpacity key={value} onPress={() => setCustomTaskTime(value)} style={[styles.customTextChip, {
-                backgroundColor: value === customTaskTime ? colors.action : colors.muted,
-                borderColor: value === customTaskTime ? colors.primary : colors.border,
+                ...setupChipColors(colors, value === customTaskTime),
               }]}>
-                <Text style={{ color: value === customTaskTime ? colors.actionForeground : colors.mutedForeground, fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 12 }}>{value}</Text>
+                <Text style={{ ...setupChipText, color: colors.foreground }}>{value}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -1993,16 +1992,8 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  chipText: { fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 12 },
+  chip: { ...setupChipShape },
+  chipText: { ...setupChipText },
 
   // ── Checkboxes ──
   checkRow: {
@@ -2046,11 +2037,11 @@ const styles = StyleSheet.create({
   savedCustomMeta: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 12, marginTop: 2 },
   customTaskInput: { height: 46, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 15 },
   customTaskFieldLabel: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 11, letterSpacing: 1, marginTop: 2 },
-  customTaskOptions: { flexDirection: "row", gap: 7 },
+  customTaskOptions: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
   customFrequencyOptions: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
   customFrequencyChip: { maxWidth: "100%", minHeight: 44, paddingVertical: 8 },
-  customTaskChip: { flex: 1, height: 36, borderWidth: 1, borderRadius: 9, alignItems: "center", justifyContent: "center" },
-  customTextChip: { minHeight: 36, borderWidth: 1, borderRadius: 9, paddingHorizontal: 11, alignItems: "center", justifyContent: "center" },
+  customTaskChip: { ...setupChipShape },
+  customTextChip: { ...setupChipShape },
   saveCustomTask: { height: 46, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7 },
   saveCustomTaskText: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 14 },
   generatedTaskCard: { marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderRadius: 18, padding: 14 },

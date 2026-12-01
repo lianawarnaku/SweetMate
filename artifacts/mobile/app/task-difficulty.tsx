@@ -1,3 +1,4 @@
+import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import { backWithFallback } from "@/lib/navigation";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -134,12 +135,11 @@ export default function TaskDifficultyScreen() {
                           style={[
                             styles.segment,
                             {
-                              backgroundColor: level === difficulty ? colors.action : colors.muted,
-                              borderColor: level === difficulty ? colors.primary : colors.border,
+                              ...setupChipColors(colors, level === difficulty),
                             },
                           ]}
                         >
-                          <Text style={[styles.segmentText, { color: level === difficulty ? colors.actionForeground : colors.mutedForeground }]}>
+                          <Text style={[styles.segmentText, { color: colors.foreground }]}>
                             {level}
                           </Text>
                         </TouchableOpacity>
@@ -172,6 +172,6 @@ const styles = StyleSheet.create({
   itemName: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 16 },
   value: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 14 },
   segments: { flexDirection: "row", gap: 7 },
-  segment: { flex: 1, height: 34, borderRadius: 9, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  segmentText: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 13 },
+  segment: { ...setupChipShape, flex: 1 },
+  segmentText: { ...setupChipText },
 });

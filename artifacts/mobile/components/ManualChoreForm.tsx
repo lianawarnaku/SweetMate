@@ -1,3 +1,4 @@
+import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import { isPointsVisible } from "@/constants/featureAvailability";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -220,10 +221,7 @@ export function ManualChoreForm({
     onCreated({ id: initialChore?.id ?? savedId!, assignedTo: draft.assignedTo, dueDate });
   };
 
-  const chip = (selected: boolean) => ({
-    backgroundColor: selected ? colors.primary + "20" : colors.secondary,
-    borderColor: selected ? colors.primary : colors.border,
-  });
+  const chip = (selected: boolean) => setupChipColors(colors, selected);
 
   return (
     <ScrollView
@@ -392,7 +390,7 @@ export function ManualChoreForm({
             style={[styles.chip, chip(category === option.key)]}
           >
             <Feather name={option.icon} size={14} color={category === option.key ? colors.primary : colors.mutedForeground} />
-            <Text style={[styles.chipText, { color: category === option.key ? colors.primary : colors.mutedForeground }]}>
+            <Text style={[styles.chipText, { color: colors.foreground }]}>
               {option.label}
             </Text>
           </TouchableOpacity>
@@ -409,7 +407,7 @@ export function ManualChoreForm({
                 onPress={() => setPoints(value)}
                 style={[styles.chip, chip(points === value)]}
               >
-                <Text style={[styles.chipText, { color: points === value ? colors.primary : colors.mutedForeground }]}>
+                <Text style={[styles.chipText, { color: colors.foreground }]}>
                   {value}
                 </Text>
               </TouchableOpacity>
@@ -453,9 +451,9 @@ const styles = StyleSheet.create({
   input: { minHeight: 48, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 15 },
   notes: { minHeight: 82, paddingTop: 12, textAlignVertical: "top" },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { minHeight: 38, borderWidth: 1, borderRadius: 19, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6 },
+  chip: { ...setupChipShape },
   allMembersChip: { alignSelf: "flex-start" },
-  chipText: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 13 },
+  chipText: { ...setupChipText },
   orderText: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 12, lineHeight: 17 },
   error: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 13 },
   submit: { minHeight: 52, borderRadius: 16, alignItems: "center", justifyContent: "center", marginTop: 8 },

@@ -1,5 +1,6 @@
+import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import React, { useEffect, useState } from "react";
-import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassButton } from "@/components/GlassButton";
@@ -54,12 +55,12 @@ export function ChoreAssignmentPreferencesSheet({ visible, payload, members, cur
               {never && <Text style={[styles.meta, { color: colors.foreground }]}>You are excluded from this task</Text>}
               {pin && !always && <Text style={[styles.meta, { color: colors.mutedForeground }]}>Permanent owner: {members.find((member) => member.id === pin)?.name ?? "Sweetmate"}</Text>}
               {manual ? <Text style={[styles.meta, { color: colors.mutedForeground }]}>Edit this manual assignment in Group.</Text> : <View style={styles.buttons}>
-                <GlassButton tone={always ? "primary" : "neutral"} disabled={busy || Boolean(blocked)} accessibilityLabel={`Always assign ${task.title} to me`} accessibilityState={{ selected: always }} onPress={() => change(task.id, "always")} style={styles.ruleButton}>
-                  <Text style={[styles.buttonText, { color: always ? colors.actionForeground : colors.foreground }]}>Always me</Text>
-                </GlassButton>
-                <GlassButton tone={never ? "primary" : "neutral"} disabled={busy || Boolean(blocked)} accessibilityLabel={`Never assign ${task.title} to me`} accessibilityState={{ selected: never }} onPress={() => change(task.id, "never")} style={styles.ruleButton}>
-                  <Text style={[styles.buttonText, { color: never ? colors.actionForeground : colors.foreground }]}>Never me</Text>
-                </GlassButton>
+                <Pressable accessibilityRole="button" disabled={busy || Boolean(blocked)} accessibilityLabel={`Always assign ${task.title} to me`} accessibilityState={{ selected: always }} onPress={() => change(task.id, "always")} style={[styles.ruleButton, setupChipColors(colors, always), { opacity: busy || blocked ? 0.42 : 1 }]}>
+                  <Text style={[styles.buttonText, { color: colors.foreground }]}>Always me</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" disabled={busy || Boolean(blocked)} accessibilityLabel={`Never assign ${task.title} to me`} accessibilityState={{ selected: never }} onPress={() => change(task.id, "never")} style={[styles.ruleButton, setupChipColors(colors, never), { opacity: busy || blocked ? 0.42 : 1 }]}>
+                  <Text style={[styles.buttonText, { color: colors.foreground }]}>Never me</Text>
+                </Pressable>
               </View>}
             </View>;
           })}
@@ -82,6 +83,6 @@ const styles = StyleSheet.create({
   task: { gap: 6, paddingBottom: 16, borderBottomWidth: StyleSheet.hairlineWidth },
   taskName: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
   buttons: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
-  ruleButton: { flex: 1, minWidth: 100, borderRadius: 12 },
-  buttonText: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  ruleButton: { ...setupChipShape, flex: 1, minWidth: 100 },
+  buttonText: { ...setupChipText },
 });
