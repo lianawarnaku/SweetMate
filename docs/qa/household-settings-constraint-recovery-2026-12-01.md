@@ -45,6 +45,13 @@ Migration rehearsal preserved all 51 pre-existing public tables. Archive does no
 include Storage object bytes or a separately recoverable managed-service
 configuration/credential set. Earlier backups are retained.
 
-Live rollout/postflight and owner phone result recorded after execution. Public
-release, App Store Connect, native builds, PostHog deletion and real test fixtures
-remain untouched.
+Applied only the reviewed function migration in an invariant-checked transaction
+at 22:08:40–22:08:41 UTC. All 49 compared public tables (excluding only operational
+pause control/audit) retained identical data; no synthetic production mutation
+was sent. Migration count is 71, writes are open and the completion guard remains
+inactive. Postflight confirmed authenticated-only execution and SECURITY INVOKER.
+The original function definition, archive checksum and rollout/postflight evidence
+are retained privately with the backup. Temporary database credential scripts
+were removed. The owner was asked to tap Try again in build 59; phone outcome is
+pending. Public release, App Store Connect, native builds, PostHog deletion and
+real test fixtures remain untouched.
