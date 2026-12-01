@@ -127,6 +127,7 @@ export function createDurableMutationFetch(options: {
   const recoveryListeners = new Set<() => void>();
   let knownConflicts = new Set<string>();
   const tickets = new Map<string, ReturnType<typeof saveFeedback.begin>>();
+  const reviewSignatures = new Map<string, string>();
   let lastFeedbackScope = "";
   const show = () => {
     const scope = saveFeedback.getSnapshot().scope;
@@ -169,6 +170,7 @@ export function createDurableMutationFetch(options: {
       if (!groups.has(key)) {
         saveFeedback.finish(ticket);
         tickets.delete(key);
+        reviewSignatures.delete(key);
       }
     for (const [key, group] of groups) {
       const conflict = group.operations.some(op => op.conflict);
@@ -183,6 +185,13 @@ export function createDurableMutationFetch(options: {
       const ownGeneration = generation;
       const names = [...new Set(group.operations.flatMap(op => rejectedNames(op.request)))];
       const reviewMessage = `${names.length ? `Items: ${names.slice(0, 4).join(", ")}${names.length > 4 ? ", …" : ""}.\n\n` : ""}${ids.length} rejected ${ids.length === 1 ? "attempt" : "attempts"} could not be saved. Keep the household’s currently saved data and stop retrying these attempts? Their original details stay archived on this device. No household records will be deleted. You can re-enter a corrected change if needed.`;
+      // Background refresh/foreground retry publishes the same rejected journal
+      // repeatedly. Keep its confirmation valid until the reviewed attempts change.
+      const reviewSignature = JSON.stringify([generation, scope, group.operations.map(op => [op.id, op.fingerprint, (op.response?.data as { code?: string } | null)?.code]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))]);
+      const existingTicket = tickets.get(key);
+      const existingIssue = saveFeedback.getSnapshot().issues.find(issue => issue.key === key);
+      if (reviewable && existingTicket && reviewSignatures.get(key) === reviewSignature &&
+          existingIssue?.resolution?.token === existingTicket.token) continue;
       const ticket = saveFeedback.begin(
         scope,
         key,
@@ -204,6 +213,8 @@ export function createDurableMutationFetch(options: {
         } } : undefined,
       );
       tickets.set(key, ticket);
+      if (reviewable) reviewSignatures.set(key, reviewSignature);
+      else reviewSignatures.delete(key);
       if (!saving || rejected) saveFeedback.finish(ticket, true);
     }
   };
@@ -212,6 +223,7 @@ export function createDurableMutationFetch(options: {
     if (lastFeedbackScope === scope) return;
     lastFeedbackScope = scope;
     tickets.clear();
+    reviewSignatures.clear();
     show();
   });
   const setSession = (next: Session | null) => {
@@ -227,6 +239,7 @@ export function createDurableMutationFetch(options: {
     operations = [];
     saving = false;
     tickets.clear();
+    reviewSignatures.clear();
     firstLoad = true;
     coldIds = new Set();
     loadError = false;

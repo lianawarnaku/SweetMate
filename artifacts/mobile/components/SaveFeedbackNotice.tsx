@@ -97,8 +97,8 @@ export function SaveFeedbackNotice({
             const resolution = reviewable.resolution;
             showPopup({ title: `Review ${reviewable.label.toLowerCase()} save`, message: resolution.message, actions: [
               { label: "Cancel" },
-              { label: "Keep saved household data", primary: true, onPress: () => {
-                void saveFeedback.resolve(scope, reviewable.key, resolution.token).catch(() => showPopup({ title: "Couldn’t resolve this saved change", message: "The change is still kept on this device. Reopen the review and try again.", actions: [{ label: "OK" }] }));
+              { label: "Keep saved household data", primary: true, onPress: async () => {
+                await saveFeedback.resolve(scope, reviewable.key, resolution.token).catch(() => showPopup({ title: "Couldn’t resolve this saved change", message: "The change is still kept on this device. Reopen the review and try again.", actions: [{ label: "OK" }] }));
               } },
             ] });
           }}

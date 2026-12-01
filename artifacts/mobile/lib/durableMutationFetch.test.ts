@@ -286,6 +286,9 @@ console.log("Write-pause HTTP 503 retains the exact pending journal and resumes 
   assert(issue.resolution);
   assert.match(issue.resolution.message, /Milk/);
   const count = requests.length;
+  // Reconnecting while a user reads the confirmation must not invalidate the same review.
+  await review.retry(false);
+  assert.equal(feedback.getSnapshot().issues[0].resolution?.token, issue.resolution.token, "unchanged rejected attempts keep the open review valid across refreshes");
   await feedback.resolve(scope, issue.key, issue.resolution.token);
   assert.equal(requests.length, count, "resolving a rejected attempt must send no server mutation");
   assert.equal(review.pending.length, 0);
@@ -293,3 +296,22 @@ console.log("Write-pause HTTP 503 retains the exact pending journal and resumes 
   assert([...disk.values()].some(raw => raw.includes('"id":"review-item"') && raw.includes('"resolved":true')), "archived local details remain durable");
   integrityRejected = false;
 }
+
+{
+  const review = make(), scope = "changed-review-user:home";
+  review.setSession({ userId: "changed-review-user", accessToken: "a-token" });
+  feedback.setScope(scope); integrityRejected = true;
+  await review.fetch(table, post({ id: "first-rejected", household_id: "home", list_id: "missing", name: "Milk" }));
+  const original = feedback.getSnapshot().issues[0]; assert(original.resolution);
+  await review.fetch(table, post({ id: "second-rejected", household_id: "home", list_id: "missing", name: "Rice" }));
+  await assert.rejects(feedback.resolve(scope, original.key, original.resolution.token), /no longer current/);
+  assert.equal(review.pending.length, 2, "stale confirmations must not archive newly added attempts");
+  const current = feedback.getSnapshot().issues[0]; assert(current.resolution);
+  const count = requests.length;
+  await feedback.resolve(scope, current.key, current.resolution.token);
+  assert.equal(review.pending.length, 0);
+  assert.equal(requests.length, count, "confirmed local archival makes no household mutation");
+  assert.equal(feedback.getSnapshot().issues.length, 0);
+  integrityRejected = false;
+}
+console.log("Saved-change review survives unchanged background refresh and rejects changed-attempt confirmations.");
