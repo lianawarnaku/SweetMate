@@ -476,9 +476,11 @@ console.log("expense UI callback and modal-handoff state tests passed (native iP
 // Balance-card filters remain usable after removing the overview/filter strip.
 {
   let filter = "all";
+  let otherOnly = true;
   let scrolls = 0;
   const bindings: Record<string, any> = {
     exports: {},
+    setOtherCategoryOnly: (value: boolean) => { otherOnly = value; },
     setExpenseFilter: (update: (current: string) => string) => { filter = update(filter); },
     flatListRef: { current: { scrollToOffset: ({ offset }: { offset: number }) => { assert.equal(offset, 0); scrolls++; } } },
     Haptics: { ImpactFeedbackStyle: { Light: "light" }, impactAsync: () => {} },
@@ -487,6 +489,7 @@ console.log("expense UI callback and modal-handoff state tests passed (native iP
     compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: false, target: ts.ScriptTarget.ES2022 },
   }).outputText, bindings);
   bindings.exports.select("owe"); assert.equal(filter, "owe");
+  assert.equal(otherOnly, false, "opening a full balance resets the category filter so every owed expense is visible");
   bindings.exports.select("owed"); assert.equal(filter, "owed");
   bindings.exports.select("owed"); assert.equal(filter, "all");
   bindings.exports.select("owe"); bindings.exports.select("owe"); assert.equal(filter, "all");

@@ -35,3 +35,20 @@ assert.equal(projectExpenseBalances([expense], "a", false), null, "unconfirmed c
 assert.deepEqual(projectExpenseBalances([], "a", true), { owedCents: 0, owingCents: 0, netCents: 0, hasOutstandingDebts: false });
 assert.deepEqual(projectExpenseBalances([expense], "a", true), { owedCents: 0, owingCents: 401, netCents: -401, hasOutstandingDebts: true });
 console.log("expense personal labels, outstanding filters and loading projection tests passed");
+
+// Categories describe an expense; each participates in the same cent-based ledger.
+for (const category of ["other", "groceries", "utilities", "rent", "entertainment"]) {
+  const categorized = { ...expense, category };
+  const payer = projectExpenseBalances([categorized], "payer", true)!;
+  const receiver = projectExpenseBalances([categorized], "a", true)!;
+  assert.equal(payer.owedCents, receiver.owingCents, `${category}: both sides must agree on the remaining debt`);
+  assert(payer.owedCents > 0, `${category}: the remaining share must count in totals`);
+  assert.equal(expenseMatchesFilter(categorized, "payer", "owed"), true);
+  assert.equal(expenseMatchesFilter(categorized, "a", "owe"), true);
+  assert.equal(projectExpenseBalances([{ ...categorized, settled: true }], "a", true)!.owingCents, 0);
+  assert.equal(projectExpenseBalances([{ ...categorized, voidedAt: "2026-12-01T12:00:00Z" }], "payer", true)!.owedCents, 0);
+}
+const other = { paidBy: "payer", category: "other", allocations: [{ participantId: "receiver", amountCents: 1250 }], repaymentCents: { receiver: 250 } };
+assert.equal(projectExpenseBalances([other], "payer", true)!.owedCents, 1000);
+assert.equal(projectExpenseBalances([other], "receiver", true)!.owingCents, 1000, "Other includes only the unpaid share after a partial repayment");
+console.log("Other and every expense category contribute to matching payer/recipient balances");

@@ -192,6 +192,8 @@ export default function ExpensesScreen() {
   const [queuedIou, setQueuedIou] = useState(false);
   const [historyNow, setHistoryNow] = useState(() => new Date());
   const [expenseFilter, setExpenseFilter] = useState<ExpenseFilter>("all");
+  const [otherCategoryOnly, setOtherCategoryOnly] = useState(false);
+  useEffect(() => setOtherCategoryOnly(false), [householdId, currentUserId]);
   const [requestBusy, setRequestBusy] = useState(false);
   const requestBusyRef = useRef(false);
   const pendingRecoveryRef = useRef<RecoveredExpenseDraft | null>(null);
@@ -206,7 +208,7 @@ export default function ExpensesScreen() {
 
   // ── IOU builder state ──────────────────────────────────────────────────────
   const [expTitle, setExpTitle] = useState("");
-  const [expCategory, setExpCategory] = useState<ExpenseCategory>("groceries");
+  const [expCategory, setExpCategory] = useState<ExpenseCategory>("other");
   const [expPaidBy, setExpPaidBy] = useState(currentUserId);
   const [expTotalAmount, setExpTotalAmount] = useState("");
   // participants = everyone whose share is part of the expense (payer allowed)
@@ -306,12 +308,12 @@ export default function ExpensesScreen() {
   const botPad = Platform.OS === "web" ? 34 : 0;
 
   const { activeExpenses, historicalExpenses } = useMemo(() => {
-    const matches = expenses.filter((expense) => expenseMatchesFilter(expense, currentUserId, expenseFilter));
+    const matches = expenses.filter((expense) => (!otherCategoryOnly || expense.category === "other") && expenseMatchesFilter(expense, currentUserId, expenseFilter));
     return {
       historicalExpenses: matches.filter((expense) => Boolean(expense.voidedAt) || (expense.settled && isHistoricalResolution(expense.resolvedAt, historyNow))),
       activeExpenses: matches.filter((expense) => !expense.voidedAt && (!expense.settled || !isHistoricalResolution(expense.resolvedAt, historyNow))),
     };
-  }, [currentUserId, expenses, expenseFilter, historyNow]);
+  }, [currentUserId, expenses, expenseFilter, historyNow, otherCategoryOnly]);
   const iouSummary = useMemo(
     () => projectExpenseBalances(expenses, currentUserId, expenseSync.ready),
     [expenses, currentUserId, expenseSync.ready],
@@ -452,6 +454,7 @@ export default function ExpensesScreen() {
   };
 
   const scrollToExpense = (filter: ExpenseFilter) => {
+    setOtherCategoryOnly(false);
     setExpenseFilter(current => current === filter ? "all" : filter);
     flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -580,7 +583,7 @@ export default function ExpensesScreen() {
     setExpenseDraftId(Crypto.randomUUID());
     draftSavedRef.current = false;
     setExpTitle("");
-    setExpCategory("groceries");
+    setExpCategory("other");
     setExpPaidBy(currentUserId);
     setExpTotalAmount("");
     setExpParticipants(
@@ -887,6 +890,16 @@ export default function ExpensesScreen() {
             )}
           </View>
 
+          <View style={[styles.roommateRow, { paddingHorizontal: 20, paddingBottom: 12 }]}>
+            {([false, true] as const).map(otherOnly => <TouchableOpacity key={String(otherOnly)}
+              accessibilityRole="button" accessibilityLabel={otherOnly ? "Show Other expenses" : "Show all expense categories"}
+              accessibilityState={{ selected: otherCategoryOnly === otherOnly }}
+              onPress={() => { setOtherCategoryOnly(otherOnly); flatListRef.current?.scrollToOffset({ offset: 0, animated: true }); }}
+              style={[styles.chip, { backgroundColor: otherCategoryOnly === otherOnly ? colors.primary + "22" : colors.muted,
+                borderColor: otherCategoryOnly === otherOnly ? colors.primary : colors.border }]}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", color: otherCategoryOnly === otherOnly ? colors.primary : colors.mutedForeground }}>{otherOnly ? "Other" : "All categories"}</Text>
+            </TouchableOpacity>)}
+          </View>
           {/* Expense list */}
           <AnimatedFlatList
             ref={flatListRef}
@@ -1361,16 +1374,15 @@ export default function ExpensesScreen() {
                 >
                   Category
                 </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 8 }}
-                >
+                <View style={styles.roommateRow}>
                   {EXPENSE_CATEGORIES.map((cat) => {
                     const selected = expCategory === cat.key;
                     return (
                       <TouchableOpacity
                         key={cat.key}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Category: ${cat.label}`}
+                        accessibilityState={{ selected }}
                         style={[
                           styles.chip,
                           {
@@ -1401,7 +1413,7 @@ export default function ExpensesScreen() {
                       </TouchableOpacity>
                     );
                   })}
-                </ScrollView>
+                </View>
               </View>
 
               {/* Paid by */}
