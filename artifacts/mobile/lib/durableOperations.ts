@@ -336,6 +336,22 @@ export class DurableOperations {
     await this.serial(() => this.load());
     await this.flush(undefined, retryRejected);
   }
+  /** Archive only explicitly reviewed rejected attempts; retain their payloads. */
+  archiveRejected(scope: string, ids: readonly string[]): Promise<void> {
+    const work = () => this.serial(async () => {
+      await this.load();
+      if (!this.active || !scope.startsWith(`${this.options.userId}:`)) throw new Error("Your account changed. Reopen the saved-change review.");
+      const selected = new Set(ids);
+      if (!selected.size || [...selected].some(id => !this.entries.some(entry => entry.id === id && entry.scope === scope && entry.rejected && !entry.conflict && !entry.resolved))) {
+        throw new Error("These saved changes have changed. Reopen the review before resolving them.");
+      }
+      await this.persist(this.entries.map(entry => selected.has(entry.id) ? { ...entry, resolved: true } : entry));
+    });
+    const locked = () => this.options.coordination ? this.options.coordination.exclusive(`${this.key}:network`, work) : work();
+    const result = this.network.then(locked, locked);
+    this.network = result.catch(() => {});
+    return result;
+  }
   dispose() {
     this.active = false;
     this.unsubscribe?.();

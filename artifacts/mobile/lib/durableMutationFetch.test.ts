@@ -38,7 +38,8 @@ let seq = 0,
   lostAck = false,
   missing = false,
   conflicting = false,
-  paused = false;
+  paused = false,
+  integrityRejected = false;
 const disk = new Map<string, string>(),
   receipts = new Map<string, any>(),
   requests: any[] = [],
@@ -58,6 +59,7 @@ const network: any = async (input: string, init: any) => {
   const payload = JSON.parse(init.body);
   requests.push({ ...payload, authorization: init.headers.Authorization });
   if (offline) throw Error("Offline");
+  if (integrityRejected) return new Response(JSON.stringify({ status: 422, data: { code: "23503", message: "Missing parent list" } }), { status: 200 });
   if (paused) return new Response(JSON.stringify({ code: "08006", details: "SM_WRITE_PAUSED", message: "Saves are temporarily paused" }), { status: 503 });
   if (conflicting) return new Response(JSON.stringify({ code: "PT409", details: "SM_CHORE_CONFLICT", message: "Refresh this chore" }), { status: 409 });
   if (missing)
@@ -273,3 +275,21 @@ assert(requests.filter(request => request.operation_id === pausedId).length >= 2
 assert(receipts.has(pausedId), "resume must use the original operation receipt");
 app.setSession(null);
 console.log("Write-pause HTTP 503 retains the exact pending journal and resumes with the original operation ID.");
+
+{
+  const review = make(), scope = "review-user:home";
+  review.setSession({ userId: "review-user", accessToken: "a-token" });
+  feedback.setScope(scope);integrityRejected = true;
+  const failed = await review.fetch(table, post({ id: "review-item", household_id: "home", list_id: "missing", name: "Milk" }));
+  assert.equal(failed.status, 422);
+  const issue = feedback.getSnapshot().issues[0];
+  assert(issue.resolution);
+  assert.match(issue.resolution.message, /Milk/);
+  const count = requests.length;
+  await feedback.resolve(scope, issue.key, issue.resolution.token);
+  assert.equal(requests.length, count, "resolving a rejected attempt must send no server mutation");
+  assert.equal(review.pending.length, 0);
+  assert.equal(feedback.getSnapshot().issues.length, 0);
+  assert([...disk.values()].some(raw => raw.includes('"id":"review-item"') && raw.includes('"resolved":true')), "archived local details remain durable");
+  integrityRejected = false;
+}

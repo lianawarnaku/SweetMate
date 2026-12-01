@@ -33,7 +33,9 @@ const react = {
       });
   },
 };
+const popups: any[] = [];
 const modules: any = {
+  "@/components/AppPopupProvider": { useAppPopup: () => ({ showPopup: (popup: any) => { popups.push(popup); } }) },
   react,
   "react/jsx-runtime": {
     jsx: (type: any, props: any) => ({ type, props }),
@@ -140,3 +142,16 @@ assert.equal(render(), null);
 console.log(
   "Save notice: brief-save delay, accessible pending/failed text, real Retry action and acknowledgement dismissal passed.",
 );
+let resolved = 0;
+const reviewTicket = store.begin("actor:home", "shopping", "Shopping", async () => {}, "Review rejected shopping change", {
+  message: "Keep the saved household data; archive only the failed Milk edit.", run: async () => { resolved++; },
+});
+store.finish(reviewTicket, true);
+const reviewButton = nodes(render()).find(node => node.props?.accessibilityLabel === "Review rejected saved change");
+assert(reviewButton);reviewButton.props.onPress();
+assert.equal(resolved, 0, "opening a review never archives anything");
+assert.equal(popups.at(-1).actions[0].label, "Cancel");
+assert.match(popups.at(-1).message, /Milk/);
+popups.at(-1).actions[1].onPress();
+for (let i=0;i<10;i++) await Promise.resolve();
+assert.equal(resolved, 1);assert.equal(render(), null, "confirmed resolution removes the notice");

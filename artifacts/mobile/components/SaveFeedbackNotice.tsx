@@ -1,3 +1,4 @@
+import { useAppPopup } from "@/components/AppPopupProvider";
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState, StyleSheet, Text, View } from "react-native";
 import { usePathname } from "expo-router";
@@ -17,6 +18,7 @@ export function SaveFeedbackNotice({
   inline?: boolean;
 }) {
   const colors = useTheme();
+  const { showPopup } = useAppPopup();
   const snapshot = useSyncExternalStore(
     saveFeedback.subscribe,
     saveFeedback.getSnapshot,
@@ -36,6 +38,7 @@ export function SaveFeedbackNotice({
     return () => saveFeedback.showInline(scope, onlyKey, false);
   }, [scope, onlyKey, inline]);
   const failed = issues.filter((issue) => issue.phase === "failed");
+  const reviewable = failed.find(issue => issue.resolution);
   const pending = issues.some((issue) => issue.phase === "pending");
   const [showPending, setShowPending] = useState(false);
   useEffect(() => {
@@ -88,12 +91,21 @@ export function SaveFeedbackNotice({
       {failed.length > 0 && (
         <GlassButton
           tone="neutral"
-          accessibilityLabel="Retry failed saves"
-          onPress={() => void saveFeedback.retry(scope, onlyKey)}
+          accessibilityLabel={reviewable ? "Review rejected saved change" : "Retry failed saves"}
+          onPress={() => {
+            if (!reviewable?.resolution) { void saveFeedback.retry(scope, onlyKey); return; }
+            const resolution = reviewable.resolution;
+            showPopup({ title: `Review ${reviewable.label.toLowerCase()} save`, message: resolution.message, actions: [
+              { label: "Cancel" },
+              { label: "Keep saved household data", primary: true, onPress: () => {
+                void saveFeedback.resolve(scope, reviewable.key, resolution.token).catch(() => showPopup({ title: "Couldn’t resolve this saved change", message: "The change is still kept on this device. Reopen the review and try again.", actions: [{ label: "OK" }] }));
+              } },
+            ] });
+          }}
           style={styles.retry}
         >
           <Text style={[styles.retryText, { color: colors.foreground }]}>
-            Retry
+            {reviewable ? "Review" : "Retry"}
           </Text>
         </GlassButton>
       )}

@@ -65,6 +65,14 @@ const BYPASS_RPCS = [
   "get_household_schedule_activity",
   "get_household_invitations",
 ];
+function rejectedNames(request: OperationRequest): string[] {
+  if (request.name === "batch" && Array.isArray(request.body)) return request.body.flatMap(rejectedNames);
+  const rows = Array.isArray(request.body) ? request.body : [request.body];
+  return rows.flatMap(row => {
+    const value = row?.name ?? row?.title ?? row?.entry?.name ?? row?.entry?.title;
+    return typeof value === "string" && value.trim() ? [value.trim().slice(0, 100)] : [];
+  });
+}
 const supportedRequest = (request: OperationRequest): boolean => {
   if (request.edge)
     return request.method === "POST" && EDGE_MUTATIONS.includes(request.name);
@@ -166,6 +174,14 @@ export function createDurableMutationFetch(options: {
       const rejected =
         group.operations.some((op) => op.rejected) ||
         key === "operation-storage";
+      const reviewable = group.operations.length > 0 && group.operations.every(op => {
+        const data = op.response?.data as { code?: string } | null;
+        return op.rejected && !op.conflict && (data?.code === "SM_BATCH_REJECTED" || /^23[A-Z0-9]{3}$/.test(data?.code ?? ""));
+      });
+      const ids = group.operations.map(op => op.id);
+      const ownGeneration = generation;
+      const names = [...new Set(group.operations.flatMap(op => rejectedNames(op.request)))];
+      const reviewMessage = `${names.length ? `Items: ${names.slice(0, 4).join(", ")}${names.length > 4 ? ", …" : ""}.\n\n` : ""}${ids.length} rejected ${ids.length === 1 ? "attempt" : "attempts"} could not be saved. Keep the household’s currently saved data and stop retrying these attempts? Their original details stay archived on this device. No household records will be deleted. You can re-enter a corrected change if needed.`;
       const ticket = saveFeedback.begin(
         scope,
         key,
@@ -175,9 +191,16 @@ export function createDurableMutationFetch(options: {
           ? "Saved changes could not be read. They remain on this device. Retry to check again."
           : conflict
             ? "This chore changed on another device. Refreshing saved state; check it before choosing complete or undo again. Retry refreshes without replaying the conflict."
+          : reviewable
+            ? `${group.label} has a rejected saved change. Review it to keep the household’s saved data and stop retrying.`
           : rejected
             ? "This change was rejected. Retry after checking your access and settings."
             : "Saved on this device. Retry to sync your changes.",
+        reviewable ? { message: reviewMessage, run: async () => {
+          if (generation !== ownGeneration || saveFeedback.getSnapshot().scope !== scope) throw new Error("Your account or household changed. Reopen the review.");
+          await getEngine().archiveRejected(scope, ids);
+          recoveryListeners.forEach(listener => listener());
+        } } : undefined,
       );
       tickets.set(key, ticket);
       if (!saving || rejected) saveFeedback.finish(ticket, true);

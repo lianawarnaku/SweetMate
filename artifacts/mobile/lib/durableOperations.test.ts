@@ -192,3 +192,27 @@ for (const result of [
   queue.dispose();
 }
 console.log("Integrity rejections retain original operation IDs/payloads without permanent pending status");
+
+{
+  const archiveDisk = new Map<string, string>();let count = 0, failDisk = false;
+  const queue = new DurableOperations({ userId: "archive-user", makeId: () => `archive-${++count}`,
+    storage: { getItem: async k => archiveDisk.get(k) ?? null, setItem: async(k,v) => { if(failDisk) throw Error("Storage unavailable"); archiveDisk.set(k,v); } },
+    changed: () => {}, send: async () => ({ status: 422, data: { code: "23503" } }) });
+  await queue.submit(request(), "archive-user:home");
+  await queue.submit(request(false), "archive-user:other-home");
+  await assert.rejects(queue.archiveRejected("archive-user:other-home", ["archive-1"]));
+  failDisk = true;
+  await assert.rejects(queue.archiveRejected("archive-user:home", ["archive-1"]));
+  assert.equal(queue.pending.length, 2, "failed archive writes must leave the warning and data intact");
+  failDisk = false;
+  await queue.archiveRejected("archive-user:home", ["archive-1"]);
+  assert.equal(queue.pending.length, 1);
+  assert.equal(queue.pending[0].id, "archive-2", "another household's rejected change remains untouched");
+  const archived = JSON.parse([...archiveDisk.values()][0]).operations.find((op: any) => op.id === "archive-1");
+  assert.equal(archived.resolved, true);assert.equal(archived.rejected, true);
+  assert.deepEqual(archived.request, request(), "archiving retains the original request");
+  await assert.rejects(queue.archiveRejected("archive-user:home", ["archive-1"]), /changed/);
+  queue.dispose();
+  await assert.rejects(queue.archiveRejected("archive-user:other-home", ["archive-2"]), /account changed/);
+}
+console.log("Rejected-attempt archival preserves payloads, other households, disk-failure safety and stale-review protection");

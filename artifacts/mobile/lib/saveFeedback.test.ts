@@ -95,3 +95,25 @@ console.log(
   store.discard(scope, "google");
   assert.equal(store.getSnapshot().issues.length, 0);
 }
+{
+  store.setScope(scope);let resolutions = 0;
+  const old = store.begin(scope, "review", "Shopping", async () => {}, "Rejected", { message: "Archive failed edit", run: async () => { resolutions++; } });
+  store.finish(old, true);
+  const token = store.getSnapshot().issues[0].resolution!.token;
+  const current = store.begin(scope, "review", "Shopping", async () => {}, "New rejection", { message: "New edit", run: async () => { resolutions++; } });
+  store.finish(current, true);
+  await assert.rejects(store.resolve(scope, "review", token), /no longer current/);
+  assert.equal(resolutions, 0);
+  const currentToken = store.getSnapshot().issues[0].resolution!.token;
+  store.setScope("different:home");
+  await assert.rejects(store.resolve(scope, "review", currentToken));
+  assert.equal(resolutions, 0, "stale confirmations cannot resolve another scope");
+}
+
+{
+  store.setScope(scope);let retries = 0;
+  const ticket = store.begin(scope, "reviewable", "Shopping", async () => { retries++; }, "Review required", { message: "Review", run: async () => {} });
+  store.finish(ticket, true);
+  await store.retry(scope);
+  assert.equal(retries, 0, "foreground auto-retry must not resend an already rejected reviewable edit");
+}
