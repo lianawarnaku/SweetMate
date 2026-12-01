@@ -12,8 +12,8 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
-import { isSettingsSection, type SettingsSectionId } from "@/lib/settingsDrawer";
-import React, { ReactNode, useEffect, useRef, useState } from "react";
+import { useSettingsSectionNavigation } from "@/hooks/useSettingsSectionNavigation";
+import React, { ReactNode, useEffect, useState } from "react";
 import {
   type LayoutChangeEvent,
   ActivityIndicator,
@@ -131,26 +131,7 @@ function CollapsibleSettingsSection({
 
 export default function SettingsScreen() {
   const params = useLocalSearchParams<{ section?: string }>();
-  const section = isSettingsSection(params.section) ? params.section : null;
-  const settingsScroll = useRef<ScrollView>(null);
-  const positions = useRef<Partial<Record<SettingsSectionId, number>>>({});
-  const scrolledSection = useRef<string | null>(null);
-  const scrollFrame = useRef<number | null>(null);
-  const scrollToSection = () => {
-    if (!settingsScroll.current || !section || scrolledSection.current === section || positions.current[section] === undefined) return;
-    settingsScroll.current?.scrollTo({ y: Math.max(0, positions.current[section]! - 12), animated: false });
-    scrolledSection.current = section;
-  };
-  const scheduleSectionScroll = () => {
-    if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
-    scrollFrame.current = requestAnimationFrame(() => { scrollFrame.current = null; scrollToSection(); });
-  };
-  useEffect(() => () => { if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current); }, []);
-  const recordSection = (id: SettingsSectionId) => (event: LayoutChangeEvent) => {
-    positions.current[id] = event.nativeEvent.layout.y;
-    scheduleSectionScroll();
-  };
-  useEffect(() => { scrolledSection.current = null; scrollToSection(); }, [section]);
+  const { section, settingsScroll, recordSection, scheduleSectionScroll, onSettingsScrollBeginDrag } = useSettingsSectionNavigation(params.section);
 
   const colors = useTheme();
   const insets = useSafeAreaInsets();
@@ -739,6 +720,7 @@ export default function SettingsScreen() {
         <ScrollView
           ref={settingsScroll}
           onContentSizeChange={() => scheduleSectionScroll()}
+          onScrollBeginDrag={onSettingsScrollBeginDrag}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
           keyboardShouldPersistTaps="handled"

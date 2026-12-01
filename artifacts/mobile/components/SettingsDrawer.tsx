@@ -19,16 +19,28 @@ export function SettingsDrawer({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const openRef = useRef(false), start = useRef(0);
   const closeRef = useRef<View>(null);
+  const navigating = useRef(false);
+  const closeFallback = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const animationVersion = useRef(0);
   const settle = useCallback((next: boolean) => {
+    const version = ++animationVersion.current;
+    if (closeFallback.current) clearTimeout(closeFallback.current);
+    closeFallback.current = null;
     openRef.current = next;
     if (next) setOpen(true);
     progress.stopAnimation();
     if (reduceMotion) { progress.setValue(Number(next)); setOpen(next); return; }
+    if (!next) closeFallback.current = setTimeout(() => {
+      if (animationVersion.current === version && !openRef.current) { progress.setValue(0); setOpen(false); }
+    }, 400);
     Animated.timing(progress, { toValue: Number(next), duration: 260, useNativeDriver: true }).start(({ finished }) => {
-      if (finished && !next && !openRef.current) setOpen(false);
+      if (finished && animationVersion.current === version && !next && !openRef.current) {
+        if (closeFallback.current) clearTimeout(closeFallback.current);
+        closeFallback.current = null;setOpen(false);
+      }
     });
   }, [progress, reduceMotion]);
-  const show = useCallback(() => settle(true), [settle]);
+  const show = useCallback(() => { navigating.current = false; settle(true); }, [settle]);
   const close = useCallback(() => settle(false), [settle]);
   useEffect(() => { close(); }, [pathname, close]);
   useEffect(() => {
@@ -41,23 +53,35 @@ export function SettingsDrawer({ children }: { children: React.ReactNode }) {
     }, reduceMotion ? 0 : 280);
     return () => { listener.remove(); clearTimeout(timer); };
   }, [open, close, reduceMotion]);
-  useEffect(() => () => progress.stopAnimation(), [progress]);
+  useEffect(() => () => { progress.stopAnimation(); if (closeFallback.current) clearTimeout(closeFallback.current); }, [progress]);
   const responder = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_event, gesture) => shouldCaptureSettingsSwipe(openRef.current, gesture.x0, gesture.dx, gesture.dy, gesture.numberActiveTouches),
-    onPanResponderGrant: () => { start.current = openRef.current ? 1 : 0; progress.stopAnimation(); setOpen(true); },
+    onPanResponderGrant: () => {
+      start.current = openRef.current ? 1 : 0;
+      if (!openRef.current) navigating.current = false;
+      ++animationVersion.current;
+      if (closeFallback.current) clearTimeout(closeFallback.current);
+      closeFallback.current = null;progress.stopAnimation();setOpen(true);
+    },
     onPanResponderMove: (_event, gesture) => progress.setValue(Math.max(0, Math.min(1, start.current + gesture.dx / width))),
     onPanResponderRelease: (_event, gesture) => settle(settleSettingsSwipe(start.current, gesture.dx, gesture.vx, width)),
     onPanResponderTerminate: () => settle(start.current === 1),
     onPanResponderTerminationRequest: () => false,
   }), [progress, settle, width]);
-  const select = (section: SettingsSectionId) => { close(); router.push({ pathname: "/settings", params: { section } }); };
+  const select = (section: SettingsSectionId) => {
+    if (!openRef.current || navigating.current) return;
+    navigating.current = true;close();router.push({ pathname: "/settings", params: { section } });
+  };
+  const keyboardDismiss = Platform.OS === "web" ? { onKeyDown: (event: { nativeEvent: { key?: string }; preventDefault(): void }) => {
+    if (event.nativeEvent.key === "Escape" && openRef.current) { event.preventDefault();close(); }
+  } } : {};
   return <DrawerContext.Provider value={show}>
     <View style={{ flex: 1, overflow: "hidden", backgroundColor: colors.background }} {...responder.panHandlers}>
       <Animated.View style={{ flex: 1, transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, width] }) }] }}
         pointerEvents={open ? "none" : "auto"} accessibilityElementsHidden={open} importantForAccessibility={open ? "no-hide-descendants" : "auto"} aria-hidden={open}>
         {children}
       </Animated.View>
-      {open && <View style={StyleSheet.absoluteFill} accessibilityViewIsModal onAccessibilityEscape={close}>
+      {open && <View style={StyleSheet.absoluteFill} accessibilityViewIsModal onAccessibilityEscape={close} {...keyboardDismiss}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close settings menu" onPress={close}>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#000", opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [0, 0.24] }) }]} />
         </Pressable>
