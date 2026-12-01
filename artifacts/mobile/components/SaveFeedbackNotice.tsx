@@ -1,5 +1,5 @@
 import { useAppPopup } from "@/components/AppPopupProvider";
-import React, { useEffect, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useSyncExternalStore } from "react";
 import { AppState, StyleSheet, Text, View } from "react-native";
 import { usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -39,25 +39,12 @@ export function SaveFeedbackNotice({
   }, [scope, onlyKey, inline]);
   const failed = issues.filter((issue) => issue.phase === "failed");
   const reviewable = failed.find(issue => issue.resolution);
-  const pending = issues.some((issue) => issue.phase === "pending");
-  const [showPending, setShowPending] = useState(false);
-  useEffect(() => {
-    if (!pending) {
-      setShowPending(false);
-      return;
-    }
-    // Keep fast saves from flashing a loader over the immediate check animation.
-    const timer = setTimeout(() => setShowPending(true), 300);
-    return () => clearTimeout(timer);
-  }, [pending, scope]);
-  if (!failed.length && !(pending && showPending)) return null;
+  if (!failed.length) return null;
   const labels = [...new Set(failed.map((issue) => issue.label))];
   const message =
     failed.length === 1 && failed[0].failureMessage
       ? failed[0].failureMessage
-      : failed.length
-        ? `Save not confirmed · ${labels.join(", ")}`
-        : "Saving changes…";
+      : `Save not confirmed · ${labels.join(", ")}`;
   return (
     <View
       testID="save-feedback-notice"
@@ -82,11 +69,7 @@ export function SaveFeedbackNotice({
         >
           {message}
         </Text>
-        {failed.length > 0 && pending && (
-          <Text style={[styles.secondary, { color: colors.mutedForeground }]}>
-            Other changes are saving…
-          </Text>
-        )}
+
       </View>
       {failed.length > 0 && (
         <GlassButton
@@ -164,7 +147,6 @@ const styles = StyleSheet.create({
   inline: { maxWidth: undefined },
   copy: { flex: 1, minWidth: 0 },
   message: { fontFamily: "Inter_500Medium", fontSize: 14, lineHeight: 20 },
-  secondary: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 18 },
   retry: {
     minWidth: 64,
     minHeight: 44,

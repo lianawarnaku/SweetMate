@@ -122,10 +122,10 @@ await begin();
 assert.equal(
   render(),
   null,
-  "fast saves must not flash loading over the checkmark",
+  "pending saves must not show a popup",
 );
 [...timers.values()].forEach((fn) => fn());
-assert.match(text(render()), /Saving changes/);
+assert.equal(render(), null, "long-running saves also remain silent");
 store.finish(ticket, true);
 let tree = render();
 assert.match(text(tree), /Save not confirmed.*Shopping/);
@@ -137,10 +137,11 @@ assert(retryButton);
 retryButton.props.onPress();
 assert.equal(attempts, 2);
 assert.equal(store.getSnapshot().issues[0].phase, "pending");
+assert.equal(render(), null, "retrying removes the warning while the save is in progress");
 store.finish(ticket);
 assert.equal(render(), null);
 console.log(
-  "Save notice: brief-save delay, accessible pending/failed text, real Retry action and acknowledgement dismissal passed.",
+  "Save notice: silent pending saves, accessible failure text, real Retry action and acknowledgement dismissal passed.",
 );
 let resolved = 0;
 const reviewTicket = store.begin("actor:home", "shopping", "Shopping", async () => {}, "Review rejected shopping change", {
