@@ -339,6 +339,15 @@ export function createDurableMutationFetch(options: {
       ),
       rpc = !edge && path.startsWith("rpc/"),
       name = rpc ? path.slice(4) : path;
+    // These canonical account/access reads choose the household and expose its
+    // recovery controls. They do not replace saved household content. Waiting
+    // for the journal here can strand startup behind the very save it must show.
+    // Keep RLS/auth headers and errors unchanged; mutations and content reads
+    // still use the normal journal/recovery barriers below.
+    if (["GET", "HEAD"].includes(method) && !rpc &&
+        ["household_members", "households"].includes(name)) {
+      return options.fetcher(input, init);
+    }
     if (
       ["GET", "HEAD"].includes(method) ||
       (rpc && BYPASS_RPCS.includes(name))

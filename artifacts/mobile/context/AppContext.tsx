@@ -1520,7 +1520,7 @@ export function AppProvider({
       if (error || !membershipRows?.length) {
         if (error) {
           reportSupabaseError("load Sweet memberships", error, { userId });
-          setHouseholdError("We couldn't load your households. Check your connection and try again.");
+          setHouseholdError("We couldn't load your households. Please try again. Your saved changes have not been cleared.");
         }
         setMemberships([]);
         setHouseholdId(null);

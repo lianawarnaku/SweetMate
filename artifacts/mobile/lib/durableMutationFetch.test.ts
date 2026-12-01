@@ -118,6 +118,41 @@ assert.equal(
   503,
   "cold snapshots cannot erase a pending edit",
 );
+// Account routing must stay available while household content is fenced. Otherwise
+// a cold pending save blocks membership discovery and hides its own recovery UI.
+const routingDisk = new Map(disk);
+for (const name of ["household_members", "households"]) {
+  assert.equal((await app.fetch(`https://local.invalid/rest/v1/${name}?select=id`)).status, 200,
+    "pending household edits must not block account membership discovery");
+}
+assert.deepEqual(disk, routingDisk, "routing reads preserve every saved operation");
+assert.equal(app.pending[0].id, original);
+assert.equal((await app.fetch("https://local.invalid/rest/v1/household_states")).status, 503,
+  "shared snapshots remain fenced until pending writes recover");
+
+// A failed local journal read must not prevent authoritative access discovery.
+let storageReads = 0, storageWrites = 0;
+const brokenStorage = exports.createDurableMutationFetch({
+  baseUrl: "https://local.invalid", anonKey: "public-test", fetcher: network,
+  storage: {
+    getItem: async () => { storageReads++; throw Error("Unreadable journal fixture"); },
+    setItem: async () => { storageWrites++; },
+  }, makeId: () => "unused",
+});
+brokenStorage.setSession({ userId: "unreadable", accessToken: "fixture-token" });
+assert.equal((await brokenStorage.fetch("https://local.invalid/rest/v1/household_members")).status, 200);
+assert.equal(storageReads, 0, "account reads do not wait for journal initialization or replay");
+assert.equal((await brokenStorage.fetch("https://local.invalid/rest/v1/household_states")).status, 503);
+assert.equal(storageWrites, 0, "an unreadable journal is never replaced or cleared");
+const deniedAccess = exports.createDurableMutationFetch({
+  baseUrl: "https://local.invalid", anonKey: "public-test",
+  fetcher: async () => new Response(JSON.stringify({ code: "42501" }), { status: 403 }),
+  storage, makeId: () => "unused",
+});
+deniedAccess.setSession(session);
+assert.equal((await deniedAccess.fetch("https://local.invalid/rest/v1/household_members")).status, 403,
+  "routing reads preserve real server permission failures");
+
 let recovered = 0;
 app.subscribeRecovery(() => recovered++);
 offline = false;
