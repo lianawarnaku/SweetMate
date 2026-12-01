@@ -1,3 +1,4 @@
+import { useExpenseGuests } from "@/hooks/useExpenseGuests";
 import { ExpenseNudgeActions } from "@/components/ExpenseNudgeActions";
 import { useModalDismissal } from "@/hooks/useModalDismissal";
 import { KEYBOARD_BEHAVIOR } from "@/lib/keyboard";
@@ -107,6 +108,7 @@ type ExpenseConfirmation = {
   amount?: string;
   date?: string;
   paymentId?: string;
+  participantId?: string;
 };
 
 function buildEvenSplits(
@@ -176,6 +178,42 @@ export default function ExpensesScreen() {
     canManageExpense: context.canManageExpense,
   }));
 
+  const guestDirectory = useExpenseGuests(householdId, currentUserId);
+  const expensePeople = [...roommates, ...guestDirectory.people.map(guest => ({ id: guest.id, name: guest.name, color: colors.mutedForeground, avatarUri: undefined }))];
+  const [addingGuest, setAddingGuest] = useState<"payer" | "split" | null>(null);
+  const [guestName, setGuestName] = useState("");
+  const [guestError, setGuestError] = useState<string | null>(null);
+  const [guestSaving, setGuestSaving] = useState(false);
+  const guestRequest = useRef<string | null>(null);
+  const guestGeneration = useRef(0);
+  const saveGuest = async () => {
+    if (guestSaving || !guestName.trim() || !addingGuest) return;
+    guestRequest.current ??= Crypto.randomUUID();
+    const selection = addingGuest, generation = guestGeneration.current;setGuestSaving(true);setGuestError(null);
+    try {
+      const guest = await guestDirectory.create(guestRequest.current, guestName);
+      if (guestGeneration.current !== generation) return;
+      if(selection === "payer") setExpPaidBy(guest.id);
+      else setExpParticipants(previous => previous.includes(guest.id) ? previous : [...previous,guest.id]);
+      setAddingGuest(null);setGuestName("");guestRequest.current=null;
+    } catch(error) { setGuestError(error instanceof Error ? error.message : "Could not save this person."); }
+    finally { setGuestSaving(false); }
+  };
+  const guestEntry = (placement: "payer" | "split") => addingGuest === placement ? <View style={{gap:8,marginTop:8}}>
+    <Text style={[styles.label,{color:colors.mutedForeground}]}>Outside person’s name</Text>
+    <TextInput accessibilityLabel="Outside person’s name" value={guestName} maxLength={80} editable={!guestSaving}
+      onChangeText={value=>{setGuestName(value);guestRequest.current=null;}} placeholder="e.g. Sam" placeholderTextColor={colors.mutedForeground}
+      style={[styles.input,{color:colors.foreground,backgroundColor:colors.muted,borderColor:colors.border}]} />
+    <Text style={{color:colors.mutedForeground,fontFamily:"Inter_400Regular"}}>Expense tracking only. This person gets no account, household access or notifications.</Text>
+    {guestError && <InlineFeedback message={guestError} tone="error" />}
+    <View style={styles.roommateRow}><GlassButton disabled={guestSaving || !guestName.trim()} onPress={()=>void saveGuest()} accessibilityLabel="Add outside person"><Text style={{color:colors.actionForeground,fontFamily:"Inter_600SemiBold"}}>{guestSaving?"Saving…":"Add person"}</Text></GlassButton>
+      <GlassButton tone="neutral" disabled={guestSaving} onPress={()=>{setAddingGuest(null);setGuestName("");guestRequest.current=null;}}><Text style={{color:colors.foreground,fontFamily:"Inter_600SemiBold"}}>Cancel</Text></GlassButton></View>
+  </View> : null;
+  const otherPersonButton = (placement: "payer" | "split") => <TouchableOpacity accessibilityRole="button"
+    accessibilityLabel={placement === "payer" ? "Other person paid" : "Split with another person"} disabled={financialFieldsLocked || formBusy || guestSaving}
+    onPress={()=>{setAddingGuest(placement);setGuestError(null);}} style={[styles.roommateChip,{backgroundColor:colors.muted,borderColor:colors.border}]}>
+    <Feather name="user-plus" size={16} color={colors.mutedForeground}/><Text style={{color:colors.foreground,fontFamily:"Inter_600SemiBold",marginLeft:6}}>Other</Text>
+  </TouchableOpacity>;
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [iouFooterHeight, setIouFooterHeight] = useState(84);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
@@ -192,8 +230,6 @@ export default function ExpensesScreen() {
   const [queuedIou, setQueuedIou] = useState(false);
   const [historyNow, setHistoryNow] = useState(() => new Date());
   const [expenseFilter, setExpenseFilter] = useState<ExpenseFilter>("all");
-  const [otherCategoryOnly, setOtherCategoryOnly] = useState(false);
-  useEffect(() => setOtherCategoryOnly(false), [householdId, currentUserId]);
   const [requestBusy, setRequestBusy] = useState(false);
   const requestBusyRef = useRef(false);
   const pendingRecoveryRef = useRef<RecoveredExpenseDraft | null>(null);
@@ -208,7 +244,7 @@ export default function ExpensesScreen() {
 
   // ── IOU builder state ──────────────────────────────────────────────────────
   const [expTitle, setExpTitle] = useState("");
-  const [expCategory, setExpCategory] = useState<ExpenseCategory>("other");
+  const [expCategory, setExpCategory] = useState<ExpenseCategory>("groceries");
   const [expPaidBy, setExpPaidBy] = useState(currentUserId);
   const [expTotalAmount, setExpTotalAmount] = useState("");
   // participants = everyone whose share is part of the expense (payer allowed)
@@ -308,12 +344,12 @@ export default function ExpensesScreen() {
   const botPad = Platform.OS === "web" ? 34 : 0;
 
   const { activeExpenses, historicalExpenses } = useMemo(() => {
-    const matches = expenses.filter((expense) => (!otherCategoryOnly || expense.category === "other") && expenseMatchesFilter(expense, currentUserId, expenseFilter));
+    const matches = expenses.filter((expense) => expenseMatchesFilter(expense, currentUserId, expenseFilter));
     return {
       historicalExpenses: matches.filter((expense) => Boolean(expense.voidedAt) || (expense.settled && isHistoricalResolution(expense.resolvedAt, historyNow))),
       activeExpenses: matches.filter((expense) => !expense.voidedAt && (!expense.settled || !isHistoricalResolution(expense.resolvedAt, historyNow))),
     };
-  }, [currentUserId, expenses, expenseFilter, historyNow, otherCategoryOnly]);
+  }, [currentUserId, expenses, expenseFilter, historyNow]);
   const iouSummary = useMemo(
     () => projectExpenseBalances(expenses, currentUserId, expenseSync.ready),
     [expenses, currentUserId, expenseSync.ready],
@@ -341,7 +377,7 @@ export default function ExpensesScreen() {
   const editingExpense = editingExpenseId ? expenses.find((expense) => expense.id === editingExpenseId) : undefined;
   const financialFieldsLocked = Boolean(editingExpense && hasExpensePayments(editingExpense));
   const purchaseTotalLocked = financialFieldsLocked || Boolean(editingExpense?.shoppingSource);
-  const formBusy = submittingIou || queuedIou || pendingExpenseSet.has(editingExpenseId ?? expenseDraftId);
+  const formBusy = guestSaving || submittingIou || queuedIou || pendingExpenseSet.has(editingExpenseId ?? expenseDraftId);
 
   useEffect(() => {
     const refresh = () => setHistoryNow(new Date());
@@ -386,13 +422,13 @@ export default function ExpensesScreen() {
     return () => clearTimeout(fallback);
   }, [detailVisible]);
 
-  const requestExpenseAction = (expense: Expense, action: ExpenseAction, paymentId?: string) => {
-    const repayment = action === "undo" ? [...(expense.repayments ?? [])].filter((payment) => payment.actorId === currentUserId && !payment.reversedAt).sort((left, right) => right.recordedAt.localeCompare(left.recordedAt)).find((payment) => paymentId ? payment.id === paymentId : true) : undefined;
+  const requestExpenseAction = (expense: Expense, action: ExpenseAction, paymentId?: string, participantId?: string) => {
+    const repayment = action === "undo" ? [...(expense.repayments ?? [])].filter((payment) => (payment.recordedBy ?? payment.actorId) === currentUserId && !payment.reversedAt).sort((left, right) => right.recordedAt.localeCompare(left.recordedAt)).find((payment) => paymentId ? payment.id === paymentId : true) : undefined;
     const repaymentContext = repayment
       ? `$${centsToDollars(repayment.amountCents).toFixed(2)}${repayment.legacy ? " (imported repayment; original payment date unavailable)" : repayment.date ? ` recorded on ${formatDate(repayment.date)}` : ` recorded on ${new Date(repayment.recordedAt).toLocaleDateString()}`}. `
       : "";
     const copy = {
-      repay: ["Record a repayment", "Record money you have already paid outside SweetMate. This does not transfer money or settle other people's shares.", "Record repayment"],
+      repay: ["Record a repayment", participantId && participantId !== currentUserId ? "Record a repayment already received from this outside person. No money is transferred, and other shares stay unchanged." : "Record money you have already paid outside SweetMate. This does not transfer money or settle other people's shares.", "Record repayment"],
       undo: ["Reverse this repayment record?", `${repaymentContext}This corrects your recorded repayment only. It does not refund money. Other people's repayments stay unchanged.`, "Reverse repayment record"],
       settle: ["Settle the entire IOU?", "This marks every remaining share as settled without recording a payment. No money is transferred.", "Settle entire IOU"],
       reopen: ["Reopen this IOU?", "Remove the manual settlement while keeping all recorded repayments. No money is transferred.", "Reopen IOU"],
@@ -400,8 +436,8 @@ export default function ExpensesScreen() {
       restore: ["Restore this expense?", "Return this expense to its previous state with all recorded repayments retained. Any unpaid amounts may reappear in balances.", "Restore expense"],
     }[action];
     openDetails(expense.id, {
-      expenseId: expense.id, action, title: copy[0], message: copy[1], label: copy[2], paymentId: repayment?.id ?? paymentId,
-      ...(action === "repay" ? { amount: centsToDollars(expenseRemainingCents(expense, currentUserId)).toFixed(2), date: todayInputValue() } : {}),
+      expenseId: expense.id, action, title: copy[0], message: copy[1], label: copy[2], paymentId: repayment?.id ?? paymentId, ...(participantId ? { participantId } : {}),
+      ...(action === "repay" ? { amount: centsToDollars(expenseRemainingCents(expense, participantId ?? currentUserId)).toFixed(2), date: todayInputValue() } : {}),
     });
   };
   useEffect(() => {
@@ -422,13 +458,13 @@ export default function ExpensesScreen() {
         const expense = expenses.find((candidate) => candidate.id === expenseId);
         const parsedAmount = parseMoneyToCents(confirmation.amount ?? "");
         const parsedDate = normalizeExpenseDate(confirmation.date ?? "");
-        if (!expense || expense.voidedAt || expense.settled || parsedAmount === null || parsedAmount > expenseRemainingCents(expense, currentUserId) || !parsedDate) {
+        if (!expense || expense.voidedAt || expense.settled || parsedAmount === null || parsedAmount > expenseRemainingCents(expense, confirmation.participantId ?? currentUserId) || !parsedDate) {
           throw new Error("Enter a positive repayment no larger than your remaining share and a valid repayment date.");
         }
         repaymentAmount = parsedAmount;
         repaymentDate = parsedDate;
       }
-      const changed = action === "repay" ? await markPersonPaid(expenseId, currentUserId, repaymentAmount, repaymentDate)
+      const changed = action === "repay" ? await markPersonPaid(expenseId, confirmation.participantId ?? currentUserId, repaymentAmount, repaymentDate)
         : action === "undo" ? await undoPersonPaid(expenseId, confirmation.paymentId)
         : action === "settle" ? await settleExpense(expenseId)
         : action === "reopen" ? await reopenExpense(expenseId)
@@ -454,7 +490,6 @@ export default function ExpensesScreen() {
   };
 
   const scrollToExpense = (filter: ExpenseFilter) => {
-    setOtherCategoryOnly(false);
     setExpenseFilter(current => current === filter ? "all" : filter);
     flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -516,7 +551,7 @@ export default function ExpensesScreen() {
     ? buildEvenSplits(allocatableTotalCents, expParticipants) : expSplits;
   // ── Derived: sum of splits, remainder ─────────────────────────────────────
   const totalCents = allocatableTotalCents;
-  const activeMemberIds = new Set(roommates.map((member) => member.id));
+  const activeMemberIds = new Set(expensePeople.map((member) => member.id));
   const baseAllocationValidation = validateExpenseAllocation({
     total: totalCents === null ? "" : centsToDollars(totalCents).toFixed(2),
     payerId: expPaidBy,
@@ -536,7 +571,7 @@ export default function ExpensesScreen() {
   const remainingCents = allocationValidation.valid ? 0 : allocationValidation.remainingCents;
   const splitsValid = allocationValidation.valid;
   const validExpenseDate = normalizeExpenseDate(expDate);
-  const formValidationMessage = !expenseSync.ready ? "Expenses are still loading. You can fill in the details while you wait."
+  const formValidationMessage = addingGuest ? "Add or cancel the outside person before saving." : !expenseSync.ready ? "Expenses are still loading. You can fill in the details while you wait."
     : editingExpenseId && !editingExpense ? "This expense is no longer available."
     : editingExpense && !canEditExpense(editingExpense) ? "You no longer have permission to edit this IOU."
     : financialFieldsLocked ? null
@@ -580,10 +615,11 @@ export default function ExpensesScreen() {
 
   // ── Reset modal ────────────────────────────────────────────────────────────
   const resetModal = () => {
+    guestGeneration.current++;setAddingGuest(null);setGuestName("");setGuestError(null);guestRequest.current=null;
     setExpenseDraftId(Crypto.randomUUID());
     draftSavedRef.current = false;
     setExpTitle("");
-    setExpCategory("other");
+    setExpCategory("groceries");
     setExpPaidBy(currentUserId);
     setExpTotalAmount("");
     setExpParticipants(
@@ -736,6 +772,7 @@ export default function ExpensesScreen() {
         const allocations = buildStoredExpenseAllocations(expParticipants, allocationValidation.allocationCents);
         const payload = {
           ...description,
+          ...(guestDirectory.people.some(person => person.id === expPaidBy || expParticipants.includes(person.id)) ? { guestPeople: Object.fromEntries(guestDirectory.people.filter(person => person.id === expPaidBy || expParticipants.includes(person.id)).map(person => [person.id, person.name])) } : {}),
           amount: centsToDollars(allocationValidation.totalCents), amountCents: allocationValidation.totalCents,
           paidBy: expPaidBy, sharedWith: expParticipants, splits: allocationsToDollarSplits(allocations), splitMode: allocationMode, allocations,
           // New recurring IOUs are unavailable until independent occurrences are
@@ -890,16 +927,6 @@ export default function ExpensesScreen() {
             )}
           </View>
 
-          <View style={[styles.roommateRow, { paddingHorizontal: 20, paddingBottom: 12 }]}>
-            {([false, true] as const).map(otherOnly => <TouchableOpacity key={String(otherOnly)}
-              accessibilityRole="button" accessibilityLabel={otherOnly ? "Show Other expenses" : "Show all expense categories"}
-              accessibilityState={{ selected: otherCategoryOnly === otherOnly }}
-              onPress={() => { setOtherCategoryOnly(otherOnly); flatListRef.current?.scrollToOffset({ offset: 0, animated: true }); }}
-              style={[styles.chip, { backgroundColor: otherCategoryOnly === otherOnly ? colors.primary + "22" : colors.muted,
-                borderColor: otherCategoryOnly === otherOnly ? colors.primary : colors.border }]}>
-              <Text style={{ fontFamily: "Inter_600SemiBold", color: otherCategoryOnly === otherOnly ? colors.primary : colors.mutedForeground }}>{otherOnly ? "Other" : "All categories"}</Text>
-            </TouchableOpacity>)}
-          </View>
           {/* Expense list */}
           <AnimatedFlatList
             ref={flatListRef}
@@ -936,7 +963,7 @@ export default function ExpensesScreen() {
               />
             }
             renderItem={({ item }) => {
-              const payer = roommates.find((r) => r.id === item.paidBy);
+              const payer = expensePeople.find((r) => r.id === item.paidBy);
               const cat =
                 EXPENSE_CATEGORIES.find((c) => c.key === item.category) ??
                 EXPENSE_CATEGORIES[4];
@@ -994,7 +1021,7 @@ export default function ExpensesScreen() {
                             { color: colors.mutedForeground },
                           ]}
                         >
-                          Paid by {payer?.name ?? "Former Sweetmate"} · {formatDate(item.date)}
+                          Paid by {payer?.name ?? item.guestPeople?.[item.paidBy] ?? "Former Sweetmate"} · {formatDate(item.date)}
                         </Text>
 
                       </View>
@@ -1043,9 +1070,9 @@ export default function ExpensesScreen() {
                   {/* IOU breakdown chips */}
                   <View style={styles.iouChips}>
                     {Object.entries(expenseShares(item)).map(([personId, amount]) => {
-                      const person = roommates.find((r) => r.id === personId) ?? {
+                      const person = expensePeople.find((r) => r.id === personId) ?? {
                         id: personId,
-                        name: "Former Sweetmate",
+                        name: item.guestPeople?.[personId] ?? "Former Sweetmate",
                         color: colors.mutedForeground,
                         points: 0,
                         weeklyPoints: 0,
@@ -1179,7 +1206,7 @@ export default function ExpensesScreen() {
           {(() => {
             const detailExp = expenses.find((expense) => expense.id === detailExpenseId);
             if (!detailExp) return null;
-            const payer = roommates.find((roommate) => roommate.id === detailExp.paidBy);
+            const payer = expensePeople.find((roommate) => roommate.id === detailExp.paidBy);
             const cat = EXPENSE_CATEGORIES.find((category) => category.key === detailExp.category) ?? EXPENSE_CATEGORIES[4];
             const shares = expenseShares(detailExp);
             const myShare = expenseShareCents(detailExp, currentUserId);
@@ -1187,14 +1214,14 @@ export default function ExpensesScreen() {
             const myRemaining = expenseRemainingCents(detailExp, currentUserId);
             const iAmOwer = detailExp.paidBy !== currentUserId && myShare > 0;
             const payments = [...(detailExp.repayments ?? [])].sort((left, right) => right.recordedAt.localeCompare(left.recordedAt));
-            const latestOwnPayment = payments.find((payment) => payment.actorId === currentUserId && !payment.reversedAt);
+            const latestOwnPayment = payments.find((payment) => (payment.recordedBy ?? payment.actorId) === currentUserId && !payment.reversedAt);
             const busy = runningExpenseIds.has(detailExp.id) || pendingExpenseSet.has(detailExp.id);
             const disabled = !expenseSync.ready || busy;
             const repaymentAmount = detailConfirmation?.action === "repay" ? parseMoneyToCents(detailConfirmation.amount ?? "") : null;
             const repaymentDate = detailConfirmation?.action === "repay" ? normalizeExpenseDate(detailConfirmation.date ?? "") : null;
             const repaymentProblem = detailConfirmation?.action !== "repay" ? null
               : repaymentAmount === null ? "Enter a positive repayment amount."
-              : repaymentAmount > myRemaining ? `Your remaining share is $${centsToDollars(myRemaining).toFixed(2)}.`
+              : repaymentAmount > expenseRemainingCents(detailExp, detailConfirmation.participantId ?? currentUserId) ? "The amount exceeds this person’s remaining share."
               : !repaymentDate ? "Enter the repayment date as YYYY-MM-DD." : null;
             return (
               <Modal visible={detailVisible} transparent animationType={Platform.OS === "ios" ? "slide" : "none"}
@@ -1207,7 +1234,7 @@ export default function ExpensesScreen() {
                       <View style={styles.expCatIcon}><Feather name={cat.icon} size={18} color={colors.primary} /></View>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <CompletionText completed={detailExp.settled || !!detailExp.voidedAt} style={[styles.detailTitle, { color: colors.foreground }]}>{detailExp.title}</CompletionText>
-                        <Text style={[styles.detailMeta, { color: colors.mutedForeground }]}>Paid by {payer?.name ?? "Former Sweetmate"} · {formatDate(detailExp.date)}</Text>
+                        <Text style={[styles.detailMeta, { color: colors.mutedForeground }]}>Paid by {payer?.name ?? detailExp.guestPeople?.[detailExp.paidBy] ?? "Former Sweetmate"} · {formatDate(detailExp.date)}</Text>
                       </View>
                       <View style={{ alignItems: "flex-end", maxWidth: "45%" }}><Text style={[styles.detailPersonal, { color: colors.foreground }]}>{expensePersonalLabel(detailExp, currentUserId)}</Text><Text style={[styles.householdTotal, { color: colors.mutedForeground }]}>Total ${detailExp.amount.toFixed(2)}</Text></View>
                     </View>
@@ -1252,7 +1279,7 @@ export default function ExpensesScreen() {
                     <Text style={[styles.detailSectionLabel, { color: colors.mutedForeground }]}>Shares and repayment records</Text>
                     <View style={{ gap: 8 }}>
                       {Object.entries(shares).map(([personId, amount]) => {
-                        const person = roommates.find((roommate) => roommate.id === personId) ?? { id: personId, name: "Former Sweetmate", color: colors.mutedForeground, avatarUri: undefined };
+                        const person = expensePeople.find((roommate) => roommate.id === personId) ?? { id: personId, name: "Former Sweetmate", color: colors.mutedForeground, avatarUri: undefined };
                         const isOwer = personId !== detailExp.paidBy && amount > 0;
                         const paid = expensePaidCents(detailExp, personId);
                         const remaining = expenseRemainingCents(detailExp, personId);
@@ -1261,15 +1288,16 @@ export default function ExpensesScreen() {
                         return <CompletionMotion key={personId} completed={isMe && isOwer && resolved} style={[styles.detailPersonRow, { backgroundColor: resolved ? colors.success + "0C" : colors.card, borderColor: resolved ? colors.success + "40" : colors.border }]}>
                           <RoommateAvatar name={person.name} color={person.color} size={32} imageUri={person.avatarUri} />
                           <View style={{ flex: 1, minWidth: 0 }}><Text style={[styles.detailPersonName, { color: colors.foreground }]}>{isMe ? "You" : person.name}</Text><CompletionText completed={isOwer && resolved} style={[styles.detailPersonAmount, { color: resolved || !isOwer ? colors.success : isMe ? colors.destructive : colors.mutedForeground }]}>{personId === detailExp.paidBy ? `Covered $${amount.toFixed(2)}` : amount <= 0 ? "No repayment due" : `${paid > 0 ? `$${centsToDollars(paid).toFixed(2)} recorded · ` : ""}${remaining === 0 ? "share paid" : detailExp.voidedAt ? `$${centsToDollars(remaining).toFixed(2)} excluded (voided)` : detailExp.settled ? `$${centsToDollars(remaining).toFixed(2)} settled` : `$${centsToDollars(remaining).toFixed(2)} remaining`}`}</CompletionText></View>
-                          {isOwer && !detailExp.voidedAt && !detailExp.settled && remaining > 0 && isMe ? <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel="Record a full or partial repayment. No money is transferred." style={[styles.detailMarkPaidBtn, { backgroundColor: colors.action, opacity: disabled ? 0.45 : 1 }]} onPress={() => requestExpenseAction(detailExp, "repay")}><Feather name="check" size={13} color="#fff" /><Text style={styles.detailMarkPaidText}>Record repayment</Text></TouchableOpacity> : null}
+                          {isOwer && !detailExp.voidedAt && !detailExp.settled && remaining > 0 && (isMe || (detailExp.guestPeople?.[personId] && canManageExpense(detailExp))) ? <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel="Record a full or partial repayment. No money is transferred." style={[styles.detailMarkPaidBtn, { backgroundColor: colors.action, opacity: disabled ? 0.45 : 1 }]} onPress={() => requestExpenseAction(detailExp, "repay", undefined, personId)}><Feather name="check" size={13} color="#fff" /><Text style={styles.detailMarkPaidText}>Record repayment</Text></TouchableOpacity> : null}
                         </CompletionMotion>;
                       })}
                     </View>
                     {payments.length ? <View style={{ gap: 8 }}>
                       <Text style={[styles.detailSectionLabel, { color: colors.mutedForeground }]}>Recorded repayments</Text>
                       {payments.map((payment) => <View key={payment.id} style={[styles.paymentRow, { borderColor: colors.border }]}>
-                        <View style={{ flex: 1, minWidth: 0 }}><Text style={[styles.detailPersonName, { color: payment.reversedAt ? colors.mutedForeground : colors.foreground }]}>{payment.actorId === currentUserId ? "You" : roommates.find((roommate) => roommate.id === payment.actorId)?.name ?? "Former Sweetmate"} · ${centsToDollars(payment.amountCents).toFixed(2)}</Text><Text style={[styles.detailMeta, { color: colors.mutedForeground }]}>{payment.legacy ? "Imported repayment · original payment date unavailable" : payment.date ? formatDate(payment.date) : new Date(payment.recordedAt).toLocaleDateString()} · {payment.reversedAt ? "Record reversed" : "Recorded"}</Text></View>
-                        {!payment.reversedAt && payment.actorId === currentUserId && !detailExp.manuallySettled && !detailExp.voidedAt ? <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel={`Reverse your $${centsToDollars(payment.amountCents).toFixed(2)} repayment record`} style={[styles.retryButton, { borderColor: colors.border, opacity: disabled ? 0.45 : 1 }]} onPress={() => requestExpenseAction(detailExp, "undo", payment.id)}><Text style={[styles.retryText, { color: colors.primary }]}>Reverse</Text></TouchableOpacity> : null}
+                        <View style={{ flex: 1, minWidth: 0 }}><Text style={[styles.detailPersonName, { color: payment.reversedAt ? colors.mutedForeground : colors.foreground }]}>{payment.actorId === currentUserId ? "You" : expensePeople.find((person) => person.id === payment.actorId)?.name ?? detailExp.guestPeople?.[payment.actorId] ?? "Former Sweetmate"} · ${centsToDollars(payment.amountCents).toFixed(2)}</Text><Text style={[styles.detailMeta, { color: colors.mutedForeground }]}>{payment.legacy ? "Imported repayment · original payment date unavailable" : payment.date ? formatDate(payment.date) : new Date(payment.recordedAt).toLocaleDateString()} · {payment.reversedAt ? "Record reversed" : "Recorded"}</Text></View>
+                        {payment.recordedBy && <Text style={[styles.detailMeta,{color:colors.mutedForeground}]}>Recorded by {payment.recordedBy === currentUserId ? "you" : roommates.find(person=>person.id===payment.recordedBy)?.name ?? "Former Sweetmate"}</Text>}
+                        {!payment.reversedAt && (payment.recordedBy ?? payment.actorId) === currentUserId && !detailExp.manuallySettled && !detailExp.voidedAt ? <TouchableOpacity disabled={disabled} accessibilityRole="button" accessibilityLabel={`Reverse your $${centsToDollars(payment.amountCents).toFixed(2)} repayment record`} style={[styles.retryButton, { borderColor: colors.border, opacity: disabled ? 0.45 : 1 }]} onPress={() => requestExpenseAction(detailExp, "undo", payment.id)}><Text style={[styles.retryText, { color: colors.primary }]}>Reverse</Text></TouchableOpacity> : null}
                       </View>)}
                       {detailExp.manuallySettled && myPaid > 0 ? <Text style={[styles.detailMeta, { color: colors.mutedForeground }]}>Reopen the manual settlement before correcting repayment records.</Text> : null}
                     </View> : null}
@@ -1424,7 +1452,7 @@ export default function ExpensesScreen() {
                   Who paid?
                 </Text>
                 <View style={styles.roommateRow}>
-                  {roommates.map((r) => (
+                  {expensePeople.map((r) => (
                     <TouchableOpacity
                       key={r.id}
                       style={[
@@ -1458,7 +1486,9 @@ export default function ExpensesScreen() {
                       </Text>
                     </TouchableOpacity>
                   ))}
+                  {otherPersonButton("payer")}
                 </View>
+                {guestEntry("payer")}
               </View>
 
               {/* Total amount */}
@@ -1605,7 +1635,7 @@ export default function ExpensesScreen() {
                   Split between
                 </Text>
                 <View style={styles.roommateRow}>
-                  {roommates.map((r) => {
+                  {expensePeople.map((r) => {
                       const selected = expParticipants.includes(r.id);
                       return (
                         <TouchableOpacity
@@ -1641,7 +1671,9 @@ export default function ExpensesScreen() {
                         </TouchableOpacity>
                       );
                     })}
+                  {otherPersonButton("split")}
                 </View>
+                {guestEntry("split")}
               </View>
 
               {editingExpense?.recurring ? <InlineFeedback message="This older IOU keeps its recurring label. Automatic repeat expenses are currently unavailable." /> : null}
@@ -1732,7 +1764,7 @@ export default function ExpensesScreen() {
 
                   <View style={{ gap: 8, marginTop: 4 }}>
                     {expParticipants.map((id) => {
-                      const person = roommates.find((r) => r.id === id) ?? { id, name: "Former Sweetmate", color: colors.mutedForeground, avatarUri: undefined };
+                      const person = expensePeople.find((r) => r.id === id) ?? { id, name: "Former Sweetmate", color: colors.mutedForeground, avatarUri: undefined };
                       return (
                         <View
                           key={id}

@@ -272,3 +272,18 @@ function recoveryFixture(payload: Record<string, unknown> = {}) {
   f.current = { ...expense, creatorId: "other" }; await assert.rejects(f.recover("failed"), /Only the expense creator/);
 }
 console.log("actual expense partial repayment, reversal, void, balances, recovery and household-scope callback tests passed");
+
+{
+  const f = mutationFixture("a");
+  f.expensesRef.current = [{ ...copy(expense), paidBy:"a", creatorId:"a", guestPeople:{guest:"Sam"},
+    sharedWith:["a","guest"], allocations:[{participantId:"a",amountCents:200},{participantId:"guest",amountCents:1001}],
+    repaymentCents:{guest:200}, repayments:[{id:"guest-payment",actorId:"guest",recordedBy:"a",amountCents:200,recordedAt:"2026-12-01T12:00:00Z"}] }];
+  assert.equal(await f.mark("expense","guest",100),true);
+  assert.deepEqual(f.calls[0],["repay","expense",{amountCents:100,participantId:"guest"}]);
+  assert.equal(await f.undo("expense","guest-payment"),true);
+  assert.deepEqual(f.calls[1],["undo_repay","expense",{paymentId:"guest-payment",participantId:"guest"}]);
+  const outsider=mutationFixture("b");outsider.expensesRef.current=f.expensesRef.current;
+  await assert.rejects(outsider.mark("expense","guest",100),/outside person/);
+  await assert.rejects(f.mark("expense","b",100),/own repayment/);
+}
+console.log("Managed guest repayments use the guest debtor ID, preserve real-member authorization and reverse only the recorder's entry");

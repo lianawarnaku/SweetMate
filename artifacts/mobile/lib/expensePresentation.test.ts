@@ -52,3 +52,9 @@ const other = { paidBy: "payer", category: "other", allocations: [{ participantI
 assert.equal(projectExpenseBalances([other], "payer", true)!.owedCents, 1000);
 assert.equal(projectExpenseBalances([other], "receiver", true)!.owingCents, 1000, "Other includes only the unpaid share after a partial repayment");
 console.log("Other and every expense category contribute to matching payer/recipient balances");
+const outsidePayer={paidBy:"outside-sam",guestPeople:{"outside-sam":"Sam"},allocations:[{participantId:"frank",amountCents:1000}],repaymentCents:{frank:250}};
+assert.equal(projectExpenseBalances([outsidePayer],"frank",true)!.owingCents,750);
+const outsideDebtor={paidBy:"frank",guestPeople:{"outside-sam":"Sam"},allocations:[{participantId:"frank",amountCents:500},{participantId:"outside-sam",amountCents:1000}],repaymentCents:{"outside-sam":250}};
+assert.equal(projectExpenseBalances([outsideDebtor],"frank",true)!.owedCents,750);
+assert.equal(expenseMatchesFilter(outsideDebtor,"frank","owed"),true);
+console.log("Named outside payers and debtors contribute their remaining cents to the correct member totals");

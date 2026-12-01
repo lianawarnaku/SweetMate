@@ -55,6 +55,7 @@ const EDGE_MUTATIONS = [
   "calendar/disconnect",
 ];
 const BYPASS_RPCS = [
+  "get_expense_guests", "ensure_expense_guest",
   "initialize_notification_preferences", "acknowledge_received_nudge", "record_notification_permission", "get_notification_preferences", "set_notification_preferences", "get_household_notification_status", "send_expense_nudge",
   "mutate_expense",
   "register_push_device",

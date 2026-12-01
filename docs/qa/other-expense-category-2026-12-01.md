@@ -1,5 +1,9 @@
 # Other expense category — December 1, 2026
 
+Superseded by the owner’s clarification: Other means a named outside person.
+The top category filters were removed and the original new-draft category default
+restored. See `expense-outside-people-2026-12-01.md` for the prepared replacement.
+
 Other was already a supported shared expense category, but the creation form
 initially selected Groceries and placed Other at the end of a horizontal row.
 New manual expense drafts now default to Other. All category controls wrap, so

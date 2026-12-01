@@ -77,6 +77,18 @@ try {
  const removed=await request(restUrl,'/rpc/remove_household_member',owner.session.access_token,{method:'POST',body:{target_household_id:home,target_user_id:member.id}});assert.equal(removed.status,204);await ready(async()=>{const events=await getEvents();return events.member.some(p=>p.table==='household_members'&&p.row.status==='removed');},'Own membership revocation');assert.equal((await request(restUrl,'/chores?select=id',member.session.access_token)).data.length,0);assert.equal((await request(authUrl,'/user',member.session.access_token)).status,200);
  const removedBefore=(await getEvents()).member.filter(p=>['chores','household_states'].includes(p.table)).length;const completeAgain=await request(restUrl,'/chores?id=eq.service-case',owner.session.access_token,{method:'PATCH',body:{completed:true,completed_by_user_id:owner.id,completion_revision:3}});assert.equal(completeAgain.status,200);await wait(1000);assert.equal((await getEvents()).member.filter(p=>['chores','household_states'].includes(p.table)).length,removedBefore,'Removed member must receive no later chore or state payload');
  console.log('PASS stale conflict causes no change event; undo converges; removed member sees own revocation, loses REST and Realtime household access, and keeps Auth account.');
+ if(process.argv.includes('--expense-guests')) {
+  const guestId=randomUUID();
+  const created=await request(restUrl,'/rpc/ensure_expense_guest',owner.session.access_token,{method:'POST',body:{p_household_id:home,p_guest_id:guestId,p_name:'Sam fixture'}});
+  assert.equal(created.status,200);const guest=Array.isArray(created.data)?created.data[0]:created.data;
+  assert.equal(guest.id,guestId);assert.equal(guest.household_id,home);
+  const list=await request(restUrl,'/rpc/get_expense_guests',owner.session.access_token,{method:'POST',body:{p_household_id:home}});assert.equal(list.status,200);assert(list.data.some(row=>row.id===guestId));
+  const denied=await request(restUrl,'/rpc/get_expense_guests',outsider.session.access_token,{method:'POST',body:{p_household_id:home}});assert.equal(denied.status,403);
+  assert.equal(sql(`select count(*) from auth.users where id='${guestId}';`).trim(),'0');
+  const e='guest-http-'+randomUUID();const saved=await request(restUrl,'/rpc/mutate_expense',owner.session.access_token,{method:'POST',body:{p_household_id:home,p_operation_id:randomUUID(),p_action:'create',p_expense_id:e,p_payload:{title:'HTTP guest fixture',category:'other',paidBy:guestId,amountCents:1000,date:'2026-12-01',sharedWith:[owner.id],allocations:[{participantId:owner.id,amountCents:1000}]}}});assert.equal(saved.status,200);
+  assert.equal(sql(`select paid_by::text from public.expenses where id='${e}';`).trim(),guestId);
+  console.log('PASS actual PostgREST named guest create/list, outsider denial, guest payer expense, no login or membership.');
+ }
  if(process.argv.includes('--constraint-recovery')) {
   const missing='missing-'+randomUUID(),orphan='orphan-'+randomUUID(),failedId=randomUUID();
   const invalid={name:'shopping_items',rpc:false,method:'POST',body:{id:orphan,household_id:home,list_id:missing,name:'Isolated item',sort_order:0,entry:{}},query:[],prefer:'return=representation',accept:''};

@@ -216,6 +216,7 @@ export type ExpenseCategory =
 export type RecurringInterval = "daily" | "monthly" | "custom";
 
 export interface ExpenseRepayment {
+  recordedBy?: string;
   id: string;
   actorId: string;
   amountCents: number;
@@ -243,6 +244,7 @@ export interface RecoveredExpenseDraft {
   warning?: string;
 }
 export interface Expense {
+  guestPeople?: Record<string, string>;
   id: string;
   title: string;
   amount: number;
@@ -3974,7 +3976,7 @@ export function AppProvider({
   const addExpense = useCallback(async (input: Omit<Expense, "id">, draftId?: string) => {
     if (!householdId || !session?.user.id) throw new Error("Your Sweet is still loading.");
     if (input.shoppingSource && input.shoppingSource.householdId !== householdId) throw new Error("This Shopping source belongs to a different Sweet.");
-    const expense = canonicalExpense({ ...input, id: draftId ?? makeId(), creatorId: currentUserId, paidBack: {}, repaymentCents: {}, repayments: [], financialHistory: false, manuallySettled: false, voidedAt: undefined, voidedBy: undefined, settled: false }, new Set(roommates.map(member => member.id)));
+    const expense = canonicalExpense({ ...input, id: draftId ?? makeId(), creatorId: currentUserId, paidBack: {}, repaymentCents: {}, repayments: [], financialHistory: false, manuallySettled: false, voidedAt: undefined, voidedBy: undefined, settled: false }, new Set([...roommates.map(member => member.id), ...Object.keys(input.guestPeople ?? {})]));
     // Server owns identity metadata and timestamps. Keeping these out of the
     // payload also lets a repeated Send reuse a durable pending create command.
     const { id, creatorId: _creator, createdAt: _created, updatedAt: _updated, version: _version, resolvedAt: _resolved, ...payload } = expense;
@@ -3999,7 +4001,7 @@ export function AppProvider({
     if (current.shoppingSource && (candidate.amountCents !== current.amountCents || candidate.amount !== current.amount)) throw new Error("The purchase total is linked to Shopping and cannot be changed after conversion.");
     if (hasExpensePayments(current) && financialChange) throw new Error("Payment details are locked after a repayment or settlement. You can still edit the title, category, or notes.");
     if (candidate.shoppingSource && candidate.shoppingSource.householdId !== householdId) throw new Error("This Shopping source belongs to a different Sweet.");
-    const normalized = financialChange ? canonicalExpense(candidate, new Set(roommates.map(member => member.id))) : candidate;
+    const normalized = financialChange ? canonicalExpense(candidate, new Set([...roommates.map(member => member.id), ...Object.keys(candidate.guestPeople ?? {})])) : candidate;
     const payload: Record<string, unknown> = { title: normalized.title, category: normalized.category, notes: normalized.notes ?? "" };
     if (financialChange) Object.assign(payload, {
       amount: normalized.amount, amountCents: normalized.amountCents, paidBy: normalized.paidBy,
@@ -4032,14 +4034,14 @@ export function AppProvider({
   }, [canManageExpense, mutateExpense]);
   const markPersonPaid = useCallback(async (expenseId: string, personId: string, amountCents?: number, date?: string) => {
     const current = expensesRef.current.find(expense => expense.id === expenseId);
-    if (!current || personId !== currentUserId) throw new Error("You can record only your own repayment.");
+    if (!current || (personId !== currentUserId && !(current.guestPeople?.[personId] && canManageExpense(current)))) throw new Error("You can record only your own repayment or an outside person’s repayment on an expense you manage.");
     if (current.voidedAt || current.settled || expenseRemainingCents(current, personId) <= 0) return false;
     const amount = amountCents ?? expenseRemainingCents(current, personId);
     if (!Number.isSafeInteger(amount) || amount <= 0 || amount > expenseRemainingCents(current, personId)) throw new Error("Enter a positive repayment no larger than your remaining share.");
     if (date !== undefined && (normalizeExpenseDate(date) !== date)) throw new Error("Enter the repayment date as YYYY-MM-DD.");
-    await mutateExpense("repay", expenseId, { amountCents: amount, ...(date ? { date } : {}) });
+    await mutateExpense("repay", expenseId, { amountCents: amount, ...(date ? { date } : {}), ...(personId !== currentUserId ? { participantId: personId } : {}) });
     return true;
-  }, [currentUserId, mutateExpense]);
+  }, [currentUserId, mutateExpense, canManageExpense]);
   const reopenExpense = useCallback(async (id: string) => {
     const current = expensesRef.current.find(expense => expense.id === id);
     if (!current || current.voidedAt || !canManageExpense(current)) throw new Error("You can’t reopen this expense.");
@@ -4049,12 +4051,13 @@ export function AppProvider({
   }, [canManageExpense, mutateExpense]);
   const undoPersonPaid = useCallback(async (id: string, paymentId?: string) => {
     const current = expensesRef.current.find(expense => expense.id === id);
-    if (!current || current.voidedAt || expensePaidCents(current, currentUserId) <= 0) return false;
+    if (!current || current.voidedAt || !current.repayments?.some(payment => (payment.recordedBy ?? payment.actorId) === currentUserId && !payment.reversedAt && expensePaidCents(current, payment.actorId) > 0)) return false;
     if (current.manuallySettled) throw new Error("This IOU was settled in full. Ask its payer, creator, or host to reopen it before correcting your repayment.");
-    const selectedPaymentId = paymentId ?? current.repayments?.filter(payment => payment.actorId === currentUserId && !payment.reversedAt).sort((left, right) => right.recordedAt.localeCompare(left.recordedAt) || right.id.localeCompare(left.id))[0]?.id;
+    const selectedPaymentId = paymentId ?? current.repayments?.filter(payment => (payment.recordedBy ?? payment.actorId) === currentUserId && !payment.reversedAt).sort((left, right) => right.recordedAt.localeCompare(left.recordedAt) || right.id.localeCompare(left.id))[0]?.id;
     if (!selectedPaymentId) throw new Error("Refresh your repayment records before choosing one to reverse.");
-    if (!current.repayments?.some(payment => payment.id === selectedPaymentId && payment.actorId === currentUserId && !payment.reversedAt)) throw new Error("Only one of your own recorded repayments can be reversed.");
-    await mutateExpense("undo_repay", id, { paymentId: selectedPaymentId });
+    if (!current.repayments?.some(payment => payment.id === selectedPaymentId && (payment.recordedBy ?? payment.actorId) === currentUserId && !payment.reversedAt)) throw new Error("Only one of your own recorded repayments can be reversed.");
+    const payment = current.repayments!.find(entry => entry.id === selectedPaymentId)!;
+    await mutateExpense("undo_repay", id, { paymentId: selectedPaymentId, ...(current.guestPeople?.[payment.actorId] ? { participantId: payment.actorId } : {}) });
     return true;
   }, [currentUserId, mutateExpense]);
 
