@@ -14,6 +14,8 @@ import {
   useWindowDimensions,
   Dimensions,
   FlatList,
+  Keyboard,
+  InputAccessoryView,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -215,7 +217,6 @@ export default function ExpensesScreen() {
     <Feather name="user-plus" size={16} color={colors.mutedForeground}/><Text style={{color:colors.foreground,fontFamily:"Inter_600SemiBold",marginLeft:6}}>Other</Text>
   </TouchableOpacity>;
   const [showExpenseModal, setShowExpenseModal] = useState(false);
-  const [iouFooterHeight, setIouFooterHeight] = useState(84);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
   const [editingBaseVersion, setEditingBaseVersion] = useState<number | undefined>(undefined);
   const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
@@ -687,6 +688,7 @@ export default function ExpensesScreen() {
   });
   const closeIou = () => {
     if (submittingIouRef.current) return;
+    Keyboard.dismiss();
     iouDismissal.dismiss(Animated.timing(iouTranslateY, {
       toValue: SCREEN_HEIGHT, duration: 260, useNativeDriver: true,
     }), 260);
@@ -818,7 +820,7 @@ export default function ExpensesScreen() {
       setIouSubmitError(expenseSync.error);
     }
   }, [queuedIou, expenseSync.ready, expenseSync.error, pendingExpenseSet, editingExpenseId, expenseDraftId]);
-  const handleSendIOU = () => { void doSendIOU(); };
+  const handleSendIOU = () => { Keyboard.dismiss(); void doSendIOU(); };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -1365,8 +1367,10 @@ export default function ExpensesScreen() {
           >
             <ScrollView
               showsVerticalScrollIndicator={false}
+              style={{ flex: 1 }}
+              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={[styles.iouBody, { paddingBottom: iouFooterHeight + Math.max(insets.bottom, 12) + 32 }]}
+              contentContainerStyle={[styles.iouBody, { paddingBottom: 24 }]}
             >
               {recoveryWarning ? <InlineFeedback message={recoveryWarning} /> : null}
               {financialFieldsLocked ? <InlineFeedback message="Financial terms are locked to preserve this expense’s record. You can still update the title, category, and notes." /> : null}
@@ -1378,7 +1382,7 @@ export default function ExpensesScreen() {
                 >
                   What for?
                 </Text>
-                <TextInput
+                <TextInput inputAccessoryViewID={Platform.OS === "ios" ? "iou-keyboard-done" : undefined} returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()}
                   style={[
                     styles.input,
                     {
@@ -1514,7 +1518,7 @@ export default function ExpensesScreen() {
                   >
                     $
                   </Text>
-                  <TextInput
+                  <TextInput inputAccessoryViewID={Platform.OS === "ios" ? "iou-keyboard-done" : undefined} returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()}
                     style={[styles.amountInput, { color: colors.foreground }]}
                     placeholder="0.00"
                     placeholderTextColor={colors.mutedForeground}
@@ -1601,7 +1605,7 @@ export default function ExpensesScreen() {
                 <Text style={[styles.label, { color: colors.mutedForeground }]}>
                   Date
                 </Text>
-                <TextInput
+                <TextInput inputAccessoryViewID={Platform.OS === "ios" ? "iou-keyboard-done" : undefined} returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()}
                   accessibilityLabel="Expense date"
                   style={[
                     styles.input,
@@ -1805,7 +1809,7 @@ export default function ExpensesScreen() {
                             >
                               $
                             </Text>
-                            <TextInput
+                            <TextInput inputAccessoryViewID={Platform.OS === "ios" ? "iou-keyboard-done" : undefined} returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()}
                               style={[
                                 styles.splitInput,
                                 { color: colors.foreground },
@@ -1852,8 +1856,7 @@ export default function ExpensesScreen() {
 
             {/* Sticky footer with the primary action */}
             <GlassActionBar
-              onLayout={({ nativeEvent }) => setIouFooterHeight(nativeEvent.layout.height)}
-              style={[styles.iouFooter, { bottom: Math.max(insets.bottom, 12) }]}
+              style={[styles.iouFooter, { marginBottom: Math.max(insets.bottom, 12) }]}
             >
               {formValidationMessage ? <Text accessibilityLiveRegion="polite" style={[styles.validationHint, { color: colors.mutedForeground }]}>{formValidationMessage}</Text> : null}
               <TouchableOpacity
@@ -1883,6 +1886,14 @@ export default function ExpensesScreen() {
             </GlassActionBar>
           </KeyboardAvoidingView>
         </Animated.View>
+        {Platform.OS === "ios" && <InputAccessoryView nativeID="iou-keyboard-done">
+          <View style={{ backgroundColor: colors.background, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, alignItems: "flex-end", paddingHorizontal: 16 }}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Done editing IOU, hide keyboard" onPress={() => Keyboard.dismiss()} style={{ minHeight: 44, minWidth: 64, alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ color: colors.foreground, fontFamily: "Inter_600SemiBold", fontSize: 16 }}>Done</Text>
+            </TouchableOpacity>
+          </View>
+        </InputAccessoryView>}
+
       </Modal>
 
     </View>
@@ -2350,7 +2361,7 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
     gap: 18,
   },
-  iouFooter: { position: "absolute", left: 16, right: 16 },
+  iouFooter: { marginHorizontal: 16, flexShrink: 0 },
   iouSendBtn: {
     flexDirection: "row",
     alignItems: "center",
