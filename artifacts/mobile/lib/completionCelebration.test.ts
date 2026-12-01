@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { finishedTaskSet } from './completionCelebration.ts';
+const pending = [{id:'a',completed:true},{id:'b',completed:false}];
+const done = pending.map(task => ({...task,completed:true}));
+assert(finishedTaskSet(pending, done));
+assert(!finishedTaskSet([], done), 'initial load does not celebrate');
+assert(!finishedTaskSet(done, done), 'rerenders do not repeat');
+assert(!finishedTaskSet(pending, [done[0]]), 'deletion does not celebrate');
+assert(!finishedTaskSet(pending, [{id:'x',completed:true},done[0]]), 'changing task set does not celebrate');
+assert(!finishedTaskSet(done, pending), 'undo does not celebrate');
+assert(finishedTaskSet(pending, done), 'completion after undo can celebrate');
+console.log('Completion celebration transition tests passed');

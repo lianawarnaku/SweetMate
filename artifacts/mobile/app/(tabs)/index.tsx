@@ -1,3 +1,4 @@
+import { CompletionCelebration } from "@/components/CompletionCelebration";
 import { ChecklistComplete } from "@/components/ChecklistComplete";
 import { choreDueLabel } from "@/lib/choreDueLabel";
 import { useModalDismissal } from "@/hooks/useModalDismissal";
@@ -1201,6 +1202,7 @@ export default function MyChoresScreen() {
   return (
     <GestureDetector gesture={pinchGesture}>
       <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <CompletionCelebration scope={`${householdId}:${currentUserId}:${agendaDay}`} tasks={[...todayChores.map(chore => ({ id: chore.id, completed: chore.completed })), ...(showPersonalAgenda ? scheduleItemsForDay(personalSchedule.items, agendaDay, agendaTimezone).map(item => ({ id: `schedule:${item.id}`, completed: Boolean(item.app_completed_at) })) : [])]} />
       <View
         onLayout={(event) => setHomeHeaderHeight(event.nativeEvent.layout.height)}
         style={[styles.header, { paddingTop: topPad + 12, backgroundColor: colors.background }]}

@@ -82,6 +82,7 @@ export default function ShoppingScreen() {
     setShoppingItemCompleted,
     deleteShoppingItem,
     reorderShoppingItems,
+    scheduleShoppingList,
     assignShoppingList,
     expenses,
     setPendingIouDraft,
@@ -101,6 +102,7 @@ export default function ShoppingScreen() {
     setShoppingItemCompleted: context.setShoppingItemCompleted,
     deleteShoppingItem: context.deleteShoppingItem,
     reorderShoppingItems: context.reorderShoppingItems,
+    scheduleShoppingList: context.scheduleShoppingList,
     assignShoppingList: context.assignShoppingList,
     expenses: context.expenses,
     setPendingIouDraft: context.setPendingIouDraft,
@@ -148,6 +150,8 @@ export default function ShoppingScreen() {
   const itemDraftId = useRef<string | null>(null);
   const [collapsedLists, setCollapsedLists] = useState<Set<string>>(new Set());
   const [assignPickerListId, setAssignPickerListId] = useState<string | null>(null);
+  const [calendarList, setCalendarList] = useState<{ id: string; householdId: string | null; name: string } | null>(null);
+  const [calendarSchedule, setCalendarSchedule] = useState<ShoppingSchedule | undefined>();
   const [actionListId, setActionListId] = useState<string | null>(null);
   const [actionItemId, setActionItemId] = useState<string | null>(null);
   const [undoList, setUndoList] = useState<{ id: string; householdId: string | null } | null>(null);
@@ -167,6 +171,7 @@ export default function ShoppingScreen() {
     setNewListName(""); setShopName(""); setTargetListId(null);
     setActionListId(null);
     setActionItemId(null);
+    setCalendarList(null);
     setUndoList(null);
     setAssignPickerListId(null);
     completedLongPressRef.current = null;
@@ -800,6 +805,19 @@ export default function ShoppingScreen() {
                   },
                 },
                 {
+                  key: "calendar",
+                  label: actionList.plannedDate ? "Change calendar date" : "Add to calendar",
+                  icon: "calendar",
+                  runAfterDismiss: true,
+                  onPress: () => {
+                    const current = shoppingScopeRef.current;
+                    const list = current.shoppingLists.find(list => list.id === actionList.id);
+                    if (!list || current.householdId !== householdId) return;
+                    setCalendarSchedule(list.plannedDate ? { date: list.plannedDate, time: list.plannedTime } : undefined);
+                    setCalendarList({ id: list.id, name: list.name, householdId });
+                  },
+                },
+                {
                   key: "assign",
                   label: actionList.assignedTo ? "Change person" : "Add person",
                   icon: "user-plus",
@@ -952,6 +970,16 @@ export default function ShoppingScreen() {
         </Surface>
       </Modal>
 
+      <ShoppingEditorSheet
+        visible={!!calendarList} scheduleOnly name={calendarList?.name ?? "Shopping list"} onNameChange={() => {}}
+        schedule={calendarSchedule} onScheduleChange={setCalendarSchedule} timezone={householdTimezone}
+        onClose={() => setCalendarList(null)}
+        onSave={async () => {
+          if (!calendarList || calendarList.householdId !== shoppingScopeRef.current.householdId) return;
+          await scheduleShoppingList(calendarList.id, calendarSchedule?.date, calendarSchedule?.time);
+          setCalendarList(null);
+        }}
+      />
       <ShoppingEditorSheet
         visible={showShoppingModal} name={shopName} onNameChange={setShopName}
         quantity={shopQty} onQuantityChange={setShopQty}

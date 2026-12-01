@@ -10,8 +10,8 @@ import { useAccessibilityPreferences } from "@/hooks/useAccessibilityPreferences
 import { KEYBOARD_BEHAVIOR } from "@/lib/keyboard";
 import type { ShoppingSchedule } from "@/lib/shoppingSchedule";
 
-export function ShoppingEditorSheet({ visible, name, onNameChange, quantity, onQuantityChange, schedule, onScheduleChange, timezone, onSave, onClose }: {
-  visible: boolean; name: string; onNameChange: (name: string) => void;
+export function ShoppingEditorSheet({ visible, scheduleOnly = false, name, onNameChange, quantity, onQuantityChange, schedule, onScheduleChange, timezone, onSave, onClose }: {
+  scheduleOnly?: boolean; visible: boolean; name: string; onNameChange: (name: string) => void;
   quantity?: string; onQuantityChange?: (quantity: string) => void;
   schedule?: ShoppingSchedule; onScheduleChange: (schedule: ShoppingSchedule | undefined) => void;
   timezone: string; onSave: () => void | Promise<void>; onClose: () => void;
@@ -48,17 +48,17 @@ export function ShoppingEditorSheet({ visible, name, onNameChange, quantity, onQ
   };
   const input = (field: string) => [styles.input, { backgroundColor: colors.cardElevated, color: colors.textPrimary, borderColor: focused === field ? colors.focusRing : colors.divider, borderWidth: focused === field ? 2 : 1 }];
   return <Modal visible={visible} transparent animationType={reduceMotion ? "none" : "slide"} onRequestClose={close}
-    onShow={() => { if (!editingDate) nameRef.current?.focus(); }}>
+    onShow={() => { if (!scheduleOnly && !editingDate) nameRef.current?.focus(); }}>
     <View style={styles.overlay}>
       <GlassModalBackdrop onPress={close} accessibilityLabel="Close shopping editor" />
       <KeyboardAvoidingView behavior={KEYBOARD_BEHAVIOR} style={[styles.keyboard, { paddingTop: insets.top + 12 }]} pointerEvents="box-none">
         <GlassModalSurface style={styles.sheet}>
           <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 20 }]}>
             <View style={styles.heading}>
-              <Text accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{item ? "Add item" : "Create shopping list"}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{scheduleOnly ? "Shopping calendar" : item ? "Add item" : "Create shopping list"}</Text>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close shopping editor" disabled={saving} onPress={close} style={styles.close}><Feather name="x" size={20} color={colors.mutedForeground} /></TouchableOpacity>
             </View>
-            <Text style={[styles.label, { color: colors.mutedForeground }]}>{item ? "Item or ingredient name" : "List name"}</Text>
+            {!scheduleOnly && <><Text style={[styles.label, { color: colors.mutedForeground }]}>{item ? "Item or ingredient name" : "List name"}</Text>
             <TextInput ref={nameRef} accessibilityLabel={item ? "Item or ingredient name" : "Shopping list name"} value={name} editable={!saving} onChangeText={(value) => { setError(null); onNameChange(value); }}
               placeholder={item ? "e.g. Tomatoes or dish soap" : "e.g. Weekly groceries"} placeholderTextColor={colors.mutedForeground}
               selectionColor={colors.foreground} onFocus={() => setFocused("name")} onBlur={() => setFocused(null)} style={input("name")}
@@ -68,10 +68,12 @@ export function ShoppingEditorSheet({ visible, name, onNameChange, quantity, onQ
               <TextInput accessibilityLabel="Item quantity" value={quantity} editable={!saving} onChangeText={onQuantityChange} placeholder="e.g. 2 or 1 bag" placeholderTextColor={colors.mutedForeground}
                 selectionColor={colors.foreground} onFocus={() => setFocused("quantity")} onBlur={() => setFocused(null)} style={input("quantity")} returnKeyType="done" onSubmitEditing={() => void save()} />
             </>}
-            <ShoppingScheduleField key={visible ? "open" : "closed"} value={schedule} onChange={onScheduleChange} onEditingChange={setEditingDate} timezone={timezone} disabled={saving} />
+            </>}
+            {scheduleOnly && <Text style={[styles.label, { color: colors.mutedForeground }]}>{name}</Text>}
+            {scheduleOnly && <ShoppingScheduleField key={visible ? "open" : "closed"} value={schedule} onChange={onScheduleChange} onEditingChange={setEditingDate} timezone={timezone} disabled={saving} />}
             {error && <Text accessibilityRole="alert" style={{ color: colors.destructive }}>{error}</Text>}
             <GlassButton disabled={!name.trim() || editingDate || saving} accessibilityState={{ busy: saving }} onPress={() => void save()} style={styles.save}>
-              <Text style={[styles.saveText, { color: colors.actionForeground }]}>{saving ? "Saving…" : item ? "Add to list" : "Create list"}</Text>
+              <Text style={[styles.saveText, { color: colors.actionForeground }]}>{saving ? "Saving…" : scheduleOnly ? "Save" : item ? "Add to list" : "Create list"}</Text>
             </GlassButton>
           </ScrollView>
         </GlassModalSurface>

@@ -1,3 +1,4 @@
+import { CompletionCelebration } from "@/components/CompletionCelebration";
 import { choreDueLabel } from "@/lib/choreDueLabel";
 import { useModalDismissal } from "@/hooks/useModalDismissal";
 import { deriveCalendarItems } from "@/lib/calendarItems";
@@ -612,6 +613,7 @@ export default function GroupChoresScreen() {
   return (
     <GestureDetector gesture={pinchGesture}>
       <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <CompletionCelebration scope={`${householdId}:${currentUserId}:${householdTimezone}`} tasks={weekHouseholdChores.map(chore => ({ id: chore.id, completed: chore.completed }))} group />
       <ScreenHeader
         title="Group Chores"
         topPadding={topPad + 16}

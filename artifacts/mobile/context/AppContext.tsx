@@ -660,6 +660,7 @@ interface AppContextType {
   setShoppingItemCompleted: (id: string, completed: boolean) => void;
   deleteShoppingItem: (id: string) => void;
   reorderShoppingItems: (listId: string, newIds: string[]) => void;
+  scheduleShoppingList: (id: string, date?: string, time?: string) => Promise<void>;
   assignShoppingList: (id: string, roommateId: string | null) => void;
   assignShoppingItem: (id: string, roommateIds: string[]) => void;
   updateShoppingItemPrice: (id: string, price: number | null) => void;
@@ -4298,6 +4299,20 @@ export function AppProvider({
     });
   }, [recordShoppingVersions]);
 
+  const scheduleShoppingList = useCallback(async (id: string, plannedDate?: string, plannedTime?: string) => {
+    const scope = activeSetupHouseholdRef.current;
+    if (!session?.user.id || activeUserIdRef.current !== session.user.id || !scope || scope !== householdId || !shoppingListsTableReadyRef.current)
+      throw new Error("Shopping is still loading. Please try again.");
+    if (!shoppingListsRef.current.some(list => list.id === id)) throw new Error("This shopping list is no longer available.");
+    recordShoppingVersions("list", [id]);
+    const next = shoppingListsRef.current.map(list => list.id === id ? { ...list, plannedDate, plannedTime } : list);
+    shoppingListsRef.current = next;
+    setShoppingLists(next);
+    await shoppingListsTableReadyRef.flush();
+    if (activeSetupHouseholdRef.current !== scope || activeUserIdRef.current !== session.user.id)
+      throw new Error("Your account or household changed. Reopen Shopping and try again.");
+  }, [recordShoppingVersions, householdId, session?.user.id]);
+
   const assignShoppingList = useCallback((id: string, roommateId: string | null) => {
     recordShoppingVersions("list", [id]);
     setShoppingLists((prev) =>
@@ -5137,6 +5152,7 @@ export function AppProvider({
     setShoppingItemCompleted,
     deleteShoppingItem,
     reorderShoppingItems,
+    scheduleShoppingList,
     assignShoppingList,
     assignShoppingItem,
     updateShoppingItemPrice,
@@ -5195,7 +5211,7 @@ export function AppProvider({
     addExpense, updateExpense, settleExpense, deleteExpense, restoreExpense, expenseActivity, expenseActivityLoading, expenseActivityError, loadExpenseActivity, canEditExpense, canManageExpense, markPersonPaid, reopenExpense, undoPersonPaid, expenseSync, pendingExpenseIds,
     addShoppingList, reorderShoppingLists, pinShoppingList, deleteShoppingList,
     addShoppingItem, addSelectedEssentialsToShopping, toggleShoppingItem, setShoppingItemCompleted, deleteShoppingItem,
-    reorderShoppingItems, assignShoppingList, assignShoppingItem,
+    reorderShoppingItems, scheduleShoppingList, assignShoppingList, assignShoppingItem,
     updateShoppingItemPrice, linkShoppingItemsToExpense, pendingIouDraft, setPendingIouDraft, addBorrowItem,
     updateBorrowItem, returnBorrowItem, deleteBorrowItem, sendNudge,
     removeNudge, acknowledgeNudge, dismissNudge, getRoommateById, updateRoommate,

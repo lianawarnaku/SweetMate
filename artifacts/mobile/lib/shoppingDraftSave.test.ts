@@ -6,7 +6,7 @@ import { withShoppingOrder } from "./shoppingRow.ts";
 const source = ts.createSourceFile("AppContext.tsx", readFileSync("context/AppContext.tsx", "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const callbacks = new Map<string, ts.Node>();
 function visit(node: ts.Node) {
-  if (ts.isVariableDeclaration(node) && ["addShoppingList", "addShoppingItem"].includes(node.name.getText(source)) && node.initializer && ts.isCallExpression(node.initializer)) callbacks.set(node.name.getText(source), node.initializer.arguments[0]);
+  if (ts.isVariableDeclaration(node) && ["addShoppingList", "addShoppingItem", "scheduleShoppingList"].includes(node.name.getText(source)) && node.initializer && ts.isCallExpression(node.initializer)) callbacks.set(node.name.getText(source), node.initializer.arguments[0]);
   ts.forEachChild(node, visit);
 }
 visit(source);
@@ -77,3 +77,17 @@ editor.nextGate(); pending = editor.save(); assert.equal(editor.state.error, nul
 editor = sheetFixture(); pending = editor.save(); editor.generation.current++; editor.reject(new Error("Old scope failure")); await pending;
 assert.equal(editor.state.error, null, "a hidden/changed editor must not show an old error");
 console.log("Shopping editor save controls passed: failure retention, retry, double-submit guard and stale-error suppression.");
+
+f = fixture(); f.listRef.current = [{ id: "list", name: "Groceries", assignedTo: "me", pinned: true }];
+saved = f.scheduleShoppingList("list", "2026-12-02", "10:00");
+assert.equal(f.listRef.current[0].plannedDate, "2026-12-02");
+assert.equal(f.listRef.current[0].assignedTo, "me");
+assert.equal(f.listRef.current[0].pinned, true);
+f.resolve(); await saved;
+f.nextGate(); saved = f.scheduleShoppingList("list"); f.resolve(); await saved;
+assert.equal(f.listRef.current[0].plannedDate, undefined);
+await assert.rejects(f.scheduleShoppingList("missing"), /no longer available/);
+f.activeUserIdRef.current = "other";
+await assert.rejects(f.scheduleShoppingList("list"), /loading/);
+assert.equal(f.listRef.current.length, 1, "scheduling never creates a replacement list");
+console.log("Existing list calendar edits preserve list metadata and reject missing lists/account changes.");
