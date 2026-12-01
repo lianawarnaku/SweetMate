@@ -1,3 +1,4 @@
+import { ChecklistComplete } from "@/components/ChecklistComplete";
 import { choreDueLabel } from "@/lib/choreDueLabel";
 import { useModalDismissal } from "@/hooks/useModalDismissal";
 import { formatShoppingTime } from "@/lib/shoppingSchedule";
@@ -1303,7 +1304,9 @@ export default function MyChoresScreen() {
             </GlassFilterGroup>}
             {expandedHomeSections["my-chores"] && showPersonalAgenda && <PersonalAgenda
               key={`personal-agenda:${householdId}:${currentUserId}`} items={personalSchedule.items} chores={displayedChores}
-              day={agendaDay} timezone={agendaTimezone} onUpdateItem={personalSchedule.updateTask} saveScope={personalSchedule.saveScope}
+              day={agendaDay} timezone={agendaTimezone}
+              hasCompletedChores={myChores.some(chore => chore.completed && Boolean(chore.completedAt) && householdDateKey(new Date(chore.completedAt!), agendaTimezone) === agendaDay)}
+              onUpdateItem={personalSchedule.updateTask} saveScope={personalSchedule.saveScope}
               renderChore={(chore) => <ChoreRow chore={chore} onSetCompleted={updateHomeChoreCompletion}
                 departing={choreFeedback.completingIds.has(chore.id)} onManage={() => openChoreActions(chore)} />}
             />}
@@ -1335,7 +1338,7 @@ export default function MyChoresScreen() {
           </View>
         }
         ListEmptyComponent={expandedHomeSections["my-chores"] && !showPersonalAgenda ? (
-          <EmptyState
+          filter === "today" && todayChores.some(chore => chore.completed) ? <ChecklistComplete /> : <EmptyState
             compact
             icon={filter === "archived" ? "archive" : "check-circle"}
             title={

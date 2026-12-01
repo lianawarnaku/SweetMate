@@ -1416,6 +1416,7 @@ export function AppProvider({
       if (error) {
         reportSupabaseError("load household preferences", error, { householdId });
         console.warn("SweetMate preferences sync could not start:", error.message);
+        setHouseholdError("We couldn’t restore your household settings. Saved changes remain on this device. Tap Try again to reconnect and recover them.");
         return;
       }
 
@@ -1439,10 +1440,13 @@ export function AppProvider({
               .maybeSingle();
             if (reloadError) {
               reportSupabaseError("reload household preferences", reloadError, { householdId });
+              if (active) setHouseholdError("Household settings are unavailable. Your saved data has not been cleared. Please try again.");
+              return;
             }
             if (existing) applyPreferences(existing);
           } else {
             console.warn("SweetMate preferences could not be created:", createError.message);
+            if (active) setHouseholdError("Household settings are unavailable. Your saved data has not been cleared. Please try again.");
             return;
           }
         }
@@ -1481,6 +1485,7 @@ export function AppProvider({
 
     connectPreferences().catch((error) => {
       reportRuntimeError("connect household preferences", error, { householdId });
+      if (active) setHouseholdError("Household settings are unavailable. Your saved data has not been cleared. Please try again.");
     });
     return () => {
       active = false;
@@ -1488,7 +1493,7 @@ export function AppProvider({
       setHouseholdPreferencesReady(false);
       supabase.removeChannel(channel);
     };
-  }, [householdId, localPreferencesLoaded, session?.user.id]);
+  }, [householdId, localPreferencesLoaded, session?.user.id, membershipVersion, operationRecoveryVersion]);
 
   // Setup completion is persisted explicitly, never echoed from a cached flag.
 
@@ -1936,7 +1941,8 @@ export function AppProvider({
   }, [memberships.length, session?.user.id]);
 
   const refreshHousehold = useCallback(() => {
-    void (pendingOperations?.retry() ?? Promise.resolve()).finally(() => setMembershipVersion((value) => value + 1));
+    setMembershipVersion((value) => value + 1);
+    void (pendingOperations?.retry() ?? Promise.resolve()).catch(error => reportRuntimeError("retry household recovery", error));
   }, []);
 
   const joinHousehold = useCallback(async (code: string, displayName: string, color: string) => {

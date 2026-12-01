@@ -5,7 +5,7 @@
 // The brief loading state (while session or household data is restored) uses
 // the same SweetMate tile mark as the native splash for a continuous handoff.
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Session } from "@supabase/supabase-js";
 import { HouseTransition } from "./HouseTransition";
@@ -20,10 +20,12 @@ export function AuthGate({
   session,
   sessionLoading,
   onLaunchStateChange,
+  onRetrySession,
 }: {
   children: React.ReactNode;
   session: Session | null;
   sessionLoading: boolean;
+  onRetrySession?: () => void;
   onLaunchStateChange?: (pending: boolean) => void;
 }) {
   const {
@@ -37,8 +39,27 @@ export function AuthGate({
   } = useAppContext();
 
   const loading =
-    sessionLoading || (!!session && (householdLoading || !preferencesLoaded));
-  let content: React.ReactNode = null;
+    sessionLoading || (!!session && !householdError && (householdLoading || !preferencesLoaded));
+  const [stalled, setStalled] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    setStalled(false);
+    if (!loading) return;
+    const timer = setTimeout(() => setStalled(true), 15000);
+    return () => clearTimeout(timer);
+  }, [loading, session?.user.id, attempt]);
+  const recover = () => {
+    setStalled(false);
+    setAttempt((value) => value + 1);
+    if (sessionLoading) onRetrySession?.();
+    else refreshHousehold();
+  };
+  let content: React.ReactNode = stalled && loading ? (
+    <HouseholdLoadError
+      message="SweetMate is taking longer than expected to restore your account and household. Your saved data has not been cleared. Tap Try again to reconnect."
+      onRetry={recover}
+    />
+  ) : null;
   if (!loading) {
     if (!session) content = <SignInScreen />;
     else if (householdError)
@@ -55,7 +76,7 @@ export function AuthGate({
   }
   return (
     <HouseTransition
-      loading={loading}
+      loading={loading && !stalled}
       onLaunchStateChange={onLaunchStateChange}
     >
       {content}

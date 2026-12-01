@@ -2,9 +2,8 @@
 // it changes. Wraps `onAuthStateChange` — the callback fires on sign-in,
 // sign-out, token refresh, and initial session recovery from AsyncStorage.
 //
-// `loading` is true only for the very first tick while we retrieve the
-// persisted session from AsyncStorage. After that it's false forever and
-// `session` swaps between a Session object and null as the user signs in/out.
+// `loading` covers initial restoration and an explicit recovery retry. Normal
+// auth events update the shared session without clearing persisted credentials.
 
 import { type Session } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
@@ -18,7 +17,7 @@ import { reportSupabaseError } from "@/lib/runtimeDiagnostics";
 const DEMO_EMAIL = process.env.EXPO_PUBLIC_DEMO_EMAIL;
 const DEMO_PASSWORD = process.env.EXPO_PUBLIC_DEMO_PASSWORD;
 
-export function useSupabaseSession(): { session: Session | null; loading: boolean } {
+export function useSupabaseSession(retryAttempt = 0): { session: Session | null; loading: boolean } {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -26,6 +25,7 @@ export function useSupabaseSession(): { session: Session | null; loading: boolea
     // Kick off the initial session lookup. AsyncStorage read is quick but
     // async, so we hold `loading` true until it resolves.
     let active = true;
+    setLoading(true);
     supabase.auth.getSession()
       .then(async ({ data, error }) => {
         if (error) reportSupabaseError("restore auth session", error);
@@ -51,14 +51,14 @@ export function useSupabaseSession(): { session: Session | null; loading: boolea
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession);
+      if (active) setSession(newSession);
     });
 
     return () => {
       active = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [retryAttempt]);
 
   return { session, loading };
 }

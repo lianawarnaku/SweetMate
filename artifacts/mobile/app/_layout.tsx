@@ -87,7 +87,8 @@ function ThemedAppSurface({
 export default function RootLayout() {
   // Restore the auth session exactly once. The same result is shared by the
   // provider and gate, and the lookup can finish behind the launch screen.
-  const { session, loading: sessionLoading } = useSupabaseSession();
+  const [sessionAttempt, setSessionAttempt] = useState(0);
+  const { session, loading: sessionLoading } = useSupabaseSession(sessionAttempt);
   const [launching, setLaunching] = useState(true);
   const [fontsLoaded, fontError] = useFonts({
     // Keep the established aliases so every existing screen adopts the new
@@ -135,6 +136,7 @@ export default function RootLayout() {
                     <AuthGate
                       session={session}
                       sessionLoading={sessionLoading}
+                      onRetrySession={() => setSessionAttempt((value) => value + 1)}
                       onLaunchStateChange={setLaunching}
                     >
                       <>

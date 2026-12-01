@@ -70,6 +70,13 @@ export function HouseTransition({
     onLaunchStateChange?.(true);
   }, [loading, opacity, onLaunchStateChange]);
 
+  // Decorative native animation callbacks must never gate usable content forever.
+  useEffect(() => {
+    if (!surfaceReady || assemblyComplete) return;
+    const timer = setTimeout(onAssembled, 3000);
+    return () => clearTimeout(timer);
+  }, [surfaceReady, assemblyComplete, onAssembled]);
+
   useEffect(() => {
     if (loading || destinationLaidOut) return;
     const fallbackMs = launchTiming(reduceMotion).layoutFallbackMs;
@@ -112,6 +119,12 @@ export function HouseTransition({
     opacity,
     finish,
   ]);
+
+  useEffect(() => {
+    if (loading || !revealing.current || !overlayVisible) return;
+    const timer = setTimeout(finish, launchTiming(reduceMotion).revealMs + 500);
+    return () => clearTimeout(timer);
+  }, [loading, assemblyComplete, destinationLaidOut, layoutWaitMs, overlayVisible, finish, reduceMotion]);
 
   useEffect(() => () => cancelAnimation(opacity), [opacity]);
   const overlayStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));

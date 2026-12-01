@@ -1,3 +1,4 @@
+import { ChecklistComplete } from "@/components/ChecklistComplete";
 import { saveFeedback } from "@/lib/saveFeedback";
 import { SaveFeedbackNotice } from "@/components/SaveFeedbackNotice";
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -47,14 +48,16 @@ function ScheduleCheck({ item, now, pending, disabled, onPress, style }: {
   </TouchableOpacity>;
 }
 
-export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUpdateItem, saveScope = "" }: {
-  items: PersonalScheduleItem[]; chores: Chore[]; day: string; timezone: string; saveScope?: string;
+export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUpdateItem, saveScope = "", hasCompletedChores = false }: {
+  items: PersonalScheduleItem[]; chores: Chore[]; day: string; timezone: string; saveScope?: string; hasCompletedChores?: boolean;
   renderChore: (chore: Chore) => React.ReactNode; onUpdateItem: (id: string, update: TaskScheduleUpdate) => Promise<void>;
 }) {
   const colors = useTheme();
   const insets = useSafeAreaInsets();
   const { reduceMotion } = useAccessibilityPreferences();
   const [now, setNow] = useState(Date.now);
+  const [showCompleted, setShowCompleted] = useState(false);
+  useEffect(() => setShowCompleted(false), [day, timezone, saveScope]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedItem = items.find(item => item.id === selectedId) ?? null;
   const isTask = selectedItem?.source === "google-task";
@@ -79,7 +82,9 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
   const currentView = useRef(viewScope); currentView.current = viewScope;
   const selectedPending = selectedId !== null && (updatingIds.has(selectedId) || retryPendingIds.has(selectedId));
   const feedback = useCompletionFeedback(`personal-agenda:${day}:${timezone}`);
-  const visible = scheduleItemsForDay(items, day, timezone).filter((item) => !item.app_completed_at || scheduleDateKey(new Date(item.app_completed_at), timezone) === day);
+  const dayItems = scheduleItemsForDay(items, day, timezone);
+  const visible = dayItems.filter((item) => !item.app_completed_at || feedback.completingIds.has(item.id) || (showCompleted && scheduleDateKey(new Date(item.app_completed_at), timezone) === day));
+  const allDone = chores.length === 0 && visible.length === 0 && (hasCompletedChores || dayItems.some(item => Boolean(item.app_completed_at)));
   const active = visible.some((item) => scheduleItemProgress(item, now));
   useEffect(() => {
     const update = () => setNow(Date.now());
@@ -134,7 +139,7 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
     finally { working.current = false; setSaving(false); }
   };
   return <View>
-    {(["morning", "night"] as const).map((part) => {
+    {allDone ? <ChecklistComplete /> : (["morning", "night"] as const).map((part) => {
       const dayChores = chores.filter((chore) => (chore.timeOfDay === "night" ? "night" : "morning") === part);
       const personal = visible.filter((item) => scheduleItemPeriod(item, timezone, day) === part).sort((a, b) => {
         // Finish the jiggle before moving the newly checked row.
@@ -151,7 +156,7 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
           const remaining = progress ? Math.ceil(progress.remainingMs / 60000) : 0;
           const timeLabel = scheduleTimeLabel(item, timezone);
           const liveLabel = progress ? `Happening now · ${remaining >= 60 ? `${Math.ceil(remaining / 60)}h` : `${remaining}m`} left` : null;
-          return <MyDayRow key={item.id} completed={Boolean(item.app_completed_at)}>
+          return <MyDayRow key={item.id} completed={Boolean(item.app_completed_at)} departing={feedback.completingIds.has(item.id)}>
             <ScheduleCheck item={item} now={now} pending={updatingIds.has(item.id) || retryPendingIds.has(item.id)} disabled={saving}
               onPress={() => void update(item, { completed: !item.app_completed_at })} />
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={`View details: ${item.title}`}
@@ -171,6 +176,11 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
         {!dayChores.length && !personal.length && <Text style={[styles.empty, { color: colors.mutedForeground }]}>Nothing planned</Text>}
       </View>;
     })}
+    {dayItems.some(item => item.app_completed_at && scheduleDateKey(new Date(item.app_completed_at), timezone) === day) && <TouchableOpacity
+      accessibilityRole="button" accessibilityLabel={showCompleted ? "Hide completed items" : "View completed items"}
+      onPress={() => setShowCompleted(value => !value)} style={{ paddingVertical: 14, alignItems: "center" }}>
+      <Text style={[styles.meta, { color: colors.mutedForeground }]}>{showCompleted ? "Hide completed items" : "View completed items"}</Text>
+    </TouchableOpacity>}
     {error && !selectedItem && <Text accessibilityRole="alert" style={[styles.message, { color: colors.destructive }]}>{error}</Text>}
     <Modal visible={selectedItem !== null} transparent animationType={reduceMotion ? "none" : "fade"} onRequestClose={close}>
       <KeyboardAvoidingView behavior={KEYBOARD_BEHAVIOR} style={[styles.overlay, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>

@@ -19,8 +19,10 @@ class Clock extends Date { static now() { return now; } }
 const base: schedule.PersonalScheduleItem = { id: "event", user_id: "me", source: "google-event", resource_id: "calendar", provider_id: "event", title: "Timed event",
   starts_at: "2026-11-25T16:00:00Z", ends_at: "2026-11-25T17:00:00Z", starts_on: null, ends_on: null, busy: true, link: null,
   app_completed_at: null, override_start: null, override_end: null, period_override: null };
-function fixture() {
+function fixture(count = 2) {
   let items: schedule.PersonalScheduleItem[] = [{ ...base }, { ...base, id: "task", source: "google-task", title: "Untimed task", starts_at: null, ends_at: null, starts_on: null, busy: false }];
+  while (items.length < count) items.push({ ...base, id: `extra-${items.length}`, title: `Extra ${items.length}` });
+  items = items.slice(0, count);
   const state: any[] = [], updates: { id: string; update: schedule.TaskScheduleUpdate }[] = [], links: string[] = [];
   let cursor = 0, fail = false;
   const haptics: string[] = [], completingIds = new Set<string>();
@@ -39,6 +41,7 @@ function fixture() {
   const jsx = (type: Element["type"], props: Element["props"]) => ({ type, props });
   const native = Object.fromEntries(["ActivityIndicator", "KeyboardAvoidingView", "Modal", "ScrollView", "Text", "TextInput", "TouchableOpacity", "View"].map(name => [name, name]));
   const modules: Record<string, any> = {
+    "@/components/ChecklistComplete": { ChecklistComplete: "ChecklistComplete" },
     react: { ...react, default: react }, "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": { ...native, StyleSheet: { create: (value: any) => value, absoluteFill: {} }, Linking: { openURL: async (url: string) => { links.push(url); } } },
     "react-native-svg": { default: "Svg", Circle: "Circle" }, "@expo/vector-icons": { Feather: "Feather" },
@@ -65,6 +68,7 @@ function fixture() {
   const exports: any = {};
   runInNewContext(compiled, { exports, Date: Clock, Intl, require: (name: string) => { assert(name in modules, `Unexpected runtime import: ${name}`); return modules[name]; } });
   return {
+    snapshot: () => items.map(item => ({ ...item })),
     updates, links, haptics, completingIds, failOnce: () => { fail = true; },
     pauseNextSave: () => { saveGate = new Promise<void>(resolve => { finishSave = resolve; }); },
     finishSave: () => { finishSave?.(); saveGate = null; },
@@ -133,7 +137,9 @@ f.finishSave(); await settle();
 assert.equal(f.haptics.join(","), "success");
 assert.equal(rowOrder(f.render()).join(","), "View details: Timed event,View details: Untimed task", "a checked event stays in place for its visible jiggle");
 f.releaseFeedback();
-assert.equal(rowOrder(f.render()).join(","), "View details: Untimed task,View details: Timed event", "completed events move only after feedback finishes");
+assert.equal(rowOrder(f.render()).join(","), "View details: Untimed task", "completed events leave the checklist after feedback finishes");
+action(f.render(), "View completed items").props.onPress();
+assert.equal(rowOrder(f.render()).join(","), "View details: Untimed task,View details: Timed event", "completed items remain available for explicit undo");
 assert.equal(f.updates.length, 1, "rapid checkbox taps must not submit duplicate mutations");
 assert.equal(f.updates[0].id, "event"); assert.equal(f.updates[0].update.completed, true);
 tree = f.render();
@@ -202,3 +208,23 @@ assert.equal(timedEditor.updates.at(-1)?.update.period, "night");
 assert.equal(timedEditor.updates.at(-1)?.update.start, "2026-11-25T23:15:00.000Z");
 assert.equal(timedEditor.updates.at(-1)?.update.end, "2026-11-25T23:45:00.000Z");
 console.log("Task time edits survive period taps and derive Day/Night from the saved start time");
+
+const lastThree = fixture(3);
+for (const item of lastThree.snapshot()) {
+  action(lastThree.render(), `Complete in SweetMate: ${item.title}`).props.onPress();
+  await settle();
+}
+assert(!nodes(lastThree.render()).some(node => node.type === "ChecklistComplete"), "wait for departing rows before celebrating");
+lastThree.releaseFeedback();
+assert.equal(rowOrder(lastThree.render()).length, 0, "all final three completed imported items must leave the default list");
+assert(nodes(lastThree.render()).some(node => node.type === "ChecklistComplete"), "the finished list shows congratulations");
+assert.equal(lastThree.snapshot().length, 3, "hiding completed rows must preserve all saved records");
+action(lastThree.render(), "View completed items").props.onPress();
+assert.equal(rowOrder(lastThree.render()).length, 3, "explicit completed history keeps undo available");
+action(lastThree.render(), `Mark incomplete in SweetMate: ${lastThree.snapshot()[0].title}`).props.onPress();
+await settle();
+action(lastThree.render(), "Hide completed items").props.onPress();
+assert.equal(rowOrder(lastThree.render()).length, 1, "undo returns the item to the checklist");
+assert(!nodes(lastThree.render()).some(node => node.type === "ChecklistComplete"), "undo removes the completed state");
+assert(!nodes(fixture(0).render()).some(node => node.type === "ChecklistComplete"), "an empty plan must not falsely congratulate");
+console.log("Final-three completion, data preservation, explicit history, undo and empty-plan checks passed");
