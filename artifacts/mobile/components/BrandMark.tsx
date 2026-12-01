@@ -1,4 +1,5 @@
 import Svg, { Path, Rect } from "react-native-svg";
+import { BRAND_BASE_DARK, BRAND_MARK_ON_DARK } from "@/constants/brand";
 import {
   HOUSE_MONITOR_BODY_SIZE,
   HOUSE_MONITOR_ROOF_HEIGHT,
@@ -7,24 +8,20 @@ import {
   HOUSE_MONITOR_ROOF_WIDTH,
 } from "@/lib/houseMonitorRoof";
 
-export const HOMIE_MARK_DEFAULT = "#111111";
+export const HOMIE_MARK_DEFAULT = BRAND_MARK_ON_DARK;
 
 export function BrandMark({
   size = 180,
-  color,
 }: {
   size?: number;
-  color?: string;
   transition?: boolean;
 }) {
-  // A flat fill rather than a gradient: all three stops were the same color,
-  // and one hardcoded gradient id is shared by every instance — two marks on
-  // screen at once (sign-in behind the loader) collide, and Android resolves
-  // the reference to whichever definition it saw last.
-  const fill = color ?? HOMIE_MARK_DEFAULT;
+  // The product logo is white on black in every theme/accent.
+  const fill = BRAND_MARK_ON_DARK;
 
   return (
     <Svg width={size} height={size} viewBox="0 0 256 256" fill="none">
+      <Rect width="256" height="256" fill={BRAND_BASE_DARK} />
       <Path
         d="M128 35c4.3 0 8.3 1.7 11.4 4.7l82.8 80.6c5.4 5.3 1.7 14.5-5.9 14.5H39.7c-7.6 0-11.3-9.2-5.9-14.5l82.8-80.6c3.1-3 7.1-4.7 11.4-4.7Z"
         fill={fill}

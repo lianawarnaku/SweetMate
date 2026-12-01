@@ -2,15 +2,7 @@ import Link from "next/link";
 
 function SweetMateMark() {
   return (
-    <div className="homie-mark" aria-label="SweetMate">
-      <div className="homie-roof" />
-      <div className="homie-tiles" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-        <span />
-      </div>
-    </div>
+    <img className="homie-mark" src="/brand-mark.svg" width="43" height="43" alt="" aria-hidden="true" />
   );
 }
 

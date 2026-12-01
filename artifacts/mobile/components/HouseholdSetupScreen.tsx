@@ -507,7 +507,7 @@ export function HouseholdSetupScreen({
           </View>
         ) : null}
         {mode === "create" && <Progress step={step} colors={colors} recovery={resumeExistingHousehold} />}
-        <View style={styles.brand}><BrandMark transition size={58} color={colors.primary} /></View>
+        <View style={styles.brand}><BrandMark transition size={58} /></View>
         <Text style={[styles.eyebrow, { color: colors.primary }]}>{resumeExistingHousehold ? `FINISH ${savedHouseholdName ?? "YOUR SWEET"}` : mode === "create" ? `CREATE YOUR SWEET · STEP ${step} OF 5` : "JOIN YOUR SWEET"}</Text>
         <Text style={[styles.title, { color: colors.foreground }]}>
           {resumeExistingHousehold && step === 5 ? "Review your home details" : mode === "join" ? "Join your roommates" : step === 1 ? "Start your household" : step === 2 ? "What kind of home is it?" : step === 3 ? "Buying for your Sweet?" : step === 4 ? "What's in your space?" : "Your chore plan"}

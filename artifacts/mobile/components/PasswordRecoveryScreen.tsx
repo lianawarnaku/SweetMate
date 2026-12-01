@@ -119,7 +119,7 @@ function Frame({
       >
         <View style={styles.frame}>
           <View style={styles.brand}>
-            <BrandMark transition size={64} color={colors.primary} />
+            <BrandMark transition size={64} />
           </View>
           <Text
             accessibilityRole="header"

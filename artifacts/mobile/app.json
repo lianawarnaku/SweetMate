@@ -33,11 +33,11 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/sweetmate-adaptive-foreground.png",
-        "backgroundColor": "#FFFFFF"
+        "backgroundColor": "#000000"
       }
     },
     "web": {
-      "favicon": "./assets/images/roomie-icon.png"
+      "favicon": "./assets/images/sweetmate-icon.png"
     },
     "plugins": [
       [
