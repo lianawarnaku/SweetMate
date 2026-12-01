@@ -1,3 +1,4 @@
+import * as setupChips from "./setupChips.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
@@ -30,6 +31,7 @@ function fixture(initialUser = "avery") {
   const output: any = {};
   const code = ts.transpileModule(readFileSync("app/(tabs)/borrow.tsx", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: false, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   runInNewContext(code, { exports: output, Date, Promise, Error, require: (name: string) => {
+    if (name === "@/lib/setupChips") return setupChips;
     if (name === "react") return react;
     if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "Fragment" };
     if (name === "react-native") return { View: "View", Text: "Text", TextInput: "TextInput", TouchableOpacity: "Button", Pressable: "Button", ScrollView: "ScrollView", Modal: "Modal", FlatList: "FlatList", KeyboardAvoidingView: "Keyboard", ActivityIndicator: "Spinner", Keyboard: { dismiss: () => {} }, Platform: { OS: "ios" }, StyleSheet: { create: (value: any) => value, absoluteFill: {}, absoluteFillObject: {}, hairlineWidth: 1 } };

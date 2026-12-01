@@ -1,3 +1,4 @@
+import { setupChipColors, setupChipText } from "./setupChips.ts";
 import { saveRequest } from "./saveFeedback.ts";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -8,7 +9,7 @@ const source=readFileSync("app/(tabs)/expenses.tsx","utf8"),parsed=ts.createSour
 function expression(name:string){let found:ts.Expression|undefined;function visit(n:ts.Node){if(ts.isVariableDeclaration(n)&&n.name.getText(parsed)===name)found=n.initializer;ts.forEachChild(n,visit);}visit(parsed);assert(found,name);return found.getText(parsed);}
 for(const placement of ["payer","split"]){
  let selectedPayer="frank",participants=["frank"],mode:any=null;const calls:any[]=[];
- const bindings:any={exports:{},guestSaving:false,guestName:"Sam",addingGuest:placement,guestRequest:{current:null},guestGeneration:{current:0},Crypto:{randomUUID:()=>"stable-guest"},
+ const bindings:any={setupChipColors,setupChipText,exports:{},guestSaving:false,guestName:"Sam",addingGuest:placement,guestRequest:{current:null},guestGeneration:{current:0},Crypto:{randomUUID:()=>"stable-guest"},
   setGuestSaving:()=>{},setGuestError:()=>{},setGuestName:()=>{},setAddingGuest:(v:any)=>{mode=v;},setExpPaidBy:(id:string)=>{selectedPayer=id;},setExpParticipants:(fn:any)=>{participants=fn(participants);},
   guestDirectory:{create:async(id:string,name:string)=>{calls.push({id,name});return{id,name,household_id:"home"};}},
   financialFieldsLocked:false,formBusy:false,colors:{},styles:{},TouchableOpacity:"Button",Text:"Text",Feather:"Feather"};

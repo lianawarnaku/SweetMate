@@ -1,3 +1,4 @@
+import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import { useExpenseGuests } from "@/hooks/useExpenseGuests";
 import { ExpenseNudgeActions } from "@/components/ExpenseNudgeActions";
 import { useModalDismissal } from "@/hooks/useModalDismissal";
@@ -213,8 +214,8 @@ export default function ExpensesScreen() {
   </View> : null;
   const otherPersonButton = (placement: "payer" | "split") => <TouchableOpacity accessibilityRole="button"
     accessibilityLabel={placement === "payer" ? "Other person paid" : "Split with another person"} disabled={financialFieldsLocked || formBusy || guestSaving}
-    onPress={()=>{setAddingGuest(placement);setGuestError(null);}} style={[styles.roommateChip,{backgroundColor:colors.muted,borderColor:colors.border}]}>
-    <Feather name="user-plus" size={16} color={colors.mutedForeground}/><Text style={{color:colors.foreground,fontFamily:"Inter_600SemiBold",marginLeft:6}}>Other</Text>
+    onPress={()=>{setAddingGuest(placement);setGuestError(null);}} style={[styles.roommateChip,setupChipColors(colors,addingGuest === placement)]}>
+    <Feather name="user-plus" size={16} color={colors.mutedForeground}/><Text style={[setupChipText,{color:colors.foreground}]}>Other</Text>
   </TouchableOpacity>;
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
@@ -1417,12 +1418,7 @@ export default function ExpensesScreen() {
                         accessibilityState={{ selected }}
                         style={[
                           styles.chip,
-                          {
-                            backgroundColor: selected
-                              ? colors.primary + "22"
-                              : colors.muted,
-                            borderColor: selected ? colors.primary : colors.border,
-                          },
+                          setupChipColors(colors, selected),
                         ]}
                         disabled={formBusy}
                         onPress={() => setExpCategory(cat.key)}
@@ -1430,15 +1426,10 @@ export default function ExpensesScreen() {
                         <Feather
                           name={cat.icon}
                           size={12}
-                          color={selected ? colors.primary : colors.mutedForeground}
+                          color={colors.foreground}
                         />
                         <Text
-                          style={{
-                            color: selected ? colors.primary : colors.mutedForeground,
-                            fontFamily: "Inter_600SemiBold", includeFontPadding: false,
-                            fontSize: 12,
-                            marginLeft: 4,
-                          }}
+                          style={[setupChipText, { color: colors.foreground }]}
                         >
                           {cat.label}
                         </Text>
@@ -1459,14 +1450,11 @@ export default function ExpensesScreen() {
                   {expensePeople.map((r) => (
                     <TouchableOpacity
                       key={r.id}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: expPaidBy === r.id, disabled: financialFieldsLocked || formBusy }}
                       style={[
                         styles.roommateChip,
-                        {
-                          backgroundColor:
-                            expPaidBy === r.id ? r.color + "22" : colors.muted,
-                          borderColor:
-                            expPaidBy === r.id ? r.color : colors.border,
-                        },
+                        setupChipColors(colors, expPaidBy === r.id),
                       ]}
                       disabled={financialFieldsLocked || formBusy}
                       onPress={() => setExpPaidBy(r.id)}
@@ -1478,16 +1466,11 @@ export default function ExpensesScreen() {
                         imageUri={r.avatarUri}
                       />
                       <Text
-                        style={{
-                          color:
-                            expPaidBy === r.id ? r.color : colors.mutedForeground,
-                          fontFamily: "Inter_600SemiBold", includeFontPadding: false,
-                          fontSize: 12,
-                          marginLeft: 6,
-                        }}
+                        style={[setupChipText, { color: colors.foreground }]}
                       >
                         {r.id === currentUserId ? "You" : r.name}
                       </Text>
+                      {expPaidBy === r.id && <Feather name="check" size={14} color={colors.foreground} />}
                     </TouchableOpacity>
                   ))}
                   {otherPersonButton("payer")}
@@ -1644,14 +1627,11 @@ export default function ExpensesScreen() {
                       return (
                         <TouchableOpacity
                           key={r.id}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: selected, disabled: financialFieldsLocked || formBusy }}
                           style={[
                             styles.roommateChip,
-                            {
-                              backgroundColor: selected
-                                ? r.color + "22"
-                                : colors.muted,
-                              borderColor: selected ? r.color : colors.border,
-                            },
+                            setupChipColors(colors, selected),
                           ]}
                           disabled={financialFieldsLocked || formBusy}
                           onPress={() => toggleParticipant(r.id)}
@@ -1663,15 +1643,11 @@ export default function ExpensesScreen() {
                             imageUri={r.avatarUri}
                           />
                           <Text
-                            style={{
-                              color: selected ? r.color : colors.mutedForeground,
-                              fontFamily: "Inter_600SemiBold", includeFontPadding: false,
-                              fontSize: 12,
-                              marginLeft: 6,
-                            }}
+                            style={[setupChipText, { color: colors.foreground }]}
                           >
                             {r.id === currentUserId ? "You" : r.name}
                           </Text>
+                          {selected && <Feather name="check" size={14} color={colors.foreground} />}
                         </TouchableOpacity>
                       );
                     })}
@@ -1702,11 +1678,7 @@ export default function ExpensesScreen() {
                           aria-checked={selected}
                           style={[
                             styles.recurringChip,
-                            {
-                              backgroundColor: selected ? colors.primary + "22" : colors.muted,
-                              borderColor: selected ? colors.primary : colors.border,
-                              flex: 1,
-                            },
+                            setupChipColors(colors, selected),
                           ]}
                           disabled={financialFieldsLocked || formBusy}
                           onPress={() => {
@@ -1714,11 +1686,7 @@ export default function ExpensesScreen() {
                             else { setExpSplits(displayedSplits); setAllocationMode("exact"); }
                           }}
                         >
-                          <Text style={{
-                            color: selected ? colors.primary : colors.mutedForeground,
-                            fontFamily: "Inter_600SemiBold", includeFontPadding: false,
-                            fontSize: 13,
-                          }}>
+                          <Text style={[setupChipText, { color: colors.foreground }]}>
                             {option.label}
                           </Text>
                         </TouchableOpacity>
@@ -2056,25 +2024,9 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
   },
-  chip: {
-    minHeight: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
+  chip: { ...setupChipShape },
   roommateRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  roommateChip: {
-    minHeight: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
+  roommateChip: { ...setupChipShape, maxWidth: "100%" },
   splitHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -2147,14 +2099,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
-  recurringChip: {
-    minHeight: 44,
-    justifyContent: "center",
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: "center",
-  },
+  recurringChip: { ...setupChipShape, flex: 1 },
   expMetaRow: {
     flexDirection: "row",
     alignItems: "center",

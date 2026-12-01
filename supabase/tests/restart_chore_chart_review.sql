@@ -48,8 +48,12 @@ begin
     values (sweet_id, 'kitchen', 'Dishwasher', 2);
   insert into public.chores(id, household_id, title, assigned_to, creator_id, due_date, scheduled_date, assignment_locked, completed, completed_at, completed_by_user_id)
     values
-      ('restart-manual-' || sweet_id, sweet_id, 'Saved manual chore', host_id, host_id, now(), current_date, true, false, null, null),
-      ('restart-completed-' || sweet_id, sweet_id, 'Saved completed chore', member_id, host_id, now(), current_date, false, true, now(), member_id);
+      ('restart-manual-' || sweet_id, sweet_id, 'Saved manual chore', host_id, host_id, now(), current_date, true, false, null, null);
+  -- Seed completion as its actual signed-in member, as the current points guard requires.
+  perform set_config('request.jwt.claim.sub', member_id::text, true);
+  insert into public.chores(id, household_id, title, assigned_to, creator_id, due_date, scheduled_date, assignment_locked, completed, completed_at, completed_by_user_id)
+    values ('restart-completed-' || sweet_id, sweet_id, 'Saved completed chore', member_id, host_id, now(), current_date, false, true, now(), member_id);
+  perform set_config('request.jwt.claim.sub', host_id::text, true);
   chart_payload := jsonb_build_object(
     'version', 2, 'rotation', 'round-robin',
     'generatedTasks', jsonb_build_array(jsonb_build_object('id', 'restart-task', 'title', 'Clean dishwasher', 'itemCategory', 'kitchen', 'difficulty', 2, 'frequency', 'weekly', 'timeOfDay', 'any')),

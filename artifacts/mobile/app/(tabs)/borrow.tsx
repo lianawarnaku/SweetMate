@@ -1,3 +1,4 @@
+import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import { borrowDateInput, borrowDaysUntil } from "@/lib/borrowDates";
 import { AppSwitch } from "@/components/AppSwitch";
 import { HistoryDisclosure } from "@/components/HistoryDisclosure";
@@ -697,10 +698,8 @@ export default function BorrowScreen() {
           <Text style={[styles.label, { color: colors.mutedForeground }]}>
             Owner
           </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+          <View
+            style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingVertical: 4 }}
           >
             {roommates.map((r) => (
                 <TouchableOpacity
@@ -712,34 +711,26 @@ export default function BorrowScreen() {
                   aria-checked={borrowedFrom === r.id}
                   style={[
                     styles.roommateChip,
-                    {
-                      backgroundColor:
-                        borrowedFrom === r.id ? r.color + "22" : colors.secondary,
-                      borderColor:
-                        borrowedFrom === r.id ? r.color : colors.border,
-                    },
+                    setupChipColors(colors, borrowedFrom === r.id),
                   ]}
                   onPress={() => setBorrowedFrom(r.id)}
                 >
                   <RoommateAvatar name={r.name} color={r.color} size={22} imageUri={r.avatarUri} />
                   <Text
-                    style={{
-                      color:
-                        borrowedFrom === r.id ? r.color : colors.mutedForeground,
-                      fontFamily: "Inter_600SemiBold", includeFontPadding: false,
-                      fontSize: 13,
-                    }}
+                    style={[setupChipText, { color: colors.foreground }]}
                   >
                     {r.name}
                   </Text>
+                  {borrowedFrom === r.id && <Feather name="check" size={14} color={colors.foreground} />}
                 </TouchableOpacity>
               ))}
             <TouchableOpacity disabled={saving} accessibilityRole="radio" accessibilityLabel="Owner: Other" aria-checked={borrowedFrom === OTHER_BORROW_OWNER} accessibilityState={{ checked: borrowedFrom === OTHER_BORROW_OWNER, disabled: saving }}
               onPress={() => setBorrowedFrom(OTHER_BORROW_OWNER)}
-              style={[styles.roommateChip, { backgroundColor: colors.secondary, borderColor: borrowedFrom === OTHER_BORROW_OWNER ? colors.primary : colors.border }]}>
-              <Text style={{ color: borrowedFrom === OTHER_BORROW_OWNER ? colors.foreground : colors.mutedForeground, fontFamily: "Inter_600SemiBold", fontSize: 13 }}>Other</Text>
+              style={[styles.roommateChip, setupChipColors(colors, borrowedFrom === OTHER_BORROW_OWNER)]}>
+              <Text style={[setupChipText, { color: colors.foreground }]}>Other</Text>
+              {borrowedFrom === OTHER_BORROW_OWNER && <Feather name="check" size={14} color={colors.foreground} />}
             </TouchableOpacity>
-          </ScrollView>
+          </View>
           {borrowedFrom === OTHER_BORROW_OWNER && <>
             <Text style={[styles.label, { color: colors.mutedForeground }]}>Owner name</Text>
             <TextInput editable={!saving} accessibilityLabel="Other owner name" value={externalOwnerName} onChangeText={setExternalOwnerName} maxLength={100}
@@ -750,10 +741,8 @@ export default function BorrowScreen() {
           <Text style={[styles.label, { color: colors.mutedForeground }]}>
             Borrower
           </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+          <View
+            style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingVertical: 4 }}
           >
             {roommates.map((r) => (
               <TouchableOpacity
@@ -765,28 +754,20 @@ export default function BorrowScreen() {
                 aria-checked={borrowedBy === r.id}
                 style={[
                   styles.roommateChip,
-                  {
-                    backgroundColor:
-                      borrowedBy === r.id ? r.color + "22" : colors.secondary,
-                    borderColor:
-                      borrowedBy === r.id ? r.color : colors.border,
-                  },
+                  setupChipColors(colors, borrowedBy === r.id),
                 ]}
                 onPress={() => setBorrowedBy(r.id)}
               >
                 <RoommateAvatar name={r.name} color={r.color} size={22} imageUri={r.avatarUri} />
                 <Text
-                  style={{
-                    color: borrowedBy === r.id ? r.color : colors.mutedForeground,
-                    fontFamily: "Inter_600SemiBold", includeFontPadding: false,
-                    fontSize: 13,
-                  }}
+                  style={[setupChipText, { color: colors.foreground }]}
                 >
                   {r.id === currentUserId ? `${r.name} (You)` : r.name}
                 </Text>
+                {borrowedBy === r.id && <Feather name="check" size={14} color={colors.foreground} />}
               </TouchableOpacity>
             ))}
-          </ScrollView>
+          </View>
 
           <View style={styles.dateRow}>
             <View style={{ flex: 1 }}>
@@ -1025,16 +1006,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: "Inter_400Regular", includeFontPadding: false,
   },
-  roommateChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    minHeight: 44,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
+  roommateChip: { ...setupChipShape, maxWidth: "100%" },
   privacyRow: {
     minHeight: 72,
     borderRadius: 14,

@@ -1,3 +1,4 @@
+import { setupChipText } from "@/lib/setupChips";
 import { Feather } from "@expo/vector-icons";
 import { StyleSheet, Text, TouchableOpacity, View, type StyleProp, type ViewStyle } from "react-native";
 
@@ -59,8 +60,8 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   rim: { borderWidth: 1 },
-  rounded: { borderRadius: 10 },
-  pill: { borderRadius: 22 },
-  text: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 13, flexShrink: 1, textAlign: "center" },
-  selectedText: { fontFamily: "Inter_700Bold" },
+  rounded: { borderRadius: 6 },
+  pill: { borderRadius: 6 },
+  text: { ...setupChipText, textAlign: "center" },
+  selectedText: { fontFamily: "Inter_600SemiBold" },
 });

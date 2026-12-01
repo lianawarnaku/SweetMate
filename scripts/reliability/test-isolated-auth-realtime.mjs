@@ -39,10 +39,10 @@ try {
  sql(helpers+';grant usage on schema auth to anon,authenticated;grant execute on function auth.uid(),auth.role() to anon,authenticated;');
  const launcher=readFileSync(resolve(root,'scripts/qa-browser/start.mjs'),'utf8'),a=launcher.indexOf('function prepareMigration('),b=launcher.indexOf('async function copySchema()',a),context={};runInNewContext(launcher.slice(a,b)+';this.prepare=prepareMigration;',context);
  const migrations=readdirSync(resolve(root,'supabase/migrations')).filter(n=>n.endsWith('.sql')).sort();for(const name of migrations){let text=context.prepare(name,readFileSync(resolve(root,'supabase/migrations',name),'utf8'));text=text.replace(/create extension if not exists (pgcrypto|pg_cron|pg_net)(?: with schema \w+)?;/gi,'');sql(text);}
+ sql('grant usage on schema public to anon,authenticated;grant select,insert,update,delete on public.chores,public.household_states to authenticated;grant select on public.household_members,public.households,public.shared_borrow_items,public.private_borrow_items to authenticated;');
  for (const arg of process.argv.filter(value=>value.startsWith('--sql-test='))) {
   const path=arg.slice('--sql-test='.length);sql(readFileSync(resolve(root,path),'utf8'));console.log('PASS isolated PostgreSQL regression: '+path);
  }
- sql('grant usage on schema public to anon,authenticated;grant select,insert,update,delete on public.chores,public.household_states to authenticated;grant select on public.household_members to authenticated;');
  if(process.argv.includes('--constraint-recovery')) sql('grant select,insert,update,delete on public.shopping_lists,public.shopping_items to authenticated;grant select on public.household_preferences to authenticated;');
  const restUrl=launch('rest',{PGRST_DB_URI:`postgres://authenticator:${password}@${names.db}:5432/postgres`,PGRST_DB_SCHEMAS:'public',PGRST_DB_ANON_ROLE:'anon',PGRST_JWT_SECRET:useEs256?JSON.stringify(publicKeys):secret},3000,['--read-only']);
  await ready(async()=> (await request(restUrl,'/chores?select=id&limit=0',jwt('authenticated'))).status===200,'REST');
