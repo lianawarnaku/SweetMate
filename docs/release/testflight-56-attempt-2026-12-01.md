@@ -1,5 +1,8 @@
 # TestFlight 56 attempt — December 1, 2026
 
+Follow-up: the owner authorized the [compatible backend rollout](backend-rollout-2026-12-01.md);
+the missing column is resolved. [Build 57](testflight-57.md) is the replacement candidate.
+
 The owner authorized pushing the latest version to GitHub and TestFlight.
 Production database deployment and public App Store release were not authorized.
 

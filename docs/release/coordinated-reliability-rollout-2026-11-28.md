@@ -1,20 +1,22 @@
 # Coordinated points, completion and journal rollout
 
-Prepared November 28, 2026, America/New_York. **PLAN ONLY — HOLD.**
-This request authorizes documentation preparation, not deployment, a build,
-distribution, OTA, purchases, messages to testers or public submission.
+Prepared November 28, 2026; execution update December 1, America/New_York.
 
-Local implementation follow-up: the [three safeguards are now implemented and
-rehearsed](../qa/local-rollout-safeguards-2026-11-28.md): schema-only `002`, inactive
-guard installation `003`, and administrative write-pause controls in `000`.
-Production execution, candidate identity, real-data restore review and device/
-live-service acceptance remain held. No stage was executed against production.
+The owner subsequently authorized backend rollout and a replacement TestFlight
+candidate. The [December 1 execution record](backend-rollout-2026-12-01.md) is
+authoritative for completed stages: fresh backup/isolated restore, restored-live
+migration rehearsal, and the four reviewed production migrations are complete.
+Existing public records and opening scores matched before commit. Writes are
+open and **the completion guard is inactive**. Device acceptance, client/tab
+inventory, old-client cutoff and guard activation remain pending. The sequence
+below documents the design; historical HOLD wording is not evidence that the
+four migrations are still unapplied.
 
-Canonical source: `/Users/lianawarnakulasooriya/Downloads/Homie2-main`, `main`.
-Current committed baseline is `ddbacfc`; the fixes are uncommitted working-tree
-changes, not a frozen release SHA. Preserve unrelated edits/private QA evidence.
-Installed iPhone build 54 is historical owner-reported information; record each
-device's actual installed version before any later test.
+Canonical source is `/Users/lianawarnakulasooriya/Downloads/Homie2-main`, `main`.
+App changes are committed at `78bfd4b`; build 57 source is `336a5b8`.
+See [the TestFlight record](testflight-57.md) for current delivery status.
+Installed phone versions are still unverified; preserve all pending work and
+record each device's actual build before acceptance.
 
 Use the [targeted acceptance sheet](reliability-phone-acceptance-2026-11-28.md),
 [implementation audit](../qa/completion-conflicts-and-shared-journal-2026-11-28.md)
@@ -31,7 +33,7 @@ and [points audit](../qa/concurrent-points-2026-11-28.md).
 | Ledger + version guard + compatible clients | Intended final state; requires isolated integration, device acceptance and explicit deployment/distribution authorization. |
 | Coordinated and old uncoordinated web tabs sharing storage | Unsafe: old code can ignore Web Locks and replace the journal. All writers must be upgraded or closed before resuming. |
 
-The still-unapplied local version draft was split into expansion, guard
+The version draft was split before its December 1 deployment into expansion, guard
 installation and an explicit administrative activation step. Before production,
 review the actual target's migration history: never rewrite an applied draft.
 Rehearse a forward adaptation if its schema differs from these source stages.
@@ -39,12 +41,11 @@ Rehearse a forward adaptation if its schema differs from these source stages.
 The new server pause is a verified **local database write barrier**, not global
 maintenance or enforced tab eviction. It fences protected database mutations,
 including old writers, and allows reads/committed receipt replay. It does not stop
-old tabs from writing browser localStorage or freeze external services. An actual
-managed Auth/REST/Realtime rehearsal, known-writer inventory and supported update
-message/recovery path remain prerequisites. Never use disabled RLS, credential
+old tabs from writing browser localStorage or freeze external services. Isolated real Auth/REST/Realtime rehearsals have passed. Known-writer inventory,
+phone acceptance and a supported update/recovery path remain activation prerequisites. Never use disabled RLS, credential
 rotation, account removal, household deletion or project replacement as a pause.
 
-Future authorized source order: install `202611280000_app_write_pause.sql` (open
+Reviewed source order (installation executed December 1; activation pending): install `202611280000_app_write_pause.sql` (open
 by default); administratively pause and confirm completion; review backup/data;
 install ledger `001`, schema expansion `002` and inactive guard `003`; coordinate
 compatible clients/tabs; activate enforcement while still paused; verify; then
@@ -172,20 +173,21 @@ authorized by this document. The rehearsal must establish how to pause/resume
 without weakening authorization and how to reconcile receipts/journals before
 operations are reopened.
 
-## Go/no-go record — all currently pending
+## Go/no-go record — updated December 1
 
-- [ ] Pinned source/artifact manifest and target-specific review of the locally tested split migrations/pause.
-- [ ] Fresh backup/restore and opening data-shape/invariant review.
-- [ ] Real isolated Auth/REST/Realtime compatibility and legacy-queue rehearsal.
+- [x] Pinned source and target-specific review of split migrations/pause; signed candidate inspected.
+- [x] Fresh backup/restore, opening data-shape review and transactional invariants passed.
+- [x] Real isolated Auth/REST/Realtime compatibility (including ES256) and legacy-queue rehearsal passed.
 - [ ] Targeted phone and same-origin browser acceptance completed.
 - [ ] Account/device/tab inventory, inaccessible-writer handling and cutoff approval.
-- [ ] Separate build/distribution, production deployment and activation approvals.
+- [ ] Build/distribution and production expansion authorized/executed; activation/cutoff remains gated by client inventory and acceptance.
 - [ ] Canary scope, observation window, stop owner and forward-recovery path recorded.
 - [ ] Broader rollout sign-off; public submission remains separately controlled.
 
 Public-launch reminder: Google audience publication was verified complete in the
 November 28 handoff; branding and Calendar/Tasks scope verification plus the real
 demo remain open. Do not repeat publication, create another reminder or require
-the deferred video for this documentation work. Name analytics stays disabled;
-PostHog deletion stays pending. These independent workstreams are not toggled by
+the deferred video for this documentation work. The candidate enables separately consented name analytics via its production
+build flag; collection still requires the separate user opt-in. PostHog deletion
+stays pending. These independent workstreams are not toggled by
 the reliability rollout.

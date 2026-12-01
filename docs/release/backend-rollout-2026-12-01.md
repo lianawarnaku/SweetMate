@@ -62,3 +62,13 @@ and [coordinated plan](coordinated-reliability-rollout-2026-11-28.md).
 No production synthetic household was created, no real user was signed out or
 removed, no journal was cleared, and no public release was submitted. This report
 supersedes historical HOLD statements only for the explicitly executed stages.
+
+Additional restored-snapshot identity review: zero invalid roommate-array shapes,
+zero duplicate roommate IDs, zero unknown roommate identities, and zero snapshots
+without a household. A repeat isolated restore/migration rehearsal passed with
+these checks; no existing QA or live data was changed by that verification.
+Live postflight confirmed the committed 69 migrations, default-zero completion
+column and writes-open/guard-inactive state. Authenticated clients have neither
+private-table SELECT nor pause/activation EXECUTE. REST limit=0 new-column read
+returned HTTP 200 and no rows. Signed-IPA inspection also confirmed the actual
+packaged icon is the white house on black.
