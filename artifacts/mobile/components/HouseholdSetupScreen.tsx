@@ -1,3 +1,4 @@
+import { HomeInventoryChoice, HomeTypeChoices } from "@/components/HomeSetupChoices";
 import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import { signOutWithPushCleanup } from "@/lib/pushRegistration";
 import { LEADERBOARD_ENABLED } from "@/constants/featureAvailability";
@@ -56,12 +57,6 @@ function detectDeviceTimezone(): string {
   }
 }
 const makeInviteCode = () => Crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
-const HOUSING: { key: HousingType; label: string; description: string; icon: keyof typeof Feather.glyphMap }[] = [
-  { key: "traditional", label: "Regular dorm", description: "Shared room and communal bathroom", icon: "users" },
-  { key: "suite", label: "Suite-style", description: "Private rooms with an en-suite bathroom", icon: "home" },
-  { key: "apartment", label: "Apartment", description: "Full kitchen, bathroom, and living area", icon: "grid" },
-  { key: "other", label: "Other", description: "Customize your shared space", icon: "more-horizontal" },
-];
 const ITEM_SECTIONS = [
   { key: "kitchen", title: "Kitchen", icon: "coffee", items: ["Mini fridge", "Trash can", "Microwave", "Kettle", "Floor", "Coffee machine", "Dishwasher", "Stove"] },
   { key: "bathroom", title: "Bathroom", icon: "droplet", items: ["Bathroom sink", "Mirror", "Shower", "Bathtub", "Toilet", "Bath mat", "Floor", "Trash can"] },
@@ -511,10 +506,10 @@ export function HouseholdSetupScreen({
         <View style={styles.brand}><BrandMark transition size={58} /></View>
         <Text style={[styles.eyebrow, { color: colors.primary }]}>{resumeExistingHousehold ? `FINISH ${savedHouseholdName ?? "YOUR SWEET"}` : mode === "create" ? `CREATE YOUR SWEET · STEP ${step} OF 5` : "JOIN YOUR SWEET"}</Text>
         <Text style={[styles.title, { color: colors.foreground }]}>
-          {resumeExistingHousehold && step === 5 ? "Review your home details" : mode === "join" ? "Join your roommates" : step === 1 ? "Start your household" : step === 2 ? "What kind of home is it?" : step === 3 ? "Buying for your Sweet?" : step === 4 ? "What's in your space?" : "Your chore plan"}
+          {resumeExistingHousehold && step === 5 ? "Review your home details" : mode === "join" ? "Join your roommates" : step === 1 ? "Start your household" : step === 2 ? "What kind of home is it?" : step === 3 ? "Buying for your Sweet?" : step === 4 ? "What’s in your home?" : "Your chore plan"}
         </Text>
         {(mode === "join" || step !== 2) && <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-          {resumeExistingHousehold && step === 5 ? "Review the chore suggestions for your home. Saving these details keeps your existing chores and other records." : mode === "join" ? "Enter the invite code a roommate shared with you." : step === 1 ? "Set up your private household and invite your roommates." : step === 3 ? "Review a short list suggested for your home, or skip it for later." : step === 4 ? "Select everything your household shares. Round robin chores will update to clean each item that is selected." : "These chore suggestions come from what is in your Sweet. Remove any you do not want or add your own. Your chart is created only when you choose to set it up."}
+          {resumeExistingHousehold && step === 5 ? "Review the chore suggestions for your home. Saving these details keeps your existing chores and other records." : mode === "join" ? "Enter the invite code a roommate shared with you." : step === 1 ? "Set up your private household and invite your roommates." : step === 3 ? "Review a short list suggested for your home, or skip it for later." : step === 4 ? "Choose what your household shares. We’ll use these details to suggest relevant chores." : "These chore suggestions come from what is in your Sweet. Remove any you do not want or add your own. Your chart is created only when you choose to set it up."}
         </Text>}
 
         {step === 1 && !householdId && !additionalHousehold && (
@@ -528,7 +523,7 @@ export function HouseholdSetupScreen({
           </View>
         )}
 
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }, mode === "create" && (step === 2 || step === 4) && { backgroundColor: colors.background, borderWidth: 0, padding: 0 }]}>
           {mode === "join" ? (
             <>
               <Field label="YOUR DISPLAY NAME" icon="user" value={displayName} onChangeText={setDisplayName} placeholder="e.g. Liana" colors={colors} />
@@ -567,7 +562,7 @@ export function HouseholdSetupScreen({
               </View>
             </>
           ) : step === 2 ? (
-            <View style={styles.optionList}>{HOUSING.map((option) => <SelectionCard key={option.key} title={option.label} subtitle={option.description} icon={option.icon} selected={housingType === option.key} onPress={() => setHousingType(option.key)} colors={colors} />)}</View>
+            <HomeTypeChoices value={housingType} onChange={setHousingType} disabled={loading} />
           ) : step === 3 ? (
             <View style={styles.essentialsDecision}>
               <View style={[styles.decisionIllustration, { backgroundColor: colors.primary + "12" }]}>
@@ -608,13 +603,16 @@ export function HouseholdSetupScreen({
             </View>
           ) : step === 4 ? (
             <View style={styles.itemSections}>
+              <Text accessibilityRole="header" style={[styles.itemSectionTitle, { color: colors.foreground }]}>Home type</Text>
+              <HomeTypeChoices value={housingType} onChange={setHousingType} disabled={loading} />
+              <Text accessibilityRole="header" style={[styles.itemSectionTitle, { color: colors.foreground, marginTop: 16 }]}>Include in your chore suggestions</Text>
               {ITEM_SECTIONS.map((section) => (
                 <View key={section.key} style={[styles.itemSection, { borderColor: colors.border }]}>
                   <View style={styles.itemSectionHeader}>
-                    <View style={[styles.itemSectionIcon, { backgroundColor: colors.primary + "14" }]}>
-                      <Feather name={section.icon} size={17} color={colors.primary} />
+                    <View style={styles.itemSectionIcon}>
+                      <Feather name={section.icon} size={20} color={colors.mutedForeground} />
                     </View>
-                    <Text style={[styles.itemSectionTitle, { color: colors.foreground }]}>{section.title}</Text>
+                    <Text accessibilityRole="header" style={[styles.itemSectionTitle, { color: colors.foreground }]}>{section.title}</Text>
                   </View>
                   {section.key === "bathroom" ? (
                     <View style={styles.chips}>
@@ -642,10 +640,10 @@ export function HouseholdSetupScreen({
                       ))}
                     </View>
                   ) : null}
-                  <View style={styles.chips}>
+                  <View>
                     {[...section.items, ...(customItems[section.key] ?? [])].map((item) => {
                       const key = itemKey(section.key, item);
-                      return <Chip key={key} label={item} selected={items.includes(key)} onPress={() => toggle(key, items, setItems)} colors={colors} />;
+                      return <HomeInventoryChoice key={key} label={item} selected={items.includes(key)} onPress={() => toggle(key, items, setItems)} disabled={loading} />;
                     })}
                   </View>
                   <View style={[styles.customRow, { backgroundColor: colors.muted, borderColor: colors.border }]}>
@@ -780,7 +778,7 @@ export function HouseholdSetupScreen({
               </View>
             ) : (step !== 3 || mode === "join") ? (
               <Pressable disabled={loading} onPress={mode === "join" ? submitJoin : step === 5 ? () => void submitCreate() : next} style={[styles.primary, { backgroundColor: colors.action, opacity: loading ? .65 : 1 }]}>
-                {loading ? <ActivityIndicator color={colors.actionForeground} /> : <><Text style={[styles.primaryText, { color: colors.actionForeground }]}>{mode === "join" ? "Join household" : resumeExistingHousehold && step === 5 ? "Save household setup" : "Continue"}</Text><Feather name="arrow-right" size={17} color={colors.actionForeground} /></>}
+                {loading ? <ActivityIndicator color={colors.actionForeground} /> : <><Text style={[styles.primaryText, { color: colors.actionForeground }]}>{mode === "join" ? "Join household" : resumeExistingHousehold && step === 5 ? "Save household setup" : step === 4 ? "Use these details" : "Continue"}</Text><Feather name="arrow-right" size={17} color={colors.actionForeground} /></>}
               </Pressable>
             ) : null}
           </View>
