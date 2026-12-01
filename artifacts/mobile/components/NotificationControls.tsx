@@ -157,13 +157,14 @@ export function NotificationPreferencesPanel({ defaultOpen = false }: { defaultO
       else await notificationPreferences.save(value ? { housemate_nudges: true, chores: true, expenses: true, quiet_enabled: false } : { housemate_nudges: false });
     } catch { setError("Could not update notifications. Please try again."); }
   };
-  return <Surface style={{padding:18,gap:12,borderColor:colors.border,borderWidth:1,borderRadius:16}}>
+  return <Surface style={{marginHorizontal:16,marginTop:20,borderColor:colors.border,borderWidth:1,borderRadius:20}}>
     <Pressable accessibilityRole="button" accessibilityLabel="Notifications" accessibilityState={{expanded}} aria-expanded={expanded}
-      onPress={()=>setExpanded(value=>!value)} style={{minHeight:44,flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:12}}>
-      <Text style={{color:colors.foreground,fontFamily:"Inter_600SemiBold",fontSize:18}}>Notifications</Text>
+      onPress={()=>setExpanded(value=>!value)} style={{minHeight:72,paddingHorizontal:16,paddingVertical:12,flexDirection:"row",alignItems:"center",gap:12}}>
+      <View style={{width:36,height:36,borderRadius:12,backgroundColor:colors.primary+"18",alignItems:"center",justifyContent:"center"}}><Feather accessible={false} name="bell" size={18} color={colors.primary}/></View>
+      <Text style={{flex:1,color:colors.foreground,fontFamily:"Inter_600SemiBold",fontSize:15}}>Notifications</Text>
       <Feather accessible={false} name={expanded?"chevron-down":"chevron-right"} size={19} color={colors.mutedForeground}/>
     </Pressable>
-    {expanded && <View style={{gap:12}}>
+    {expanded && <View style={{gap:12,paddingHorizontal:16,paddingBottom:16}}>
       <Text style={{color:colors.mutedForeground,fontSize:15}}>Get a phone alert only when a housemate nudges you about a chore or shared expense. No automatic reminders.</Text>
       <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:12,minHeight:48}}>
         <Text style={{color:colors.foreground,fontFamily:"Inter_500Medium",fontSize:16,flex:1}}>Allow nudge notifications</Text>
