@@ -1,9 +1,16 @@
 # Nudge notification phone acceptance — NOT RUN
 
-No USB iPhone/iPad was detected during preparation. The owner has explicitly held
-new TestFlight builds. Every physical-phone case below remains NOT RUN. Existing
-build 57 cannot validate this new source. Browser mocks, SQL tests and provider
-receipts do not establish phone display, sound or whether a person read an alert.
+No USB iPhone/iPad was detected during preparation. The owner lifted the backend
+and TestFlight hold on December 1; build 58 from `ca6b364` is now
+VALID, beta APPROVED and IN_BETA_TESTING for both existing tester groups. Every physical-phone case below remains NOT RUN. Existing build 57
+cannot validate this new source. Browser mocks, SQL tests and provider receipts
+do not establish phone display, sound or whether a person read an alert.
+
+Owner-reported device: iPhone 17, iOS 27.2.1. Liana has real household data and
+no unsynced work reported. Update in place; do not reinstall, clear storage or
+modify real expenses/chores for acceptance. Obtain a consenting second tester
+and disposable household/targets for send, cooldown, payment and membership cases.
+Fresh-permission and sign-out checks require a separate disposable setup.
 
 Record phone model, iOS, exact candidate build/source, account/household fixture,
 OS alert settings, Focus/Scheduled Summary state, timezone, backend migration and
