@@ -11,8 +11,11 @@ export function useDraggableSheet(
   translateY: Animated.Value,
   onDismiss: () => void,
   visible = true,
+  onDragStart?: () => void,
 ) {
   const dismissRef = useRef(onDismiss);
+  const dragStartCallbackRef = useRef(onDragStart);
+  dragStartCallbackRef.current = onDragStart;
   const modalDismissal = useModalDismissal(visible, () => dismissRef.current());
   const dragStartRef = useRef(0);
 
@@ -26,6 +29,8 @@ export function useDraggableSheet(
         onMoveShouldSetPanResponder: (_, gesture) =>
           Math.abs(gesture.dy) > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
         onPanResponderGrant: () => {
+          // Blur inputs as movement starts, rather than waiting for unmount.
+          dragStartCallbackRef.current?.();
           modalDismissal.cancel();
           translateY.stopAnimation((value) => {
             dragStartRef.current = value;

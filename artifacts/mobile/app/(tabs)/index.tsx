@@ -31,6 +31,7 @@ import {
   type FlatList,
   Animated,
   Dimensions,
+  Keyboard,
   KeyboardAvoidingView,
   LayoutAnimation,
   Modal,
@@ -488,6 +489,7 @@ export default function MyChoresScreen() {
       setEditingChoreId(null);
   });
   const closeAddChore = () => {
+    Keyboard.dismiss();
     choreDismissal.dismiss(Animated.timing(addChoreTranslateY, {
       toValue: SCREEN_HEIGHT, duration: 260, useNativeDriver: true,
     }), 260);
@@ -495,7 +497,7 @@ export default function MyChoresScreen() {
   const addChoreDragHandlers = useDraggableSheet(addChoreTranslateY, () => {
     setShowModal(false);
     setEditingChoreId(null);
-  }, showModal);
+  }, showModal, () => Keyboard.dismiss());
   const [calendarDestination, setCalendarDestinationState] =
     useState<ExternalTaskDestination | null | undefined>(undefined);
 

@@ -22,6 +22,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Dimensions,
+  Keyboard,
   KeyboardAvoidingView,
   LayoutAnimation,
   Modal,
@@ -286,6 +287,7 @@ export default function GroupChoresScreen() {
       setEditingChoreId(null);
   });
   const closeAddChoreSheet = () => {
+    Keyboard.dismiss();
     choreDismissal.dismiss(Animated.timing(addChoreTranslateY, {
       toValue: SCREEN_HEIGHT, duration: 260, useNativeDriver: true,
     }), 260);
@@ -294,7 +296,7 @@ export default function GroupChoresScreen() {
     setShowAddChoreModal(false);
     setAddChoreTargetId(null);
     setEditingChoreId(null);
-  }, showAddChoreModal);
+  }, showAddChoreModal, () => Keyboard.dismiss());
   const [addChoreTargetId, setAddChoreTargetId] = useState<string | null>(null);
 
   // Which roommates' chore sections are expanded. By default, only the current
