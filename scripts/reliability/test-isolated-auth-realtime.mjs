@@ -43,6 +43,7 @@ try {
   const path=arg.slice('--sql-test='.length);sql(readFileSync(resolve(root,path),'utf8'));console.log('PASS isolated PostgreSQL regression: '+path);
  }
  sql('grant usage on schema public to anon,authenticated;grant select,insert,update,delete on public.chores,public.household_states to authenticated;grant select on public.household_members to authenticated;');
+ if(process.argv.includes('--constraint-recovery')) sql('grant select,insert,update,delete on public.shopping_lists,public.shopping_items to authenticated;grant select on public.household_preferences to authenticated;');
  const restUrl=launch('rest',{PGRST_DB_URI:`postgres://authenticator:${password}@${names.db}:5432/postgres`,PGRST_DB_SCHEMAS:'public',PGRST_DB_ANON_ROLE:'anon',PGRST_JWT_SECRET:useEs256?JSON.stringify(publicKeys):secret},3000,['--read-only']);
  await ready(async()=> (await request(restUrl,'/chores?select=id&limit=0',jwt('authenticated'))).status===200,'REST');
  const realtimeUrl=launch('realtime',{PORT:'4000',DB_HOST:names.db,DB_PORT:'5432',DB_USER:'supabase_admin',DB_PASSWORD:password,DB_NAME:'postgres',DB_AFTER_CONNECT_QUERY:'SET search_path TO _realtime',DB_ENC_KEY:'supabaserealtime',API_JWT_SECRET:secret,...(useEs256?{API_JWT_JWKS:JSON.stringify(publicKeys)}:{}),METRICS_JWT_SECRET:secret,APP_NAME:'realtime',SECRET_KEY_BASE:randomBytes(48).toString('hex'),ERL_AFLAGS:'-proto_dist inet_tcp',DNS_NODES:"''",SEED_SELF_HOST:'true',SELF_HOST_TENANT_NAME:'realtime-dev',RUN_JANITOR:'true'},4000,['--tmpfs','/tmp:rw,nosuid,nodev,mode=1777']);
@@ -76,6 +77,21 @@ try {
  const removed=await request(restUrl,'/rpc/remove_household_member',owner.session.access_token,{method:'POST',body:{target_household_id:home,target_user_id:member.id}});assert.equal(removed.status,204);await ready(async()=>{const events=await getEvents();return events.member.some(p=>p.table==='household_members'&&p.row.status==='removed');},'Own membership revocation');assert.equal((await request(restUrl,'/chores?select=id',member.session.access_token)).data.length,0);assert.equal((await request(authUrl,'/user',member.session.access_token)).status,200);
  const removedBefore=(await getEvents()).member.filter(p=>['chores','household_states'].includes(p.table)).length;const completeAgain=await request(restUrl,'/chores?id=eq.service-case',owner.session.access_token,{method:'PATCH',body:{completed:true,completed_by_user_id:owner.id,completion_revision:3}});assert.equal(completeAgain.status,200);await wait(1000);assert.equal((await getEvents()).member.filter(p=>['chores','household_states'].includes(p.table)).length,removedBefore,'Removed member must receive no later chore or state payload');
  console.log('PASS stale conflict causes no change event; undo converges; removed member sees own revocation, loses REST and Realtime household access, and keeps Auth account.');
+ if(process.argv.includes('--constraint-recovery')) {
+  const missing='missing-'+randomUUID(),orphan='orphan-'+randomUUID(),failedId=randomUUID();
+  const invalid={name:'shopping_items',rpc:false,method:'POST',body:{id:orphan,household_id:home,list_id:missing,name:'Isolated item',sort_order:0,entry:{}},query:[],prefer:'return=representation',accept:''};
+  const rejected=await request(restUrl,'/rpc/execute_app_operation',owner.session.access_token,{method:'POST',body:{operation_id:failedId,operation_request:invalid}});
+  assert.equal(rejected.status,200);assert.equal(rejected.data.status,422);assert.equal(rejected.data.data.code,'23503');
+  assert.equal(sql(`select count(*) from public.app_operation_receipts where operation_id='${failedId}';`).trim(),'0');
+  const readSettings=await request(restUrl,'/household_preferences?select=household_complete&household_id=eq.'+home,owner.session.access_token);assert.equal(readSettings.status,200);
+  const rollbackList='rollback-'+randomUUID(),batchId=randomUUID();
+  const createList={name:'shopping_lists',rpc:false,method:'POST',body:{id:rollbackList,household_id:home,name:'Must roll back',sort_order:0,entry:{}},query:[],prefer:'return=representation',accept:''};
+  const batch=await request(restUrl,'/rpc/execute_app_operation',owner.session.access_token,{method:'POST',body:{operation_id:batchId,operation_request:{name:'batch',rpc:true,method:'POST',body:[createList,invalid],query:[],prefer:'',accept:''}}});
+  assert.equal(batch.status,200);assert.equal(batch.data.status,422);assert.equal(batch.data.data.code,'SM_BATCH_REJECTED');
+  assert.equal(sql(`select count(*) from public.shopping_lists where id='${rollbackList}';`).trim(),'0');
+  assert.equal(sql(`select count(*) from public.app_operation_receipts where operation_id='${batchId}' or operation_id=md5('${batchId}:1')::uuid;`).trim(),'0');
+  console.log('PASS actual PostgREST legacy-compatible 422 save envelope, no false receipts, settings read access and atomic batch rejection.');
+ }
  const receiptId=randomUUID(),operation={name:'chores',rpc:false,method:'PATCH',body:{completed:false,completed_by_user_id:null,completion_revision:4},query:[['id','eq.service-case']],prefer:'return=representation',accept:''};
  const envelope={operation_id:receiptId,operation_request:operation};
  const committed=await request(restUrl,'/rpc/execute_app_operation',owner.session.access_token,{method:'POST',body:envelope});assert.equal(committed.status,200);assert.equal(committed.data.status,200);

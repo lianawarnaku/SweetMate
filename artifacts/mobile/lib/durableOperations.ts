@@ -91,6 +91,10 @@ function choreResources(request: OperationRequest): string[] {
   if (ids.length) return ids.map(id => `chores:${id}`);
   return resource(request).slice("chores:".length).split("|").map(id => `chores:${id}`);
 }
+function permanentConstraintFailure(response: OperationResponse) {
+  const data = response.data as { code?: unknown } | null;
+  return response.status === 409 && typeof data?.code === "string" && /^23[A-Z0-9]{3}$/.test(data.code);
+}
 function completionConflict(response: OperationResponse) {
   const data = response.data as { code?: string; details?: string } | null;
   return response.status === 409 && data?.code === "PT409" && data.details === "SM_CHORE_CONFLICT";
@@ -203,7 +207,7 @@ export class DurableOperations {
         );
         outcomes.set(operation.id, response);
         this.results.set(operation.id, response);
-      } else if (completionConflict(response) || (
+      } else if (completionConflict(response) || permanentConstraintFailure(response) || (
         response.status >= 400 &&
         response.status < 500 &&
         ![401, 408, 409, 429].includes(response.status)

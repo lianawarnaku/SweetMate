@@ -170,3 +170,25 @@ assert.equal(values.get(operationStorageKey("broken")), "not-json");
 console.log(
   "Durable operation restart, lost ACK, ordering, storage failure, receipt reuse, rejection and account isolation tests passed",
 );
+
+// PostgREST maps integrity violations to 409; these require review rather than
+// an endless retry that fences every subsequent cold household read.
+for (const result of [
+  { status: 409, data: { code: "23503", message: "Missing shopping list" } },
+  { status: 409, data: { code: "23505", message: "Duplicate key" } },
+  { status: 422, data: { code: "23503", message: "Review saved data" } },
+]) {
+  const retained = new Map<string, string>();
+  const queue = new DurableOperations({ userId: "constraint-user", makeId: () => "constraint-id",
+    storage: { getItem: async k => retained.get(k) ?? null, setItem: async(k,v) => { retained.set(k,v); } },
+    changed: () => {}, send: async () => result });
+  const response = await queue.submit(request(), "constraint-user:household");
+  assert.equal(response.status, result.status);
+  assert.equal(queue.pending.length, 1);
+  assert.equal(queue.pending[0].rejected, true);
+  assert.equal(queue.pending[0].id, "constraint-id");
+  assert.equal(queue.pending[0].request.body && (queue.pending[0].request.body as any).id, "milk");
+  assert([...retained.values()].some(raw => raw.includes("Missing shopping list") || raw.includes("Duplicate key") || raw.includes("Review saved data")));
+  queue.dispose();
+}
+console.log("Integrity rejections retain original operation IDs/payloads without permanent pending status");
