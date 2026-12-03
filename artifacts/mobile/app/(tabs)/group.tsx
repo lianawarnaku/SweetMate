@@ -18,6 +18,7 @@ import { useIsFocused } from "expo-router";
 import { houseMonitorCompletionTokens } from "@/lib/houseMonitorSeen";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -57,6 +58,7 @@ import {
 } from "@/context/AppContext";
 import { useTabBarLayout } from "@/hooks/useTabBarLayout";
 import { useTheme } from "@/constants/colors";
+import { withAlpha } from "@/lib/contrast";
 import { error as hapticError, success as hapticSuccess } from "@/lib/haptics";
 import { isActiveSweetMember, resolveChorePermissions } from "@/lib/chorePermissions";
 import { logChorePermissionCheck } from "@/lib/choreDiagnostics";
@@ -927,15 +929,18 @@ export default function GroupChoresScreen() {
               });
               const visibleChores = overdueDisplay.visibleItems.slice(0, visibleLimit);
               return (
-                <Surface
+                <View
                   key={roommate.id}
-                  style={[
-                    styles.section,
-                    {
-                      borderColor: colors.border,
-                    },
-                  ]}
+                  style={styles.section}
+                  testID={`group-chore-section:${roommate.id}`}
                 >
+                  <Surface
+                    testID={`group-chore-title:${roommate.id}`}
+                    style={[styles.sectionHeaderTile, {
+                      borderColor: withAlpha(colors.foreground, 0.12),
+                      backgroundColor: colors.mode === "dark" ? withAlpha(colors.foreground, 0.045) : colors.cardSubtle,
+                    }]}
+                  >
                   {/* Roommate header — tap anywhere to expand/collapse */}
                   <TouchableOpacity
                     style={styles.sectionHeader}
@@ -968,6 +973,7 @@ export default function GroupChoresScreen() {
                     />
                     <View style={styles.sectionInfo}>
                       <Text
+                        numberOfLines={1}
                         style={[
                           styles.roommateName,
                           { color: colors.foreground },
@@ -976,6 +982,7 @@ export default function GroupChoresScreen() {
                         {roommate.name}
                       </Text>
                       <Text
+                        numberOfLines={1}
                         style={[
                           styles.roommateStats,
                           { color: colors.mutedForeground },
@@ -987,10 +994,9 @@ export default function GroupChoresScreen() {
                     {/* + Add a chore to this roommate's list */}
                     <TouchableOpacity
                       onPress={() => openAddChoreFor(roommate.id)}
-                      style={[
-                        styles.sectionAddBtn,
-                        { backgroundColor: roommate.color + "18", borderColor: roommate.color + "44" },
-                      ]}
+                      style={styles.sectionAddBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Add a chore for ${roommate.name}`}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
                       <Feather name="plus" size={15} color={roommate.color} />
@@ -1041,9 +1047,10 @@ export default function GroupChoresScreen() {
                       style={{ marginLeft: 4 }}
                     />
                   </TouchableOpacity>
+                  </Surface>
 
                   {/* Chore rows (only when this section is expanded) */}
-                  {isExpanded && (rc.length === 0 ? (
+                  {isExpanded && <View style={styles.sectionItems} testID={`group-chore-items:${roommate.id}`}>{rc.length === 0 ? (
                     <Text
                       style={[
                         styles.noChores,
@@ -1060,7 +1067,7 @@ export default function GroupChoresScreen() {
                           accessibilityLabel={`${overdueDisplay.hiddenCount} earlier chores hidden for ${roommate.name}`}
                           accessibilityHint="Shows every overdue chore in this group section"
                           onPress={() => setExpandedOverdueSections((current) => new Set([...current, roommate.id]))}
-                          style={[styles.overdueRecovery, { backgroundColor: colors.muted, borderTopColor: colors.border }]}
+                          style={styles.overdueRecovery}
                         >
                           <View style={styles.overdueRecoveryCopy}>
                             <Feather name="archive" size={15} color={colors.primary} />
@@ -1074,7 +1081,7 @@ export default function GroupChoresScreen() {
                           <Text style={[styles.overdueRecoveryAction, { color: colors.primary }]}>Show all</Text>
                         </TouchableOpacity>
                       ) : null}
-                      {visibleChores.map((chore) => {
+                      {visibleChores.map((chore, index) => {
                         const overdue =
                           !chore.completed && isOverdue(chore.dueDate);
                         const isPickedUp = pickedUpChores.has(chore.id);
@@ -1082,8 +1089,15 @@ export default function GroupChoresScreen() {
                           <CompletionMotion
                             key={chore.id}
                             completed={chore.completed}
-                            style={{ position: "relative" }}
+                            style={{ position: "relative", minWidth: 0 }}
                           >
+                        {(index > 0 || overdueDisplay.hiddenCount > 0) && <LinearGradient
+                          pointerEvents="none"
+                          colors={["transparent", withAlpha(colors.foreground, 0.12), withAlpha(colors.foreground, 0.12), "transparent"]}
+                          locations={[0, 0.08, 0.92, 1]}
+                          start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                          style={styles.choreSeparator}
+                        />}
                         <TouchableOpacity
                           activeOpacity={0.7}
                           delayLongPress={450}
@@ -1103,22 +1117,14 @@ export default function GroupChoresScreen() {
                           accessibilityState={{ checked: chore.completed }}
                           aria-checked={chore.completed}
                           accessibilityLabel={`${chore.title}. ${chore.skippedAt ? "Skipped turn. No obligation." : chore.completed ? "Completed." : "Not completed."} ${canManageChore(chore) ? "Double tap to update completion, or use the more actions button to manage." : "Double tap to update completion."}`}
-                          style={[
-                            styles.choreRow,
-                            {
-                              borderTopColor: colors.border,
-                              backgroundColor: isPickedUp
-                                ? colors.success + "10"
-                                : "transparent",
-                            },
-                          ]}
+                          style={styles.choreRow}
                         >
                           {/* Status icon */}
                           {chore.skippedAt ? <Feather name="skip-forward" size={22} color={colors.mutedForeground} /> : <GlassCheckCircle
                             state={chore.completed ? "checked" : overdue ? "overdue" : "idle"}
                           />}
 
-                          <View style={{ flex: 1 }}>
+                          <View style={{ flex: 1, minWidth: 0 }}>
                             <CompletionText
                               completed={chore.completed}
                               style={[
@@ -1126,7 +1132,7 @@ export default function GroupChoresScreen() {
                                 {
                                   color: chore.completed
                                     ? colors.mutedForeground
-                                    : colors.foreground,
+                                    : withAlpha(colors.foreground, 0.88),
                                 },
                               ]}
                               numberOfLines={1}
@@ -1139,7 +1145,7 @@ export default function GroupChoresScreen() {
                                 {
                                   color: overdue
                                     ? colors.primary
-                                    : colors.mutedForeground,
+                                    : isPickedUp ? colors.success : colors.mutedForeground,
                                 },
                               ]}
                             >
@@ -1167,7 +1173,7 @@ export default function GroupChoresScreen() {
                       })}
                       {visibleChores.length < overdueDisplay.visibleItems.length ? (
                         <TouchableOpacity
-                          style={styles.loadMoreChores}
+                          style={[styles.loadMoreChores, { borderTopColor: withAlpha(colors.foreground, 0.12) }]}
                           onPress={() =>
                             setVisibleChoreLimits((current) => ({
                               ...current,
@@ -1183,8 +1189,8 @@ export default function GroupChoresScreen() {
                         </TouchableOpacity>
                       ) : null}
                     </>
-                  ))}
-                </Surface>
+                  )}</View>}
+                </View>
               );
             })
           )}
@@ -1360,7 +1366,7 @@ const styles = StyleSheet.create({
   monitorContainer: { alignItems: "center", paddingVertical: 8 },
 
   // Roommate list
-  listPad: { paddingHorizontal: 16, gap: 12 },
+  listPad: { paddingHorizontal: 20, gap: 24 },
   calendarContent: { paddingHorizontal: 16 },
   selectedWeekLabel: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 15, marginBottom: 6 },
   calendarNote: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 12, lineHeight: 18, marginBottom: 14 },
@@ -1375,20 +1381,28 @@ const styles = StyleSheet.create({
   scheduleDates: { flexShrink: 1, fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 12, lineHeight: 17 },
   choreFilterRow: { marginHorizontal: 16, marginBottom: 12 },
   section: {
+    alignSelf: "stretch",
+    minWidth: 0,
+  },
+  sectionHeaderTile: {
+    width: "100%",
+    minWidth: 0,
     borderRadius: 22,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
   },
+  sectionItems: { marginTop: 12, marginHorizontal: 4, overflow: "hidden" },
   sectionHeader: {
+    minHeight: 68,
     flexDirection: "row",
     alignItems: "center",
     padding: 14,
     gap: 10,
   },
-  sectionInfo: { flex: 1 },
+  sectionInfo: { flex: 1, minWidth: 0 },
   roommateName: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 15 },
   roommateStats: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 12, marginTop: 1 },
-  miniBarContainer: { alignItems: "flex-end", gap: 4 },
+  miniBarContainer: { alignItems: "flex-end", gap: 4, flexShrink: 0 },
   miniTrack: {
     width: 64,
     height: 5,
@@ -1417,8 +1431,7 @@ const styles = StyleSheet.create({
   loadMoreChoresText: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 13 },
   overdueRecovery: {
     minHeight: 58,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
+    paddingHorizontal: 8,
     paddingVertical: 10,
     flexDirection: "row",
     alignItems: "center",
@@ -1429,13 +1442,14 @@ const styles = StyleSheet.create({
   overdueRecoverySubtitle: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 11, marginTop: 1 },
   overdueRecoveryAction: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 12 },
   choreRow: {
+    minHeight: 60,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 14,
+    paddingHorizontal: 8,
     paddingVertical: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
     gap: 10,
   },
+  choreSeparator: { height: StyleSheet.hairlineWidth },
   choreTitle: { fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 14 },
   choreDate: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 12, marginTop: 1 },
   moreActionsButton: {
@@ -1736,8 +1750,6 @@ const styles = StyleSheet.create({
   sectionAddBtn: {
     width: 30,
     height: 30,
-    borderRadius: 10,
-    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 8,

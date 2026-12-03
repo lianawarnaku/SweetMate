@@ -40,7 +40,7 @@ for(const label of ["Close settings drawer","Close settings menu"]){const f=fixt
 for(const path of ["/","/group","/expenses","/shopping","/borrow","/leaderboard"]){const f=fixture({initialPath:path});f.show();assert(f.isOpen(),path);f.setPath("/settings");assert(!f.isOpen(),"route changes close the old drawer");}
 {const f=fixture();let g=f.gesture();g.onPanResponderGrant();g.onPanResponderMove(null,{dx:170});g.onPanResponderRelease(null,{dx:170,vx:0});assert(f.isOpen());g=f.gesture();g.onPanResponderGrant();g.onPanResponderMove(null,{dx:-250});g.onPanResponderRelease(null,{dx:-250,vx:0});assert(!f.isOpen());g=f.gesture();g.onPanResponderGrant();g.onPanResponderTerminate();assert(!f.isOpen());}
 {const f=fixture({reduceMotion:false,finishAnimations:false});f.show();f.action("Close settings drawer").props.onPress();const fallback=[...f.timers.values()].find(t=>t.ms===400);assert(fallback);fallback.fn();assert(!f.isOpen(),"a missed native completion callback must not trap the tab behind an invisible drawer");f.show();assert(f.isOpen());fallback.fn();assert(f.isOpen(),"stale close timers must not close a reopened drawer");}
-console.log("All eight drawer destinations, duplicate taps, close/outside/back/escape, all tab paths, swipe/cancel and missing-animation recovery pass");
+console.log("All drawer destinations, duplicate taps, close/outside/back/escape, all tab paths, swipe/cancel and missing-animation recovery pass");
 
 // Existing header entry points must open the shared drawer, with a safe fallback
 // outside the tabs. The alerts button must retain its own destination.

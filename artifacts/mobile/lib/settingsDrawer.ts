@@ -1,16 +1,16 @@
 export const SETTINGS_DRAWER_SECTIONS = [
   { id: "profile", label: "Profile" },
-  { id: "household", label: "Household" },
   { id: "planning", label: "Household Preferences" },
-  { id: "notifications", label: "Notifications" },
-  { id: "preferences", label: "App Preferences" },
-  { id: "privacy", label: "Privacy & Diagnostics" },
+  { id: "preferences", label: "Display Preferences" },
   { id: "help", label: "Help" },
+  { id: "notifications", label: "Notifications" },
+  { id: "privacy", label: "Privacy & Diagnostics" },
   { id: "account", label: "Account" },
 ] as const;
-export type SettingsSectionId = typeof SETTINGS_DRAWER_SECTIONS[number]["id"];
+// Household management remains a destination within Settings, outside the drawer.
+export type SettingsSectionId = typeof SETTINGS_DRAWER_SECTIONS[number]["id"] | "household";
 export function isSettingsSection(value: unknown): value is SettingsSectionId {
-  return SETTINGS_DRAWER_SECTIONS.some(section => section.id === value);
+  return value === "household" || SETTINGS_DRAWER_SECTIONS.some(section => section.id === value);
 }
 export function shouldCaptureSettingsSwipe(open: boolean, x: number, dx: number, dy: number, touches: number) {
   return touches === 1 && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.6 &&

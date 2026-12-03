@@ -1,5 +1,31 @@
 # SweetMate public-release readiness
 
+Latest November 28 owner follow-up: [non-store preparation](non-store-preparation-2026-11-28.md)
+selects name analytics as available in the next preview/production candidate,
+with separate default-off user consent and a clarified local policy. No build,
+deployment, automatic user opt-in or App Store Connect work was performed.
+Fresh backup/isolated restore now passes; real isolated PostgREST pause/conflict
+acceptance also passes. Managed Auth/Realtime and physical candidate acceptance,
+Google demo/verification and outside-test-list access remain open. Earlier
+statements that all name-availability configuration remains off are superseded;
+installed binaries and remote configuration were not changed.
+
+November 28 planning clarification: the points, completion-version and shared-tab
+fixes are **local, uncommitted and undeployed**. Earlier “committed/deployed”
+statements below describe the previous hardening baseline, not those fixes.
+The [coordinated rollout plan](coordinated-reliability-rollout-2026-11-28.md) and
+[targeted phone/browser acceptance sheet](reliability-phone-acceptance-2026-11-28.md)
+are prepared, with production execution/device sign-off still pending. The
+[local safeguards](../qa/local-rollout-safeguards-2026-11-28.md) now separate schema
+expansion, inactive guard installation and administrative activation under a
+transaction-fenced pause. Actual historical `ddbacfc` generic/expense engines
+preserve pending IDs/payloads and recover receipts in the local rehearsal.
+Production backup/restore, managed-service/device acceptance, writer coordination
+and later action-specific permissions remain open. The latest local checks are
+119/119 mobile programs, workspace types, 69-migration replay and real PostgreSQL
+concurrency/pause/recovery cases. This does not certify installed build 54.
+No production migration, native build, distribution or release was run while preparing that plan.
+
 Updated November 28, 2026 for the owner-approved implementation plan. Work is on
 canonical **main**. The app and backend work is committed; production backend
 changes below are deployed. **The app is not yet ready for public submission.**
@@ -18,6 +44,14 @@ deferred that video; a private Calendar reminder is confirmed for November 29 at
 returns 404; final event purge remains asynchronous. Real analytics history stays
 intact.
 See the [current vendor execution record](../privacy/vendor-review-2026-11-28.md).
+
+November 28 name-analytics preparation: [activation package, store-answer draft and device matrix](../privacy/name-sharing-preparation-2026-11-28.md)
+and a private-support [erasure runbook](../privacy/name-sharing-erasure-runbook.md)
+are prepared. Live name-sharing disclosures passed normal-TLS read-back; types
+and all 117 mobile test programs passed with extended enabled-branch stub tests.
+The read-only follow-up still found two synthetic audit events. Collection stays
+disabled; no store publication, native build or release occurred. Provider purge,
+future device/network acceptance and explicit activation/release remain open.
 
 ## Current status
 
@@ -77,6 +111,38 @@ concurrent household score snapshots can still race. Separate web tabs also do
 not share a cross-tab transactional outbox. Device storage failure, uninstall or
 termination before a journal write finishes cannot guarantee unsent work survives.
 These limits remain explicit in the [durable-save audit](../qa/durable-saves-2026-11-27.md).
+
+November 28 concurrency follow-up: the actual completion callback now has a
+deterministic two-client characterization reproducing lost rewards in both write
+orders, despite both chore rows surviving and duplicate-safe replay. The
+[transaction design](../qa/concurrent-points-2026-11-28.md) specifies server-owned
+awards, revision checks, undo accounting and the installed-client cutover gap.
+This is local reproduction/design, not an implemented or deployed accounting fix.
+Workspace types and all 117 mobile test programs passed after this test-only change;
+the new characterization explicitly asserts the known failure.
+
+Later November 28 implementation: the [points audit](../qa/concurrent-points-2026-11-28.md)
+now records a **locally implemented, undeployed** accounting correction. New
+migration `202611280001` preserves opening balances and derives rewards/reversals
+transactionally from chore transitions, replacing stale snapshot totals. Client
+score revisions prevent older responses or pending household saves from discarding
+canonical balances. Real independent PostgreSQL sessions passed both write orders,
+same-recipient/same-chore races, durable receipt replay, pickup/undo and account
+deletion history. All 66 migrations replayed locally; three existing chore/chart
+SQL suites, workspace types and 118/118 mobile programs passed. Production remains
+on the old accounting path until a separately authorized deployment; no build or
+release occurred. Contradictory chore intents and cross-tab outbox coordination
+remain open. Historical undo retains its old base-to-assignee rule because no
+verified original reward receipts exist; this does not reconstruct past bonuses.
+
+Further local follow-up: [completion versions and shared-tab journals](../qa/completion-conflicts-and-shared-journal-2026-11-28.md)
+now reject stale complete/undo cycles and coordinate generic/expense journals on
+web. Workspace types, 119/119 mobile programs, real concurrent PostgreSQL tests,
+67-migration replay and three chore/chart SQL regressions passed. Chrome fixture
+tabs confirmed peer journal/receipt recovery and worker/closed-tab lock release.
+Neither migration is deployed. The version guard needs a coordinated compatible
+client rollout, and old uncoordinated tabs must be closed/reloaded without erasing
+their saved work. Real app/native network and phone acceptance remain open.
 
 ## Remaining sequence
 

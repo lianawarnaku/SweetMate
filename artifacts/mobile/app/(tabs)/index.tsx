@@ -1,5 +1,4 @@
 import { CompletionCelebration } from "@/components/CompletionCelebration";
-import { ChecklistComplete } from "@/components/ChecklistComplete";
 import { choreDueLabel } from "@/lib/choreDueLabel";
 import { useModalDismissal } from "@/hooks/useModalDismissal";
 import { formatShoppingTime } from "@/lib/shoppingSchedule";
@@ -1342,7 +1341,7 @@ export default function MyChoresScreen() {
           </View>
         }
         ListEmptyComponent={expandedHomeSections["my-chores"] && !showPersonalAgenda ? (
-          filter === "today" && todayChores.some(chore => chore.completed) ? <ChecklistComplete /> : <EmptyState
+          filter === "today" && todayChores.some(chore => chore.completed) ? null : <EmptyState
             compact
             icon={filter === "archived" ? "archive" : "check-circle"}
             title={

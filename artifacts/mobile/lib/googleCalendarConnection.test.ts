@@ -68,6 +68,7 @@ const readCallback = (url: string, key: string) => {
 async function fixture(flow: string) {
   const posts: any[] = [];
   const sessions: any[] = [];
+  let opens = 0;
   const original = { user: { id: "me" }, access_token: "original-access", refresh_token: "original-refresh" };
   const returned = { user: { id: flow === "wrong-account" ? "other" : "me" }, provider_refresh_token: flow === "code" ? "google-refresh" : undefined };
   const oauth = { type: flow === "cancel" ? "cancel" : "success", url: flow === "denied"
@@ -80,18 +81,18 @@ async function fixture(flow: string) {
     "expo-web-browser": { openAuthSessionAsync: async () => oauth },
     "./supabase": { supabase: { auth: {
       getSession: async () => ({ data: { session: original } }),
-      signInWithOAuth: async () => ({ data: { url: "https://accounts.invalid" }, error: null }),
+      signInWithOAuth: async () => { opens++; return { data: { url: "https://accounts.invalid" }, error: null }; },
       exchangeCodeForSession: async () => ({ data: { session: returned }, error: flow === "exchange-error" ? new Error("failed") : null }),
       setSession: async (value: unknown) => { sessions.push(value); return { data: { session: returned }, error: null }; },
     } } },
     "./oauthCallback": { authCallbackValue: readCallback },
-    "./calendarTransport": { calendarFetch: async (path: string, init: any) => { posts.push({ path, init }); return { ok: flow !== "server-error", json: async () => ({ error: "server-error" }) }; } },
+    "./calendarTransport": { calendarFetch: async (path: string, init: any) => { if (path === "/calendar/connection") return { ok: flow !== "status-error", json: async () => ({ connected: flow === "already-connected" }) }; posts.push({ path, init }); return { ok: flow !== "server-error", json: async () => ({ error: "server-error" }) }; } },
   };
   const js = ts.transpileModule(connection, { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: false, target: ts.ScriptTarget.ES2022 } }).outputText;
   runInNewContext(js, { exports, require: (name: string) => { strict(name in imports); return imports[name]; } });
   let error: any;
   try { await exports.connectGoogleCalendar(); } catch (cause) { error = cause; }
-  return { posts, sessions, error };
+  return { posts, sessions, error, opens };
 }
 for (const flow of ["code", "implicit"]) {
   const result = await fixture(flow);
@@ -105,6 +106,10 @@ for (const flow of ["cancel", "denied", "exchange-error", "missing-provider", "w
   if (flow === "wrong-account") strict.equal(result.sessions.at(-1).access_token, "original-access");
 }
 strict((await fixture("server-error")).error);
+const existing = await fixture("already-connected");
+strict.equal(existing.error, undefined); strict.equal(existing.opens, 0); strict.equal(existing.posts.length, 0);
+const offline = await fixture("status-error");
+strict(offline.error); strict.equal(offline.opens, 0, "a failed background/status request must not cause another Google consent");
 console.log("Google Calendar native OAuth runtime tests passed");
 
 // Export must send the chosen household date, not the date of its UTC instant.

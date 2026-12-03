@@ -105,6 +105,7 @@ function fixture() {
           TextInput: "TextInput",
           View: "View",
         };
+      if (name === "@expo/vector-icons") return { Feather: "Feather" };
       if (name === "expo-linking")
         return { createURL: () => "sweetmate://auth/reset-password" };
       if (name === "expo-haptics")

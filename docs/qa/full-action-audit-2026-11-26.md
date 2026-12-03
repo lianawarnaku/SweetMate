@@ -1,6 +1,6 @@
 # SweetMate action audit — November 26, 2026
 
-This audit found and corrected **five functional defects**, a browser accessibility-state defect, and a gap in the default test runner. It does **not** establish that every possible action, device, account state or network condition is bug-free. In particular, the owner's exact calendar rendering problem on physical iPhone/TestFlight 1.0.0 (54) is still awaiting native-device verification.
+  This audit found and corrected **five functional defects**, a browser accessibility-state defect, and a gap in the default test runner. It does **not** establish that every possible action, device, account state or network condition is bug-free. In particular, the owner's exact calendar rendering problem on physical iPhone/TestFlight 1.0.0 (54) is still awaiting native-device verification.
 
 The audited source is on canonical `main` in `Downloads/Homie2-main`, based on `51a48e8`. No EAS build, native installation, TestFlight upload or production backend change was performed. Build 54 remains unchanged.
 

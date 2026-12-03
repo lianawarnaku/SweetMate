@@ -31,9 +31,9 @@ function fixture(connected: boolean | null, enabled = false, configured = true) 
   };
   const jsx = (type: string, props: Record<string, any>) => ({ type, props });
   const modules: Record<string, any> = {
-    react: { useState: (initial: any) => { const slot = cursor++; if (!(slot in state)) state[slot] = initial; return [state[slot], (value: any) => { state[slot] = typeof value === "function" ? value(state[slot]) : value; }]; } },
+    react: { useState: (initial: any) => { const slot = cursor++; if (!(slot in state)) state[slot] = initial; return [state[slot], (value: any) => { state[slot] = typeof value === "function" ? value(state[slot]) : value; }]; }, useRef: (initial: any) => { const slot = cursor++; if (!(slot in state)) state[slot] = { current: initial }; return state[slot]; } },
     "react/jsx-runtime": { jsx, jsxs: jsx },
-    "react-native": { ActivityIndicator: "ActivityIndicator", Modal: "Modal", ScrollView: "ScrollView", Text: "Text", TouchableOpacity: "TouchableOpacity", View: "View", StyleSheet: { create: (value: any) => value } },
+    "react-native": { Platform: { OS: "ios" }, ActivityIndicator: "ActivityIndicator", Modal: "Modal", ScrollView: "ScrollView", Text: "Text", TouchableOpacity: "TouchableOpacity", View: "View", StyleSheet: { create: (value: any) => value } },
     "@expo/vector-icons": { Feather: "Feather" },
     "react-native-safe-area-context": { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     "@/components/GlassButton": { GlassButton: "GlassButton" },
@@ -117,3 +117,64 @@ assert.equal(anotherHome.render(), null, "only saving this household's setup hid
 const loadingHousehold = fixture(true, false, false); loadingHousehold.schedule.ready = false;
 assert.equal(loadingHousehold.render(), null, "loading an existing household must not flash a first-time setup link");
 console.log("New households expose Connect in My Sweet and Settings independently of another home's Google authorization");
+
+// Loading Google must not lock the sheet's only escape. Closing it should
+// remain closed even if the original request eventually finishes.
+const stalled = fixture(true, true);
+let finishSources!: (value: any) => void;
+stalled.schedule.sources = () => new Promise(resolve => { finishSources = resolve; });
+action(stalled.render("settings"), "Manage Google Calendar").props.onPress(); await settle();
+assert.equal(action(stalled.render("settings"), "Cancel").props.disabled, false);
+action(stalled.render("settings"), "Cancel").props.onPress();
+assert(!visibleNodes(stalled.render("settings")).some(node => node.type === "Modal"));
+finishSources({ calendars: [], taskLists: [] }); await settle();
+assert(!visibleNodes(stalled.render("settings")).some(node => node.type === "Modal"), "a late Google response must not reopen the dismissed picker");
+assert.equal(stalled.connects(), 0);
+const lateFailure = fixture(true, true);
+let failSources!: (error: Error) => void;
+lateFailure.schedule.sources = () => new Promise((_resolve, reject) => { failSources = reject; });
+action(lateFailure.render("settings"), "Manage Google Calendar").props.onPress(); await settle();
+action(lateFailure.render("settings"), "Cancel").props.onPress();
+failSources(new Error("Google timed out")); await settle();
+assert(!visibleNodes(lateFailure.render("settings")).some(node => node.type === "Modal"), "a late failure must also respect Cancel");
+
+const unavailable = fixture(true, true);
+unavailable.schedule.sources = async () => { throw new Error("Google is temporarily unavailable"); };
+action(unavailable.render("settings"), "Manage Google Calendar").props.onPress(); await settle();
+action(unavailable.render("settings"), "Try loading again");
+assert.equal(action(unavailable.render("settings"), "Cancel").props.disabled, false);
+assert.equal(unavailable.connects(), 0);
+console.log("Google source loading remains dismissible, late results stay closed, and transient failures offer loading retry.");
+
+function modal(tree: Element): Element {
+  const result = [tree.props.children].flat(Infinity).find(node => node?.type === "Modal");
+  assert(result); return result;
+}
+const oauthFirst = fixture(false);
+let finishOAuth!: () => void;
+oauthFirst.connection.connect = async () => {
+  await new Promise<void>(resolve => { finishOAuth = resolve; });
+  oauthFirst.connection.connected = true;
+};
+action(oauthFirst.render(), "Connect your Google schedule").props.onPress(); await settle();
+assert.equal(modal(oauthFirst.render()!).props.visible, false, "Google authorization starts without a competing native settings modal");
+finishOAuth(); await settle();
+assert.equal(modal(oauthFirst.render()!).props.visible, true, "the picker opens after Google has returned");
+
+const retryOAuth = fixture(false);
+let oauthAttempts = 0;
+retryOAuth.connection.connect = async () => {
+  if (++oauthAttempts === 1) throw new Error("Google authorization was cancelled");
+  retryOAuth.connection.connected = true;
+};
+action(retryOAuth.render(), "Connect your Google schedule").props.onPress(); await settle();
+assert.equal(modal(retryOAuth.render()!).props.visible, true);
+action(retryOAuth.render(), "Connect or reconnect Google").props.onPress(); await settle();
+const dismissing = modal(retryOAuth.render()!);
+assert.equal(dismissing.props.visible, false);
+assert.equal(oauthAttempts, 1, "on iOS retry waits for native modal dismissal before presenting Google");
+dismissing.props.onDismiss(); await settle();
+assert.equal(oauthAttempts, 2);
+assert.equal(modal(retryOAuth.render()!).props.visible, true);
+action(retryOAuth.render(), "Personal calendar");
+console.log("iPhone OAuth opens before the schedule picker; retry waits for native dismissal and reopens source selection only after Google returns.");

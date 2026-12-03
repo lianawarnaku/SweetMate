@@ -1,5 +1,13 @@
 # Google verification submission package
 
+November 29 read-only follow-up: see the [current console review and recording
+plan](google-console-and-demo-2026-11-29.md). Branding remains blocked by the
+logo-identity finding; the demo field is empty. New white-house-on-black assets
+are prepared locally at the owner's request but have not replaced Google's saved
+logo. The older black-house appeal paragraph below is historical and must not be
+submitted unchanged for a new asset. No scope, credential, audience, review or
+release setting was changed during that follow-up.
+
 Updated November 28 for homie-502522 / SweetMate Calendar Server. The existing
 client ID, client secret and Supabase callback are preserved. Website publication
 is complete. The owner approved publishing at action time; Audience is now

@@ -18,16 +18,20 @@ try {
  await writeFile(resolve(temp,'mock-bin/npm'),`#!/usr/bin/env node\nconsole.log(JSON.stringify({API_URL:'http://127.0.0.1:54321',ANON_KEY:'qa-public-key',SERVICE_ROLE_KEY:'qa-service-key'}));\n`,{mode:0o755});
  await mkdir(resolve(temp,'web-fixture'),{recursive:true});
  await writeFile(resolve(temp,'web-fixture/index.html'),'<title>Static fixture</title><script src="/app.js"></script>');
- await writeFile(resolve(temp,'web-fixture/app.js'),'const key="SWEETMATE_QA_ANON_KEY_PLACEHOLDER";');
- const calls=[],users=[];
+ await writeFile(resolve(temp,'web-fixture/app.js'),'const url="http://127.0.0.1:54321",key="SWEETMATE_QA_ANON_KEY_PLACEHOLDER";');
+ const calls=[],users=[],members=new Map();
  backend=createServer(async(req,res)=>{
   const text=await Array.fromAsync(req).then(parts=>Buffer.concat(parts).toString());
   const body=text?JSON.parse(text):{};calls.push({path:req.url,body});
   let result;
-  if(req.url==='/auth/v1/admin/users'){const user={id:users.length?'22222222-2222-4222-8222-222222222222':'11111111-1111-4111-8111-111111111111',email:body.email};users.push(user);result=user;}
-  else if(req.url.startsWith('/auth/v1/token')){const user=users.find(u=>u.email===body.email);assert(user);result={user,access_token:'local-test-token',refresh_token:'local-test-refresh',expires_at:9999999999,token_type:'bearer'};}
-  else if(req.url==='/rest/v1/rpc/create_household'){assert.equal(body.household_name,'QA Sweet 1');result=[{household_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'}];}
-  else if(req.url==='/rest/v1/rpc/join_household')result='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  if(req.url==='/auth/v1/admin/users'){const n=String(users.length+1).repeat(8);const user={id:`${n}-1111-4111-8111-111111111111`,email:body.email,user_metadata:body.user_metadata};users.push(user);result=user;}
+  else if(req.url.startsWith('/auth/v1/admin/users?'))result={users};
+  else if(req.url.startsWith('/auth/v1/admin/users/')){const user=users.find(u=>u.id===req.url.split('/').at(-1));assert(user);if(req.method==='PUT')Object.assign(user,body);result=user;}
+  else if(req.url.startsWith('/auth/v1/token')){const user=users.find(u=>u.email===body.email);assert(user);result={user,access_token:user.id,refresh_token:'local-test-refresh',expires_at:9999999999,token_type:'bearer'};}
+  else if(req.url.startsWith('/rest/v1/households?'))result=[{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'QA Sweet 1',invite_code:'SAVEDCODE'}];
+  else if(req.url.startsWith('/rest/v1/household_members?')){const id=new URL(req.url,'http://local.test').searchParams.get('user_id').slice(3),member=members.get(id);if(req.method==='PATCH'){Object.assign(member,body);result=null;}else result=member?[member]:[];}
+  else if(req.url==='/rest/v1/rpc/create_household'){assert.equal(body.household_name,'QA Sweet 1');const id=req.headers.authorization.slice(7);members.set(id,{user_id:id,display_name:body.member_name,status:'active'});result=[{household_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'}];}
+  else if(req.url==='/rest/v1/rpc/join_household'){const id=req.headers.authorization.slice(7);members.set(id,{user_id:id,display_name:body.member_name,status:'active'});result='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';}
   else if(req.url==='/rest/v1/household_preferences')result=null;
   else {res.writeHead(404);res.end();return;}
   res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result));
@@ -51,8 +55,11 @@ try {
  assert.equal((await fetch('http://127.0.0.1:4173/qa/session',{headers:{Origin:'https://unrelated.example'}})).status,403);
  assert.equal((await fetch('http://127.0.0.1:4173/missing.js')).status,404);
  assert.equal((await fetch('http://127.0.0.1:4172/walkthrough')).status,200);
- assert.equal(users.length,2);assert.equal(calls.filter(c=>c.path==='/rest/v1/rpc/create_household').length,1);
- console.log('PASS: local fixture requests, separate persona sessions, shared QA household, three servers, public-key-only assets, login page, checklist and origin restriction.');
+ const sessions=[a,b];
+ for(const [port,name] of [[4175,'Roha'],[4176,'Esha']]){assert(launcher.includes(`${port}/qa-login`));const session=await fetch(`http://127.0.0.1:${port}/qa/session`).then(r=>r.json());assert.equal(session.session.user.user_metadata.name,name);assert.equal(session.householdId,a.householdId);sessions.push(session);}
+ assert.equal(new Set(sessions.map(s=>s.session.user.id)).size,4);
+ assert.equal(users.length,4);assert.equal(calls.filter(c=>c.path==='/rest/v1/rpc/create_household').length,1);
+ console.log('PASS: local fixture requests, four separate persona sessions, shared QA household, five servers, public-key-only assets, login page, checklist and origin restriction.');
 } finally {
  if(app && app.exitCode===null){app.kill('SIGTERM');await new Promise(done=>app.once('exit',done));}
  if(backend)await new Promise(done=>backend.close(done));

@@ -9,7 +9,7 @@ const ts=createRequire(root+'/artifacts/mobile/package.json')('typescript');
 function load(name){
  const exports={};
  const js=ts.transpileModule(readFileSync(root+'/supabase/functions/_shared/'+name+'.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
- runInNewContext(js,{exports,Date,URLSearchParams,TextEncoder,Uint8Array,crypto:webcrypto,AbortSignal,fetch});
+ runInNewContext(js,{exports,console,Date,URLSearchParams,TextEncoder,Uint8Array,crypto:webcrypto,AbortSignal,fetch});
  return exports;
 }
 const {deliveryOutcome,processNudgePush}=load('nudge-push');
@@ -35,7 +35,7 @@ const event=await calendarEvent(input);
 assert.equal(event.start.date,'2026-12-31');assert.equal(event.end.date,'2027-01-01');assert(!('dateTime' in event.start));assert(!('dateTime' in event.end));assert.equal(event.id,(await calendarEvent(input)).id);assert(!event.description.includes('Points'));
 await assert.rejects(()=>calendarEvent({...input,dueDate:'2026-02-31'}));
 function calendarDb(row){const writes=[];return {writes,from:table=>{
- const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:row,error:null}),upsert:async data=>{writes.push(data);return {error:null}},update:()=>q,delete:()=>q,then:done=>Promise.resolve({error:null}).then(done)};return q;
+ const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:row,error:null}),upsert:async data=>{writes.push(data);return {error:null}},update:data=>{writes.push(data);return q},delete:()=>q,then:done=>Promise.resolve({error:null}).then(done)};return q;
 }}}
 const row={refresh_token:'refresh',access_token:'cached',access_token_expires_at:new Date(Date.now()+3600000).toISOString()};
 let refreshes=0;

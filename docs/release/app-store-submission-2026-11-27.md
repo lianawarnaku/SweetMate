@@ -17,6 +17,9 @@ Review items before final submission:
 - Reconcile privacy labels against the actual candidate and vendor settings.
   Product/crash consent is optional; item-name analytics stays disabled. No GPS
   location is collected. Manual Home status describes user-shared presence.
+  The [name-sharing activation package](../privacy/name-sharing-preparation-2026-11-28.md)
+  contains the prepared additive labels for a future enabled candidate. They are
+  not published; preserve the owner's no-build/no-release instruction.
 - Reuse the dedicated dummy-household reviewer account already prepared for
   Apple; verify its login on the candidate. Keep passwords in Apple's private
   fields/private storage, never this repository. Confirm notes explain the app

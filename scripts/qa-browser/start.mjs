@@ -5,16 +5,17 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, createHash } from 'node:crypto';
+import { QA_PERSONAS, ensureAdditionalPersonas, ensurePersonaNames } from './personas.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const stateDir = resolve(root, '.sweetmate-qa');
+const stateDir = process.env.SWEETMATE_QA_STATE_DIR ? resolve(process.env.SWEETMATE_QA_STATE_DIR) : resolve(root, '.sweetmate-qa');
 const backend = resolve(stateDir, 'backend');
 const web = resolve(stateDir, 'web');
 const appRoot = process.env.SWEETMATE_QA_WEB_DIR ? root : resolve(stateDir, 'main-source');
 let currentSha = 'fixture';
 let syncMessage = 'Starting';
 let installedLock = '';
-const gitUrl = 'https://github.com/lianawarnaku/SweetMate.git';
+const gitUrl = 'https://github.com/lianawarnaku/homiev2.git';
 const localUrl = 'http://127.0.0.1:54321';
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const env = { ...process.env, SUPABASE_HOME: resolve(stateDir, 'cli'), SUPABASE_TELEMETRY_DISABLED: '1', npm_config_cache: resolve(stateDir, 'npm-cache') };
@@ -55,6 +56,9 @@ function localQAGrants() {
   // not. Restore only the client operations used by main, retaining all RLS,
   // column restrictions, RPC-only writes and service-only tables.
   return `begin;
+    grant usage on schema public to service_role;
+    grant select on public.households, public.household_members to service_role;
+    grant update(display_name) on public.household_members to service_role;
     grant usage on schema public to authenticated;
     grant select on public.households, public.household_members,
       public.expenses, public.proposed_charts, public.proposed_chart_approvals,
@@ -93,7 +97,7 @@ async function copySchema() {
   let config = await readFile(resolve(appRoot, 'supabase/config.toml'), 'utf8');
   config = config.replace('project_id = "Homie"', 'project_id = "sweetmate-qa"')
     .replace('site_url = "http://127.0.0.1:3000"', 'site_url = "http://127.0.0.1:4173"')
-    .replace('additional_redirect_urls = ["https://127.0.0.1:3000"]', 'additional_redirect_urls = ["http://127.0.0.1:4173", "http://127.0.0.1:4174"]');
+    .replace('additional_redirect_urls = ["https://127.0.0.1:3000"]', `additional_redirect_urls = ${JSON.stringify(QA_PERSONAS.map(({port}) => `http://127.0.0.1:${port}`))}`);
   if (!config.includes('project_id = "sweetmate-qa"')) fatal('The main-source Supabase config changed. Stop and review the QA config instead of using an unknown project.');
   await writeFile(resolve(backend, 'supabase/config.toml'), config);
   await cp(resolve(appRoot, 'supabase/migrations'), resolve(backend, 'supabase/migrations'), { recursive: true });
@@ -138,8 +142,9 @@ try { fixtures = JSON.parse(await readFile(fixtureFile, 'utf8')); }
 catch (error) { if (error.code !== 'ENOENT') throw error; }
 if (!fixtures) {
   const password = 'QaOnly-' + randomBytes(18).toString('hex') + '!';
-  const a = { email: 'avery@sweetmate.test', name: 'Avery', password, color: '#5793d6' };
-  const b = { email: 'blake@sweetmate.test', name: 'Blake', password, color: '#b58ad0' };
+  const [first, second] = QA_PERSONAS;
+  const a = { email: first.email, name: first.name, password, color: first.color };
+  const b = { email: second.email, name: second.name, password, color: second.color };
   fixtures = { a, b, householdId: null, invite: randomBytes(4).toString('hex').toUpperCase(), ready: false };
   await writeFile(fixtureFile, JSON.stringify(fixtures), { mode: 0o600 });
 }
@@ -168,12 +173,37 @@ if (!fixtures.ready) {
   } });
   fixtures = { a, b, householdId, invite, ready: true };
   await writeFile(fixtureFile, JSON.stringify(fixtures), { mode: 0o600 });
-  console.log('Created Avery (owner), Blake (member), and QA Sweet 1 in the local database.');
+  console.log(`Created ${a.name} (owner), ${b.name} (member), and QA Sweet 1 in the local database.`);
+}
+await ensureAdditionalPersonas({ fixtures, request,
+  login: persona => request('/auth/v1/token?grant_type=password', { token: anon, method: 'POST', body: { email: persona.email, password: persona.password } }),
+  save: () => writeFile(fixtureFile, JSON.stringify(fixtures), { mode: 0o600 }),
+  makePassword: () => 'QaOnly-' + randomBytes(18).toString('hex') + '!',
+});
+await ensurePersonaNames({ fixtures, request, save: () => writeFile(fixtureFile, JSON.stringify(fixtures), { mode: 0o600 }) });
+const personaEntries = QA_PERSONAS.map(definition => ({ ...definition, persona: fixtures[definition.key] }));
+async function verifyLocalBundle(directory) {
+  let localConfigured = false;
+  async function visit(path) {
+    for (const entry of await readdir(path, { withFileTypes: true })) {
+      const file = resolve(path, entry.name);
+      if (entry.isDirectory()) await visit(file);
+      else if (entry.name.endsWith('.js')) {
+        const source = await readFile(file, 'utf8');
+        if (/https:\/\/[a-z0-9.-]+\.supabase\.co\b/i.test(source)) fatal('QA bundle contains a remote Supabase address. Re-export with the local QA environment and --clear. Refusing to serve it.');
+        if (source.includes(localUrl) && source.includes('SWEETMATE_QA_ANON_KEY_PLACEHOLDER')) localConfigured = true;
+      }
+    }
+  }
+  await visit(directory);
+  if (!localConfigured) fatal('QA bundle has no local Supabase configuration. Refusing to serve an unknown backend.');
 }
 async function buildBrowser(sha) {
   if (process.env.SWEETMATE_QA_WEB_DIR) {
+    await verifyLocalBundle(resolve(process.env.SWEETMATE_QA_WEB_DIR));
+    await rm(web, { recursive: true, force: true });
     await cp(resolve(process.env.SWEETMATE_QA_WEB_DIR), web, { recursive: true });
-    currentSha = 'fixture';return;
+    currentSha = process.env.SWEETMATE_QA_SOURCE_LABEL || 'fixture';return;
   }
   const lock = createHash('sha256').update(await readFile(resolve(appRoot, 'pnpm-lock.yaml'))).digest('hex');
   if (lock !== installedLock) {
@@ -182,12 +212,13 @@ async function buildBrowser(sha) {
   }
   const nextWeb = resolve(stateDir, 'web-next');
   await rm(nextWeb, { recursive: true, force: true });
-  await run(npm, [...packageManager, '--filter', '@workspace/mobile', 'exec', 'expo', 'export', '--platform', 'web', '--output-dir', nextWeb], {
+  await run(npm, [...packageManager, '--filter', '@workspace/mobile', 'exec', 'expo', 'export', '--clear', '--platform', 'web', '--output-dir', nextWeb], {
     cwd: appRoot,
     env: { ...env, EXPO_NO_TELEMETRY: '1', EXPO_PUBLIC_SUPABASE_URL: localUrl, EXPO_PUBLIC_SUPABASE_ANON_KEY: 'SWEETMATE_QA_ANON_KEY_PLACEHOLDER',
       EXPO_PUBLIC_APP_ENV: 'development', EXPO_PUBLIC_DEMO_EMAIL: '', EXPO_PUBLIC_DEMO_PASSWORD: '', EXPO_PUBLIC_API_URL: '',
       EXPO_PUBLIC_POSTHOG_API_KEY: '', EXPO_PUBLIC_SENTRY_DSN: '', EXPO_NO_DOTENV: '1' },
   });
+  await verifyLocalBundle(nextWeb);
   await writeFile(resolve(nextWeb, 'qa-source.txt'), sha);
   const previous = resolve(stateDir, 'web-previous');
   await rm(previous, { recursive: true, force: true });
@@ -200,17 +231,21 @@ let builtSha = '';
 try { builtSha = (await readFile(resolve(web, 'qa-source.txt'), 'utf8')).trim(); } catch {}
 if (initialSha && builtSha === initialSha) currentSha = initialSha;
 else await buildBrowser(initialSha);
+await verifyLocalBundle(web);
 syncMessage = 'Up to date';
 function liveReloadScript() {
   return `<script>(()=>{let loaded=${JSON.stringify(currentSha)};setInterval(async()=>{try{const r=await fetch('/qa/version',{cache:'no-store'});if(!r.ok)return;const v=await r.json();const label=document.getElementById('qa-sync-status');if(label)label.textContent=v.message+' · '+v.sha.slice(0,7);if(v.sha!==loaded)location.reload();}catch{}},3000)})();</script>`;
 }
 const escape = text => String(text).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const wrap = (title, content) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><style>body{font:16px system-ui;background:#15171b;color:#f5f5f5;margin:0;padding:24px}a{color:#96c7ff}header{display:flex;gap:20px;flex-wrap:wrap;align-items:center}h1{font-size:24px}p{max-width:80ch;line-height:1.5}.panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}iframe{width:100%;height:780px;border:1px solid #555;border-radius:16px;background:#101010}button{padding:12px;font:inherit;cursor:pointer}small{color:#c2c6ce}@media(max-width:800px){.panes{grid-template-columns:1fr}}</style>${content}</html>`;
-const launcher = wrap('SweetMate QA — two personas', `<header><h1>SweetMate QA</h1><span>QA Sweet 1 · local database</span><span id="qa-sync-status">Checking main…</span></header><p>Two actual app sessions with separate browser storage. Avery is the owner; Blake is a member. Add “QA — wash dishes” in one session and watch the other. Production records are not connected. Main is checked every 30 seconds; both sessions refresh after a successful build.</p><p><a href="http://127.0.0.1:4173/qa-login" target="_blank" rel="noopener">Open Avery separately</a> · <a href="http://127.0.0.1:4174/qa-login" target="_blank" rel="noopener">Open Blake separately</a> · <a href="/walkthrough" target="_blank" rel="noopener">Testing checklist</a></p><div class="panes"><section><h2>Avery · owner</h2><iframe title="Avery’s SweetMate session" src="http://127.0.0.1:4173/qa-login"></iframe></section><section><h2>Blake · member</h2><iframe title="Blake’s SweetMate session" src="http://127.0.0.1:4174/qa-login"></iframe></section></div><p><small>Local preview: Google/Apple OAuth, email delivery, push notifications and account-deletion Edge Functions are not configured. Those require a connected test project and native-device testing. Sign out to test signup/onboarding separately. Stop this terminal with Ctrl+C; local database data remains for the next run.</small></p>`);
+const personaLinks = personaEntries.map(({name,port}) => `<a href="http://127.0.0.1:${port}/qa-login" target="_blank" rel="noopener">Open ${escape(name)} separately</a>`).join(' · ');
+const personaPanes = personaEntries.map(({name,role,port}) => `<section><h2>${escape(name)} · ${role}</h2><iframe title="${escape(name)}’s SweetMate session" src="http://127.0.0.1:${port}/qa-login"></iframe></section>`).join('');
+const sourceDescription = process.env.SWEETMATE_QA_WEB_DIR ? 'This preview uses the supplied local working-tree build.' : 'Main is checked every 30 seconds; all sessions refresh after a successful build.';
+const launcher = wrap('SweetMate QA — four personas', `<header><h1>SweetMate QA</h1><span>${escape(fixtures.householdName || 'QA Sweet 1')} · local database</span><span id="qa-sync-status">${escape(syncMessage)} · ${escape(currentSha.slice(0,18))}</span></header><p>Four actual app sessions with separate browser storage. Nikita is the owner; Sumi, Roha and Esha are members of the same household. Existing saved records are retained. Production records are not connected. ${sourceDescription}</p><p>${personaLinks} · <a href="/walkthrough" target="_blank" rel="noopener">Testing checklist</a></p><div class="panes">${personaPanes}</div><p><small>Local preview: Google/Apple OAuth, real email delivery, push notifications and account-deletion Edge Functions require separate configured/native testing. Sign out to test signup/onboarding separately. Stop this terminal with Ctrl+C; local data remains for the next run.</small></p>`);
 const loginPage = wrap('Open QA persona', '<p id="status">Signing into the local QA account…</p><script>(async()=>{try{const r=await fetch("/qa/session",{cache:"no-store"});if(!r.ok)throw Error(await r.text());const data=await r.json();const s=data.session;localStorage.setItem("sb-127-auth-token",JSON.stringify(s));localStorage.setItem(`sweetmate:user-preferences:v1:${s.user.id}`,JSON.stringify({onboardingPending:false,householdSetupStep:null,householdSetupVersion:3}));localStorage.setItem(`sweetmate:user:${s.user.id}:active-sweet`,data.householdId);location.replace("/");}catch(e){document.getElementById("status").textContent=e.message;}})();</script>');
 const mime = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.json':'application/json', '.css':'text/css', '.png':'image/png', '.svg':'image/svg+xml', '.jpg':'image/jpeg', '.ttf':'font/ttf', '.woff':'font/woff', '.woff2':'font/woff2', '.ico':'image/x-icon' };
 const servers = [];
-for (const [port, persona] of [[4172, null], [4173, fixtures.a], [4174, fixtures.b]]) {
+for (const [port, persona] of [[4172, null], ...personaEntries.map(({port,persona}) => [port,persona])]) {
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -256,13 +291,13 @@ const updater = !process.env.SWEETMATE_QA_WEB_DIR && setInterval(async () => {
     await applyLocalQAGrants();
     await buildBrowser(sha);
     syncMessage = 'Up to date';
-    console.log(`Updated both browser profiles to ${sha.slice(0,7)}. QA records and sessions retained.`);
+    console.log(`Updated all browser profiles to ${sha.slice(0,7)}. QA records and sessions retained.`);
   } catch(error) {
     syncMessage = 'Update failed — see terminal; showing previous build';
     console.error('QA auto-update failed:', error.message);
   } finally { updating = false; }
 }, 30000);
-console.log('\nReady: http://127.0.0.1:4172\nAvery: http://127.0.0.1:4173/qa-login\nBlake: http://127.0.0.1:4174/qa-login\n');
+console.log('\nReady: http://127.0.0.1:4172\n' + personaEntries.map(({name,port}) => `${name}: http://127.0.0.1:${port}/qa-login`).join('\n') + '\n');
 if(process.env.SWEETMATE_QA_NO_OPEN!=='1'){
  const command=process.platform==='darwin'?'open':process.platform==='win32'?'explorer.exe':'xdg-open';
  const opener=spawn(command,['http://127.0.0.1:4172'],{stdio:'ignore'});opener.on('error',()=>{});opener.unref();

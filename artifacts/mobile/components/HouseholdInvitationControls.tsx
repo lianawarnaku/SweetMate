@@ -16,10 +16,12 @@ export function HouseholdInvitationControls({
   householdId,
   userId,
   onChanged,
+  embedded = false,
 }: {
   householdId: string;
   userId: string;
   onChanged: () => void;
+  embedded?: boolean;
 }) {
   const colors = useTheme(),
     { showPopup } = useAppPopup();
@@ -281,7 +283,8 @@ export function HouseholdInvitationControls({
         <View
           style={[
             styles.body,
-            { backgroundColor: colors.card, borderColor: colors.border },
+            embedded && { borderWidth: 0, borderRadius: 0, padding: 0 },
+            { backgroundColor: embedded ? "transparent" : colors.card, borderColor: colors.border },
           ]}
         >
           {busy && (

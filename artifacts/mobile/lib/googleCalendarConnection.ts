@@ -40,6 +40,9 @@ export async function isGoogleCalendarConnected(userId?: string): Promise<boolea
 export async function connectGoogleCalendar(expectedUserId?: string): Promise<void> {
   const original = (await supabase.auth.getSession()).data.session;
   if (!original || (expectedUserId && original.user.id !== expectedUserId)) throw new GoogleCalendarConnectionError("Sign in before connecting Google Calendar.");
+  // Reuse the server's offline grant, including when setting up a new household.
+  // A failed status check must surface as retryable, not start another consent.
+  if (await isGoogleCalendarConnected(original.user.id)) return;
   const redirectTo = ExpoLinking.createURL("auth/callback");
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
@@ -49,9 +52,8 @@ export async function connectGoogleCalendar(expectedUserId?: string): Promise<vo
       scopes: CALENDAR_SCOPE,
       queryParams: {
         access_type: "offline",
-        // Force the consent screen even for a user who already granted
-        // basic sign-in scopes — incremental scope grants need explicit
-        // re-consent, and offline access is otherwise only issued once.
+        // Only new or expired grants reach OAuth. Explicit consent is needed
+        // here so Google returns a replacement offline refresh token.
         prompt: "consent",
       },
     },

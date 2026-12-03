@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.110.0";
+import { CalendarFailure, googleApiFailure } from "./calendar.ts";
 
 export class ScheduleFailure extends Error {
   constructor(public code: string, public status: number, message: string) { super(message); }
@@ -34,16 +35,14 @@ export async function normalizeGoogleTask(user: string, resource: string, task: 
     busy: false, link: task.webViewLink?.startsWith("https://") ? task.webViewLink : null };
 }
 
-export function createGoogleScheduleService(admin: SupabaseClient, accessToken: (userId: string) => Promise<string>, request: typeof fetch = fetch) {
-  const readPages = async (url: URL, token: string, limit = 5000): Promise<Record<string, unknown>[]> => {
+export function createGoogleScheduleService(admin: SupabaseClient, authorizedRequest: (userId: string, url: string) => Promise<Response>) {
+  const readPages = async (url: URL, userId: string, limit = 5000): Promise<Record<string, unknown>[]> => {
     const items: Record<string, unknown>[] = [];
     let page: string | undefined;
     do {
       if (page) url.searchParams.set("pageToken", page);
-      const response = await request(url.toString(), { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) });
-      if (response.status === 401) throw new ScheduleFailure("GOOGLE_RECONNECT_REQUIRED", 401, "Reconnect Google in Settings to sync your schedule.");
-      if (response.status === 403) throw new ScheduleFailure("GOOGLE_SCHEDULE_PERMISSION", 403, "Google Calendar or Tasks access is unavailable. Reconnect Google and allow calendar list and task access.");
-      if (!response.ok) throw new ScheduleFailure("GOOGLE_SCHEDULE_UNAVAILABLE", 503, "Your Google schedule could not sync. Try again shortly.");
+      const response = await authorizedRequest(userId, url.toString());
+      if (!response.ok) throw await googleApiFailure(response);
       const body = await response.json() as { items?: Record<string, unknown>[]; nextPageToken?: string };
       if (body.items && !Array.isArray(body.items)) throw new ScheduleFailure("INVALID_GOOGLE_RESPONSE", 503, "Google returned an incomplete schedule.");
       items.push(...(body.items ?? []));
@@ -55,9 +54,8 @@ export function createGoogleScheduleService(admin: SupabaseClient, accessToken: 
   };
   return {
     async sources(userId: string) {
-      const token = await accessToken(userId);
-      const calendars = await readPages(new URL("https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&minAccessRole=reader"), token, 1000);
-      const tasks = await readPages(new URL("https://tasks.googleapis.com/tasks/v1/users/@me/lists?maxResults=100"), token, 1000);
+      const calendars = await readPages(new URL("https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&minAccessRole=reader"), userId, 1000);
+      const tasks = await readPages(new URL("https://tasks.googleapis.com/tasks/v1/users/@me/lists?maxResults=100"), userId, 1000);
       return { calendars: calendars.filter((item) => typeof item.id === "string").map((item) => ({ id: item.id, name: item.summaryOverride || item.summary || "Calendar", timezone: item.timeZone })),
         taskLists: tasks.filter((item) => typeof item.id === "string").map((item) => ({ id: item.id, name: item.title || "Tasks" })) };
     },
@@ -69,16 +67,15 @@ export function createGoogleScheduleService(admin: SupabaseClient, accessToken: 
       const from = new Date(day); from.setUTCDate(from.getUTCDate() - 8); from.setUTCHours(0, 0, 0, 0);
       const to = new Date(day); to.setUTCDate(to.getUTCDate() + 63); to.setUTCHours(0, 0, 0, 0);
       try {
-        const token = await accessToken(userId);
         const items: ScheduleRow[] = [];
         for (const resource of lease.calendarIds as string[]) {
           const url = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(resource)}/events`);
           url.search = new URLSearchParams({ timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: "true", maxResults: "2500", showDeleted: "false" }).toString();
-          for (const item of await readPages(url, token)) { const row = await normalizeGoogleEvent(userId, resource, item); if (row) items.push(row); }
+          for (const item of await readPages(url, userId)) { const row = await normalizeGoogleEvent(userId, resource, item); if (row) items.push(row); }
         }
         for (const resource of lease.taskListIds as string[]) {
           const url = new URL(`https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(resource)}/tasks?maxResults=100&showCompleted=false&showDeleted=false&showHidden=false&showAssigned=true`);
-          for (const item of await readPages(url, token)) { const row = await normalizeGoogleTask(userId, resource, item); if (row) items.push(row); }
+          for (const item of await readPages(url, userId)) { const row = await normalizeGoogleTask(userId, resource, item); if (row) items.push(row); }
         }
         const { data: applied, error: writeError } = await admin.rpc("finish_personal_schedule_sync", { owner_id: userId, sync_token: lease.token,
           window_start: from.toISOString(), window_end: to.toISOString(), items });
@@ -86,7 +83,7 @@ export function createGoogleScheduleService(admin: SupabaseClient, accessToken: 
         return { success: applied === true };
       } catch (failure) {
         await admin.rpc("finish_personal_schedule_sync", { owner_id: userId, sync_token: lease.token, window_start: from.toISOString(), window_end: to.toISOString(), items: [],
-          error_code: failure instanceof ScheduleFailure ? failure.code : "GOOGLE_SCHEDULE_UNAVAILABLE" });
+          error_code: failure instanceof ScheduleFailure || failure instanceof CalendarFailure ? failure.code : "GOOGLE_SCHEDULE_UNAVAILABLE" });
         throw failure;
       }
     },

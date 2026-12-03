@@ -19,6 +19,7 @@ import {
 } from "react-native";
 import * as ExpoLinking from "expo-linking";
 import * as Haptics from "expo-haptics";
+import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BrandMark } from "@/components/BrandMark";
 import { GlassButton } from "@/components/GlassButton";
@@ -580,9 +581,11 @@ export function PasswordRecoveryBoundary({
 export function ChangePasswordSection({
   userId,
   email,
+  embedded = false,
 }: {
   userId: string;
   email: string;
+  embedded?: boolean;
 }) {
   const colors = useTheme();
   const [view, setView] = useState<"closed" | "change" | "recover" | "done">(
@@ -634,14 +637,15 @@ export function ChangePasswordSection({
       {view === "closed" ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Change password - click here"
+          accessibilityLabel={embedded ? "Change password" : "Change password - click here"}
           accessibilityHint="Opens the change password form"
           onPress={() => setView("change")}
-          style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
+          style={{ minHeight: 48, justifyContent: "space-between", flexDirection: "row", alignItems: "center", alignSelf: embedded ? "stretch" : "flex-start", borderBottomWidth: embedded ? StyleSheet.hairlineWidth : 0, borderBottomColor: colors.border }}
         >
-          <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_400Regular", fontSize: 14, textDecorationLine: "underline" }}>
-            Change password - click here
+          <Text style={{ color: embedded ? colors.foreground : colors.mutedForeground, fontFamily: "Inter_400Regular", fontSize: 14, textDecorationLine: embedded ? "none" : "underline" }}>
+            {embedded ? "Change password" : "Change password - click here"}
           </Text>
+          {embedded ? <Feather accessible={false} name="chevron-right" size={17} color={colors.mutedForeground} /> : null}
         </Pressable>
       ) : null}
       {view === "change" ? (

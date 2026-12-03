@@ -4,6 +4,15 @@ Current execution status: see [the November 28 readiness record](public-release-
 
 Prepared November 12, 2026 against canonical `homiev2/main`. GitHub redirects `lianawarnaku/homiev2` to the renamed `lianawarnaku/SweetMate` repository (same repository ID).
 
+## December 2 branded authentication reminder
+
+The owner deferred `auth.sweetmate.info` again and requested a reminder only when
+serious public-launch preparation resumes. Keep the existing Supabase domain and
+working credentials for current Google Calendar work. Revisit the optional paid
+plan/add-on cost at that launch checkpoint; no purchase, DNS/authentication change
+or native release is authorized by this reminder. Google branding and Calendar/
+Tasks verification remain independent work and do not require the branded domain.
+
 ## November 27 website publication — current status
 
 The owner approved moving the website to Cloudflare Pages Free after the legacy
@@ -46,10 +55,10 @@ The owner asked to be reminded of Google OAuth publication and verification when
 starting final release/publication polishing. Raise this checklist during that
 work; it is a contextual reminder, not a scheduled notification.
 
-- [ ] Remind the owner to change Google Auth Platform project `homie-502522` from
-  **External / Testing** to **External / In production** and complete Google
-  verification for public Calendar/Tasks access. Publishing alone leaves the
-  unverified warning and lifetime user cap in place.
+- [x] Publish Google Auth Platform project `homie-502522` as **External / In production**;
+  completed with owner approval on November 28.
+- [ ] Complete Google branding and Calendar/Tasks verification for public access.
+  Production publication alone leaves the unverified warning and user cap in place.
 - [ ] Check the live SweetMate homepage, privacy policy, domain ownership,
   branding, support email, and developer contacts. Confirm the policy reflects
   Calendar/Tasks imports and synchronization as well as chore export and optional

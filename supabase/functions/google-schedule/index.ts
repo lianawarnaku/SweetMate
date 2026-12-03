@@ -11,7 +11,7 @@ Deno.serve(async (request) => {
   if (!bearer) return json({ error: "Sign in to sync your schedule." }, 401);
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const calendar = createCalendarService(admin, { clientId: Deno.env.get("GOOGLE_OAUTH_CLIENT_ID"), clientSecret: Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET") });
-  const service = createGoogleScheduleService(admin, calendar.accessToken);
+  const service = createGoogleScheduleService(admin, calendar.authorizedRequest);
   try {
     if (action === "worker") {
       const workerToken = Deno.env.get("CALENDAR_SYNC_WORKER_TOKEN");
@@ -20,7 +20,9 @@ Deno.serve(async (request) => {
         .or(`synced_at.is.null,synced_at.lt.${new Date(Date.now() - 300000).toISOString()}`).order("attempted_at", { ascending: true, nullsFirst: true }).limit(20);
       if (error) throw error;
       let processed = 0;
-      for (const row of data ?? []) { try { await service.sync(row.user_id); processed++; } catch { /* each lease records a non-sensitive error code */ } }
+      for (const row of data ?? []) { try { await service.sync(row.user_id); processed++; } catch (error) {
+        if (error instanceof CalendarFailure || error instanceof ScheduleFailure) console.warn("google_schedule_worker_rejected", { code: error.code, ...(error instanceof CalendarFailure ? error.diagnostic : {}) });
+      } }
       return json({ processed });
     }
     const { data, error } = await admin.auth.getUser(bearer);
@@ -31,7 +33,10 @@ Deno.serve(async (request) => {
     const anchor = body && typeof body === "object" && "day" in body && typeof body.day === "string" ? body.day : undefined;
     return json(await service.sync(data.user.id, anchor));
   } catch (error) {
-    if (error instanceof CalendarFailure || error instanceof ScheduleFailure) return json({ code: error.code, error: error.message }, error.status);
+    if (error instanceof CalendarFailure || error instanceof ScheduleFailure) {
+      console.warn("google_schedule_request_rejected", { action, code: error.code, ...(error instanceof CalendarFailure ? error.diagnostic : {}) });
+      return json({ code: error.code, error: error.message }, error.status);
+    }
     console.error("google_schedule_request_failed");
     return json({ code: "SCHEDULE_UNAVAILABLE", error: "Your Google schedule could not sync. Try again shortly." }, 503);
   }

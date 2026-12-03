@@ -36,7 +36,7 @@ export function useAnalyticsPreferences(userId: string | null) {
   return { ...snapshot, ready: snapshot.loaded && snapshot.preferences.noticeVersion === PRIVACY_NOTICE_VERSION };
 }
 
-export function AnalyticsPreferencesPanel({ userId }: { userId: string }) {
+export function AnalyticsPreferencesPanel({ userId, embedded = false }: { userId: string; embedded?: boolean }) {
   const colors = useTheme();
   const { showPopup } = useAppPopup();
   const openPolicy = () => openPrivacyPolicy(() => showPopup({ title: "Privacy Policy unavailable", message: "Check your connection and try again, or visit sweetmate.info/privacy in a browser.", actions: [{ label: "Got it", primary: true }] }));
@@ -74,12 +74,13 @@ export function AnalyticsPreferencesPanel({ userId }: { userId: string }) {
     }] : []),
   ];
   return (
-    <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <View style={[styles.panel, { backgroundColor: embedded ? "transparent" : colors.card, borderColor: colors.border }, embedded && { marginHorizontal: 0, borderWidth: 0, borderRadius: 0, padding: 0 }]}>
       {rows.map((row, index) => (
         <View
           key={row.key}
           style={[
             styles.row,
+            embedded && { paddingHorizontal: 0 },
             index > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
           ]}
         >
@@ -100,9 +101,9 @@ export function AnalyticsPreferencesPanel({ userId }: { userId: string }) {
       <TouchableOpacity
         accessibilityRole="link"
         onPress={openPolicy}
-        style={styles.policyLink}
+        style={[styles.policyLink, embedded && { alignItems: "flex-start" }]}
       >
-        <Text style={[styles.policyText, { color: colors.primary }]}>Read the Privacy Policy</Text>
+        <Text style={[styles.policyText, { color: colors.primary }, embedded && { fontFamily: "Inter_400Regular", fontSize: 14 }]}>Read the Privacy Policy</Text>
       </TouchableOpacity>
     </View>
   );

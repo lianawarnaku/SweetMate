@@ -184,10 +184,10 @@ export function HouseholdCompletionControl({ compact = false, chartStatus }: {
 }
 
 const styles = StyleSheet.create({
-  statusStack: { gap: 6, alignItems: "flex-start" },
+  statusStack: { gap: 0, alignItems: "flex-start" },
   statusLine: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 6 },
   statusButton: { minHeight: 44 },
-  compactText: { fontFamily: "Inter_500Medium", fontSize: 11, lineHeight: 14, flexShrink: 0 },
+  compactText: { fontFamily: "Inter_500Medium", fontSize: 12, lineHeight: 18, flexShrink: 1 },
   card: {
     marginHorizontal: 20,
     borderWidth: 1,

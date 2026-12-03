@@ -2,6 +2,7 @@ import { invitationDigest, joinedHousehold } from "@/lib/householdInvitations";
 import { resumePendingReminderExports } from "@/lib/externalTasks";
 import { saveFeedback, saveRequest } from "@/lib/saveFeedback";
 import { fetchAllRows, fetchAllRowsByIds } from "@/lib/pagination";
+import { isTransientHouseholdReadError } from "@/lib/householdRefresh";
 import { usePersonalSchedule } from "@/hooks/usePersonalSchedule";
 import { useRandomTasks } from "@/hooks/useRandomTasks";
 import type { RandomTask, RandomTaskInput } from "@/lib/randomTasks";
@@ -944,7 +945,9 @@ export function AppProvider({
   const [leaderboardPeriod, setLeaderboardPeriod] =
     useState<LeaderboardPeriod>("weekly");
   const [localPreferencesLoaded, setLocalPreferencesLoaded] = useState(false);
-  const [householdPreferencesReady, setHouseholdPreferencesReady] = useState(false);
+  const [householdPreferencesScope, setHouseholdPreferencesScope] = useState<string | null>(null);
+  const householdPreferencesReady = Boolean(session?.user.id && householdId &&
+    householdPreferencesScope === `${session.user.id}:${householdId}`);
   const [preferencesOnboardingPending, setPreferencesOnboardingPending] = useState(false);
   const [householdSetupStep, setHouseholdSetupStepState] =
     useState<HouseholdSetupStep | null>(null);
@@ -1385,12 +1388,21 @@ export function AppProvider({
   useEffect(() => {
     const userId = session?.user.id;
     if (!localPreferencesLoaded || !userId || !householdId) {
-      setHouseholdPreferencesReady(false);
+      setHouseholdPreferencesScope(null);
       return;
     }
 
     let active = true;
-    setHouseholdPreferencesReady(false);
+    const preferenceScope = `${userId}:${householdId}`;
+    const refreshingLoadedPreferences = householdPreferencesScope === preferenceScope;
+    // Reconnects and background reads must not turn an established scope back
+    // into a cold launch. A different account/household is gated immediately by
+    // the scope comparison above, before its first request completes.
+    const failPreferences = (error: unknown, message: string) => {
+      if (!active || (refreshingLoadedPreferences && isTransientHouseholdReadError(error))) return;
+      setHouseholdPreferencesScope(null);
+      setHouseholdError(message);
+    };
     const channel = supabase.channel(`household-preferences:${householdId}`);
 
     const applyPreferences = (row: { household_complete?: boolean }) => {
@@ -1419,7 +1431,7 @@ export function AppProvider({
       if (error) {
         reportSupabaseError("load household preferences", error, { householdId });
         console.warn("SweetMate preferences sync could not start:", error.message);
-        setHouseholdError("We couldn’t restore your household settings. Saved changes remain on this device. Tap Try again to reconnect and recover them.");
+        failPreferences(error, "We couldn’t restore your household settings. Saved changes remain on this device. Tap Try again to reconnect and recover them.");
         return;
       }
 
@@ -1443,20 +1455,20 @@ export function AppProvider({
               .maybeSingle();
             if (reloadError) {
               reportSupabaseError("reload household preferences", reloadError, { householdId });
-              if (active) setHouseholdError("Household settings are unavailable. Your saved data has not been cleared. Please try again.");
+              failPreferences(reloadError, "Household settings are unavailable. Your saved data has not been cleared. Please try again.");
               return;
             }
             if (existing) applyPreferences(existing);
           } else {
             console.warn("SweetMate preferences could not be created:", createError.message);
-            if (active) setHouseholdError("Household settings are unavailable. Your saved data has not been cleared. Please try again.");
+            failPreferences(createError, "Household settings are unavailable. Your saved data has not been cleared. Please try again.");
             return;
           }
         }
       }
 
       if (!active) return;
-      setHouseholdPreferencesReady(true);
+      setHouseholdPreferencesScope(preferenceScope);
       channel
         .on(
           "postgres_changes",
@@ -1488,12 +1500,11 @@ export function AppProvider({
 
     connectPreferences().catch((error) => {
       reportRuntimeError("connect household preferences", error, { householdId });
-      if (active) setHouseholdError("Household settings are unavailable. Your saved data has not been cleared. Please try again.");
+      failPreferences(error, "Household settings are unavailable. Your saved data has not been cleared. Please try again.");
     });
     return () => {
       active = false;
       appStateSubscription.remove();
-      setHouseholdPreferencesReady(false);
       supabase.removeChannel(channel);
     };
   }, [householdId, localPreferencesLoaded, session?.user.id, membershipVersion, operationRecoveryVersion]);
@@ -1516,7 +1527,8 @@ export function AppProvider({
     const generation = ++membershipLoadGenerationRef.current;
     // Refreshing invite metadata must not unmount the open settings form or
     // discard a personal code that is intentionally held only in memory.
-    if (membershipAccountRef.current !== userId || !householdId) setHouseholdLoading(true);
+    const refreshingHousehold = membershipAccountRef.current === userId && Boolean(householdId);
+    if (!refreshingHousehold) setHouseholdLoading(true);
     membershipAccountRef.current = userId;
     setHouseholdError(null);
     (async () => {
@@ -1529,6 +1541,10 @@ export function AppProvider({
       if (error || !membershipRows?.length) {
         if (error) {
           reportSupabaseError("load Sweet memberships", error, { userId });
+          if (refreshingHousehold && isTransientHouseholdReadError(error)) {
+            setHouseholdLoading(false);
+            return;
+          }
           setHouseholdError("We couldn't load your households. Please try again. Your saved changes have not been cleared.");
         }
         setMemberships([]);
@@ -1553,6 +1569,10 @@ export function AppProvider({
       if (!active || generation !== membershipLoadGenerationRef.current) return;
       if (householdError || countError) {
         reportSupabaseError("load Sweets", householdError ?? countError, { sweetIds });
+        if (refreshingHousehold && isTransientHouseholdReadError(householdError ?? countError)) {
+          setHouseholdLoading(false);
+          return;
+        }
         setHouseholdError("We couldn't load your household details. Please try again.");
         if (active) {
           setMemberships([]);
@@ -1586,13 +1606,14 @@ export function AppProvider({
           timezone: sweet.timezone ?? "UTC",
         }];
       });
-      const storedActiveSweetId = await AsyncStorage.getItem(activeSweetKey(userId));
+      const storedActiveSweetId = refreshingHousehold ? householdId : await AsyncStorage.getItem(activeSweetKey(userId));
       if (!active || generation !== membershipLoadGenerationRef.current) return;
       const selected =
         nextMemberships.find((membership) => membership.sweetId === storedActiveSweetId) ??
         nextMemberships[0];
       const selectedHousehold = selected ? householdById.get(selected.sweetId) : null;
-      if (selected && selected.sweetId !== householdId) {
+      const restoreHousehold = !refreshingHousehold || selected?.sweetId !== householdId;
+      if (selected && restoreHousehold) {
         setCloudReady(false);
         setRoommates([]);
         choresRef.current = [];
@@ -1618,7 +1639,7 @@ export function AppProvider({
         setLiveChartState(null);
         restoreCustomTasks([]);
       }
-      const cachedRaw = selected
+      const cachedRaw = selected && restoreHousehold
         ? await AsyncStorage.getItem(sweetStateKey(userId, selected.sweetId))
         : null;
       if (!active || generation !== membershipLoadGenerationRef.current) return;
@@ -1675,6 +1696,10 @@ export function AppProvider({
     })().catch((error) => {
       reportRuntimeError("load current household", error, { userId });
       if (active) {
+        if (refreshingHousehold && isTransientHouseholdReadError(error)) {
+          setHouseholdLoading(false);
+          return;
+        }
         setHouseholdError("We couldn't load your households. Please try again.");
         setHouseholdId(null);
         setHouseholdName(null);
@@ -1730,6 +1755,8 @@ export function AppProvider({
     const membership = memberships.find((item) => item.sweetId === sweetId);
     const userId = session?.user.id;
     if (!membership || !userId || sweetId === householdId) return;
+    // An older background membership request cannot undo this explicit choice.
+    membershipLoadGenerationRef.current += 1;
     track.sweetSwitched({ destination: "existing" });
     setCloudReady(false);
     setRoommates([]);
@@ -1758,7 +1785,7 @@ export function AppProvider({
     setMemberPreferences([]);
     setCurrentProposedChartState(null);
     setChartApprovals([]);
-    setHouseholdPreferencesReady(false);
+    setHouseholdPreferencesScope(null);
     const cached = sweetDataCacheRef.current[membership.sweetId];
     if (cached) {
       setChores(cached.chores);
@@ -2058,7 +2085,7 @@ export function AppProvider({
     setInviteCode(null);
     setCurrentMemberRole("member");
     setCloudReady(false);
-    setHouseholdPreferencesReady(false);
+    setHouseholdPreferencesScope(null);
     setPreferencesOnboardingPending(false);
     setHouseholdSetupStepState(null);
     setHouseholdCompleteState(false);

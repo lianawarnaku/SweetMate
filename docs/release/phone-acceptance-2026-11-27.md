@@ -5,6 +5,12 @@ build number, source commit, iPhone/iOS version, time and network conditions.
 Browser personas and JavaScript exports are not evidence of device acceptance.
 Use disposable households and items; preserve real household records.
 
+For the November 28 points/conflict/shared-tab fixes, also complete the
+[targeted device and browser checklist](reliability-phone-acceptance-2026-11-28.md)
+under the [coordinated rollout plan](coordinated-reliability-rollout-2026-11-28.md).
+It records exact expected score/receipt results and legacy-queue handling. All
+targeted cases remain NOT RUN; no candidate, deployment or build is authorized.
+
 - [ ] Upgrade while already signed in: restore the same user and households,
   force quit/reopen, refresh the session, then sign out and switch accounts.
 - [ ] Confirm all content cards are solid black in dark appearance and controls
@@ -42,6 +48,11 @@ Use disposable households and items; preserve real household records.
   lost payments or stale approval accepted.
 - [ ] Check optional telemetry off/on/off and another account's independent
   consent. No location or Google event/task content should enter telemetry.
+- [ ] Only for an explicitly authorized name-sharing candidate, complete the
+  [name-sharing device/network matrix](../privacy/name-sharing-preparation-2026-11-28.md):
+  product consent alone cannot send names, own/peer author boundaries hold,
+  opt-out/account switches invalidate delayed callbacks, and offline SDK queues
+  have documented behavior. Production name collection remains disabled now.
 - [ ] Delete only an explicitly disposable review account; check private data,
   access revocation, retained shared history and Google disconnect behavior.
 - [ ] Recheck fresh installation and device backup/reinstall separately; a surviving

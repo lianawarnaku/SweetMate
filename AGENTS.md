@@ -39,6 +39,14 @@ November 25, 2026. Review the release-polish checklist in
 `docs/release/website-and-google-verification.md`. This reminder concerns public
 launch; it does not block continued internal TestFlight testing.
 
+On December 2, 2026, the owner again deferred the paid `auth.sweetmate.info`
+authentication domain. Bring it up only when the owner explicitly starts serious
+public-launch preparation, alongside the remaining Google verification work.
+Review current Supabase plan/add-on pricing before any decision. This is a
+contextual launch reminder, not a dated notification or authorization to buy,
+upgrade, change DNS/authentication, or start a native release. Ordinary debugging
+and Google Calendar connection work should continue using the existing domain.
+
 # TestFlight release control
 
 On November 25, 2026, the owner explicitly stopped build 51 and said not to build

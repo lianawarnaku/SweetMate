@@ -1,7 +1,7 @@
 import { SettingsDrawer } from "@/components/SettingsDrawer";
 import { Feather } from "@expo/vector-icons";
 import { Tabs, type BottomTabBarProps } from "expo-router/js-tabs";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   InteractionManager,
@@ -56,6 +56,7 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
   const indicatorX = useRef(new Animated.Value(0)).current;
   const bubbleActivity = useRef(new Animated.Value(0)).current;
   const indicatorXValue = useRef(0);
+  const activeGesture = useRef<object | null>(null);
   const dragStartX = useRef(0);
   const dragActive = useRef(false);
   const draggedIndex = useRef(-1);
@@ -66,17 +67,12 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
   const animationVersion = useRef(0);
   const animationRunning = useRef(false);
   const targetX = useRef(0);
-  const previousGeometry = useRef({ width: 0, count: 0, reduceMotion });
+  const previousGeometry = useRef({ width: 0, routes: "", reduceMotion });
   const focusedVisibleIndex = visibleRoutes.findIndex((route) => route.key === focusedRouteKey);
   const tabWidth = contentWidth > 0 ? contentWidth / visibleRoutes.length : 0;
-  const boundedIndicatorX = useMemo(
-    () => indicatorX.interpolate({
-      inputRange: [0, Math.max(1, tabWidth * (visibleRoutes.length - 1))],
-      outputRange: [0, Math.max(1, tabWidth * (visibleRoutes.length - 1))],
-      extrapolate: "clamp",
-    }),
-    [indicatorX, tabWidth, visibleRoutes.length],
-  );
+  const routeGeometry = JSON.stringify(visibleRoutes.map((route) => route.key));
+  const interactionConfig = JSON.stringify([routeGeometry, tabWidth, focusedRouteKey, reduceMotion]);
+  const currentInteractionConfig = useRef(interactionConfig);
 
   const clearHold = useCallback(() => {
     if (holdTimer.current) clearTimeout(holdTimer.current);
@@ -149,22 +145,24 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
     });
   }, [bubbleActivity, indicatorX, reduceMotion, tabWidth, visibleRoutes.length]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    currentInteractionConfig.current = interactionConfig;
+    activeGesture.current = null;
+    clearHold();
+    dragActive.current = false;
+    draggedIndex.current = focusedVisibleIndex;
     if (!tabWidth) return;
     const previous = previousGeometry.current;
     const geometryChanged = previous.width !== tabWidth ||
-      previous.count !== visibleRoutes.length || previous.reduceMotion !== reduceMotion;
-    previousGeometry.current = { width: tabWidth, count: visibleRoutes.length, reduceMotion };
-    if (geometryChanged) {
-      clearHold();
-      dragActive.current = false;
-      settleIndicator(focusedVisibleIndex, false);
-    } else if (!dragActive.current) {
-      settleIndicator(focusedVisibleIndex);
-    }
-  }, [clearHold, focusedVisibleIndex, reduceMotion, settleIndicator, tabWidth, visibleRoutes.length]);
+      previous.routes !== routeGeometry || previous.reduceMotion !== reduceMotion;
+    previousGeometry.current = { width: tabWidth, routes: routeGeometry, reduceMotion };
+    // Rebase before paint when slots reflow. Destinations and drag updates are
+    // already clamped, so both native views can keep the same transform node.
+    settleIndicator(focusedVisibleIndex, !geometryChanged);
+  }, [clearHold, focusedVisibleIndex, interactionConfig, reduceMotion, routeGeometry, settleIndicator, tabWidth]);
 
   useEffect(() => () => {
+    activeGesture.current = null;
     clearHold();
     animationVersion.current += 1;
     indicatorX.stopAnimation();
@@ -190,7 +188,7 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
     if (visibleRoutes.length <= 1) {
       showPopup({
         title: "Keep one tab visible",
-        message: "Restore another tab in Settings → App Preferences → App Appearance before hiding this one.",
+        message: "Restore another tab in Settings → Display Preferences → App Appearance before hiding this one.",
         icon: "eye",
         actions: [{ label: "Got it" }],
       });
@@ -198,13 +196,16 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
     }
     showPopup({
       title: `Hide ${label}?`,
-      message: "You can restore this tab in Settings → App Preferences → App Appearance.",
+      message: "You can restore this tab in Settings → Display Preferences → App Appearance.",
       icon: "eye-off",
       actions: [
         { label: "Hide tab", primary: true, onPress: () => {
           if (!setTabHidden(name, true)) {
             throw new Error("Keep at least one tab visible. Restore another tab in App Appearance first.");
           }
+          activeGesture.current = null;
+          clearHold();
+          dragActive.current = false;
           const currentState = navigation.getState();
           if (currentState.routes[currentState.index]?.name === name) {
             const next = tabAfterHiding(visibleRoutes, name);
@@ -214,14 +215,19 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
         { label: "Cancel" },
       ],
     });
-  }, [navigation, setTabHidden, showPopup, visibleRoutes]);
+  }, [clearHold, navigation, setTabHidden, showPopup, visibleRoutes]);
 
   const indicatorPanResponder = useMemo(
-    () =>
-      PanResponder.create({
+    () => {
+      const gestureToken = {};
+      const isCurrentGesture = () => activeGesture.current === gestureToken &&
+        currentInteractionConfig.current === interactionConfig;
+      return PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
         onPanResponderGrant: () => {
+          if (currentInteractionConfig.current !== interactionConfig) return;
+          activeGesture.current = gestureToken;
           clearHold();
           longPressConsumed.current = false;
           const version = ++animationVersion.current;
@@ -261,6 +267,7 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
           }, TAB_MENU_HOLD_MS);
         },
         onPanResponderMove: (_event, gesture) => {
+          if (!isCurrentGesture()) return;
           if (Math.abs(gesture.dx) > TAB_MENU_MOVE_TOLERANCE || Math.abs(gesture.dy) > TAB_MENU_MOVE_TOLERANCE) {
             if (menuTimer.current) clearTimeout(menuTimer.current);
             menuTimer.current = null;
@@ -277,6 +284,8 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
           }
         },
         onPanResponderRelease: () => {
+          if (!isCurrentGesture()) return;
+          activeGesture.current = null;
           clearHold();
           if (longPressConsumed.current) {
             dragActive.current = false;
@@ -290,14 +299,17 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
           settleIndicator(navigateToVisibleIndex(index));
         },
         onPanResponderTerminate: () => {
+          if (!isCurrentGesture()) return;
+          activeGesture.current = null;
           clearHold();
           dragActive.current = false;
           settleIndicator(focusedVisibleIndex);
         },
-      }),
+      });
+    },
     // Recreate the responder when route geometry changes so its closures match.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bubbleActivity, clearHold, focusedRouteKey, focusedVisibleIndex, indicatorX, navigation, reduceMotion, requestHideTab, settleIndicator, tabWidth, visibleRoutes],
+    [bubbleActivity, clearHold, focusedRouteKey, focusedVisibleIndex, indicatorX, interactionConfig, navigation, reduceMotion, requestHideTab, settleIndicator, tabWidth, visibleRoutes],
   );
 
   useEffect(() => {
@@ -346,7 +358,7 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
               pointerEvents="none"
               style={[
                 styles.selectionFrame,
-                { width: tabWidth, transform: [{ translateX: boundedIndicatorX }] },
+                { width: tabWidth, transform: [{ translateX: indicatorX }] },
               ]}
             >
               <Animated.View
@@ -371,7 +383,7 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
                 styles.selectionGestureTarget,
                 {
                   width: tabWidth,
-                  transform: [{ translateX: boundedIndicatorX }],
+                  transform: [{ translateX: indicatorX }],
                 },
               ]}
               {...indicatorPanResponder.panHandlers}

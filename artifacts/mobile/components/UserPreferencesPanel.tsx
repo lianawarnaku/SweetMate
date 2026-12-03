@@ -16,7 +16,7 @@ const SCHEME_LABELS: Record<ColorScheme, string> = {
   blueWhite: "Navy Blue",
 };
 
-export function UserPreferencesPanel() {
+export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean } = {}) {
   const colors = useTheme();
   const {
     colorScheme,
@@ -32,10 +32,10 @@ export function UserPreferencesPanel() {
   } = useAppContext();
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={[styles.title, { color: colors.foreground }]}>App Appearance</Text>
+    <View style={[styles.card, { backgroundColor: embedded ? "transparent" : colors.card, borderColor: colors.border }, embedded && styles.embedded]}>
+      <Text style={[styles.title, { color: colors.foreground }, embedded && styles.embeddedTitle]}>App appearance</Text>
       <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>Accent</Text>
-      <View style={styles.schemeGrid}>
+      <View style={embedded ? styles.schemeList : styles.schemeGrid}>
         {(Object.keys(colorSchemes) as ColorScheme[]).map((scheme) => {
           const palette = resolveThemeTokens("dark", scheme);
           const active = colorScheme === scheme;
@@ -46,13 +46,14 @@ export function UserPreferencesPanel() {
               accessibilityState={{ checked: active }}
               aria-checked={active}
               onPress={() => setColorScheme(scheme)}
-              containerStyle={styles.schemeOptionSlot}
+              containerStyle={embedded ? styles.schemeListSlot : styles.schemeOptionSlot}
               style={[
                 styles.schemeOption,
                 {
                   borderColor: active ? colors.primary : colors.border,
                   backgroundColor: colors.background,
                 },
+                embedded && styles.schemeListOption,
               ]}
             >
               <View
@@ -122,6 +123,11 @@ export function UserPreferencesPanel() {
 }
 
 const styles = StyleSheet.create({
+  embedded: { marginHorizontal: 0, borderWidth: 0, borderRadius: 0, padding: 0 },
+  embeddedTitle: { fontSize: 14 },
+  schemeList: { gap: 0 },
+  schemeListSlot: { width: "100%" },
+  schemeListOption: { minHeight: 46, width: "100%", borderWidth: 0, borderRadius: 0, paddingHorizontal: 0 },
   card: {
     marginHorizontal: 20,
     borderWidth: 1,

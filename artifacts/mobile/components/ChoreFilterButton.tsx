@@ -62,6 +62,6 @@ const styles = StyleSheet.create({
   rim: { borderWidth: 1 },
   rounded: { borderRadius: 6 },
   pill: { borderRadius: 22 },
-  text: { ...setupChipText, textAlign: "center" },
+  text: { ...setupChipText, textTransform: "none", textAlign: "center" },
   selectedText: { fontFamily: "Inter_600SemiBold" },
 });

@@ -1,5 +1,15 @@
 # Apple App Privacy worksheet
 
+November 28 name-analytics preparation: the [activation package](name-sharing-preparation-2026-11-28.md)
+contains the exact additive store-answer draft, checked against current Apple
+definitions. Other User Content and Purchase History gain Analytics purposes for
+the future separately opted-in feature; random analytics User ID and Product
+Interaction are conservatively linked, with no tracking. No App Store Connect
+answers were saved/published and the production flag remains off. Public policy
+publication, PostHog access/MFA, Signed DPA and retention checks are complete.
+Synthetic-event erasure remains pending (two events still queryable November 28).
+Use that current package over the older open vendor tasks below.
+
 Updated November 27, 2026. This worksheet prepares the next release. Location-related App Store Connect checks and the saved Shared Location correction are recorded in [the location privacy report](location-privacy-2026-11-27.md); other rows remain a release worksheet. Reconcile it with the production build and vendor settings before publishing. Name analytics remains gated off until the matching public policy and store disclosures are ready.
 
 | Apple data type | Collection and purpose | Linked to user | Tracking |

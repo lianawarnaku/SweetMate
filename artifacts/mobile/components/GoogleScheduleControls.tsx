@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, { useRef, useState } from "react";
+import { ActivityIndicator, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassButton } from "@/components/GlassButton";
@@ -22,11 +22,26 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
   const [taskIds, setTaskIds] = useState<string[]>([]);
   const [shareBusy, setShareBusy] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dismissed = useRef<(() => void) | null>(null);
+  const hideBeforeGoogle = async () => {
+    if (visible && Platform.OS === "ios") await new Promise<void>(resolve => {
+      dismissed.current = resolve;
+      setVisible(false);
+    });
+    else setVisible(false);
+  };
   const connect = async () => {
     setBusy(true); setError(null);
-    try { await connection.connect(); setSources(await schedule.sources()); }
-    catch (failure) { setError(failure && typeof failure === "object" && "message" in failure ? String(failure.message) : "Google could not connect."); }
+    let pickerOpened = false;
+    try {
+      // ASWebAuthenticationSession must not compete with a presented RN Modal.
+      await hideBeforeGoogle();
+      await connection.connect();
+      setVisible(true); pickerOpened = true; setSources(await schedule.sources());
+    }
+    catch (failure) { if (!pickerOpened) setVisible(true); setError(failure && typeof failure === "object" && "message" in failure ? String(failure.message) : "Google could not connect."); }
     finally { setBusy(false); }
   };
   const open = async () => {
@@ -34,17 +49,22 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
     setCalendarIds(schedule.prefs?.calendar_ids ?? []);
     setTaskIds(schedule.prefs?.task_list_ids ?? []);
     setShareBusy(schedule.sharing);
-    setSources(null); setError(null); setVisible(true); setBusy(true);
+    setSources(null); setError(null); setBusy(true);
+    let pickerOpened = false;
     try {
       if (!await connection.refresh()) await connection.connect();
+      setVisible(true); pickerOpened = true;
       setSources(await schedule.sources());
-    } catch (failure) { setError(failure && typeof failure === "object" && "message" in failure ? String(failure.message) : "Your Google calendars could not load."); }
+    } catch (failure) { if (!pickerOpened) setVisible(true); setError(failure && typeof failure === "object" && "message" in failure ? String(failure.message) : "Your Google calendars could not load."); }
     finally { setBusy(false); }
   };
-  const close = () => { if (!busy && !connection.busy) setVisible(false); };
+  // A stalled Google page or source request must not trap the person behind
+  // our sheet. Closing leaves the shared connection operation running safely;
+  // only an in-flight preference save needs to finish before dismissal.
+  const close = () => { if (!saving) setVisible(false); };
   const save = async (enabled = true) => {
     if (busy) return;
-    setBusy(true); setError(null);
+    setBusy(true); setSaving(true); setError(null);
     try {
       const zone = schedule.prefs?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";
       if (householdId && (!shareBusy || !enabled)) await schedule.shareBusy(false);
@@ -52,7 +72,7 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
       if (householdId && enabled && shareBusy) await schedule.shareBusy(true);
       setVisible(false);
     } catch (failure) { setError(failure && typeof failure === "object" && "message" in failure ? String(failure.message) : "Your schedule preferences could not save."); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setSaving(false); }
   };
   const row = (id: string, name: string, selected: string[], set: (ids: string[]) => void) => <TouchableOpacity key={id} accessibilityRole="checkbox" accessibilityLabel={name} aria-checked={selected.includes(id)} accessibilityState={{ checked: selected.includes(id) }} disabled={busy}
     onPress={() => set(selected.includes(id) ? selected.filter((value) => value !== id) : [...selected, id])} style={styles.choice}>
@@ -70,7 +90,7 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
   return <View style={[styles.controls, placement === "settings" && styles.settingsControls]}>
     {showLauncher && <View style={styles.header}>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={launcherLabel} disabled={!schedule.userId || !schedule.ready || busy || connection.busy} onPress={() => void open()} style={styles.link}>
-        <Feather name="calendar" size={14} color={colors.mutedForeground} /><Text style={[styles.linkText, { color: colors.mutedForeground }]}>{launcherLabel}</Text>
+        {busy || connection.busy ? <ActivityIndicator size="small" color={colors.mutedForeground} /> : <Feather name="calendar" size={14} color={colors.mutedForeground} />}<Text style={[styles.linkText, { color: colors.mutedForeground }]}>{launcherLabel}</Text>
       </TouchableOpacity>
       {placement === "settings" && schedule.prefs?.enabled && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Refresh Google schedule" disabled={schedule.loading} onPress={() => void schedule.sync(day).catch(() => {})} style={styles.refresh}>
         {schedule.loading ? <ActivityIndicator size="small" color={colors.mutedForeground} /> : <Feather name="refresh-cw" size={15} color={colors.mutedForeground} />}
@@ -78,7 +98,7 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
     </View>}
     {connectionError && <Text accessibilityRole="alert" style={[styles.meta, { color: colors.destructive }]}>{connectionError}</Text>}
     {schedule.error && <Text accessibilityRole="alert" style={[styles.meta, { color: colors.destructive }]}>{schedule.error}</Text>}
-    <Modal visible={visible} transparent animationType={reduceMotion ? "none" : "fade"} onRequestClose={close}>
+    <Modal visible={visible} transparent animationType={reduceMotion ? "none" : "fade"} onRequestClose={close} onDismiss={() => { const done = dismissed.current; dismissed.current = null; done?.(); }}>
       <View style={[styles.overlay, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
         <GlassModalBackdrop onPress={close} accessibilityLabel="Close Google schedule settings" />
         <GlassModalSurface style={styles.sheet}>
@@ -97,11 +117,11 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
               </View>}
             </>}
             {error && <Text accessibilityRole="alert" style={[styles.meta, { color: colors.destructive }]}>{error}</Text>}
-            {!sources && <GlassButton tone="neutral" disabled={busy} onPress={() => void connect()} style={{ borderRadius: 12 }}><Text style={[styles.name, { color: colors.foreground }]}>Connect or reconnect Google</Text></GlassButton>}
+            {!sources && <GlassButton tone="neutral" disabled={busy} onPress={() => void connect()} style={{ borderRadius: 12 }}><Text style={[styles.name, { color: colors.foreground }]}>{connection.connected === true ? "Try loading again" : "Connect or reconnect Google"}</Text></GlassButton>}
             {schedule.prefs?.enabled && <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void save(false)} style={styles.link}><Text style={[styles.linkText, { color: colors.mutedForeground }]}>Stop importing</Text></TouchableOpacity>}
           </ScrollView>
           <View style={styles.actions}>
-            <GlassButton tone="neutral" disabled={busy} onPress={close} style={styles.button}><Text style={[styles.name, { color: colors.foreground }]}>Cancel</Text></GlassButton>
+            <GlassButton tone="neutral" disabled={saving} onPress={close} style={styles.button}><Text style={[styles.name, { color: colors.foreground }]}>Cancel</Text></GlassButton>
             {sources && <GlassButton disabled={busy || calendarIds.length + taskIds.length === 0} onPress={() => void save()} style={styles.button}>{busy ? <ActivityIndicator color={colors.actionForeground} /> : <Text style={[styles.name, { color: colors.actionForeground }]}>Save</Text>}</GlassButton>}
           </View>
         </GlassModalSurface>

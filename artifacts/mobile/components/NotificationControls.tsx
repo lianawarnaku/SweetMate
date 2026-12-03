@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { useTheme } from "@/constants/colors";
 import { Surface } from "./Surface";
+import { AppSwitch } from "./AppSwitch";
 import { GlassButton } from "./GlassButton";
 import { GlassModalSurface, GlassModalBackdrop } from "./GlassModalSurface";
 import {
@@ -144,12 +145,14 @@ export function NotificationPrompt({ eligible }: { eligible: boolean }) {
     </Modal>
   );
 }
-export function NotificationPreferencesPanel({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
+export function NotificationPreferencesPanel({ defaultOpen = false, embedded = false }: { defaultOpen?: boolean; embedded?: boolean } = {}) {
   const state = useNotificationPreferences(), p = state.preferences, colors = useTheme();
   const [expanded, setExpanded] = useState(defaultOpen), [error, setError] = useState("");
   useEffect(() => { setExpanded(defaultOpen);setError(""); }, [defaultOpen, state.userId]);
   const disabled = !state.ready || state.busy;
   const enabled = p.housemate_nudges && (p.chores || p.expenses);
+  const Panel = embedded ? View : Surface;
+  const Toggle = embedded ? AppSwitch : Switch;
   const toggle = async (value: boolean) => {
     setError("");
     try {
@@ -157,18 +160,18 @@ export function NotificationPreferencesPanel({ defaultOpen = false }: { defaultO
       else await notificationPreferences.save(value ? { housemate_nudges: true, chores: true, expenses: true, quiet_enabled: false } : { housemate_nudges: false });
     } catch { setError("Could not update notifications. Please try again."); }
   };
-  return <Surface style={{marginHorizontal:16,marginTop:20,borderColor:colors.border,borderWidth:1,borderRadius:20}}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Notifications" accessibilityState={{expanded}} aria-expanded={expanded}
+  return <Panel style={embedded ? {} : {marginHorizontal:16,marginTop:20,borderColor:colors.border,borderWidth:1,borderRadius:20}}>
+    {!embedded && <Pressable accessibilityRole="button" accessibilityLabel="Notifications" accessibilityState={{expanded}} aria-expanded={expanded}
       onPress={()=>setExpanded(value=>!value)} style={{minHeight:72,paddingHorizontal:16,paddingVertical:12,flexDirection:"row",alignItems:"center",gap:12}}>
       <View style={{width:36,height:36,borderRadius:12,backgroundColor:colors.primary+"18",alignItems:"center",justifyContent:"center"}}><Feather accessible={false} name="bell" size={18} color={colors.primary}/></View>
       <Text style={{flex:1,color:colors.foreground,fontFamily:"Inter_600SemiBold",fontSize:15}}>Notifications</Text>
       <Feather accessible={false} name={expanded?"chevron-down":"chevron-right"} size={19} color={colors.mutedForeground}/>
-    </Pressable>
-    {expanded && <View style={{gap:12,paddingHorizontal:16,paddingBottom:16}}>
+    </Pressable>}
+    {(embedded || expanded) && <View style={{gap:12,paddingHorizontal:embedded ? 0 : 16,paddingBottom:embedded ? 0 : 16}}>
       <Text style={{color:colors.mutedForeground,fontSize:15}}>Get a phone alert only when a housemate nudges you about a chore or shared expense. No automatic reminders.</Text>
       <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:12,minHeight:48}}>
         <Text style={{color:colors.foreground,fontFamily:"Inter_500Medium",fontSize:16,flex:1}}>Allow nudge notifications</Text>
-        <Switch accessibilityLabel="Allow nudge notifications" disabled={disabled} value={enabled}
+        <Toggle accessibilityLabel="Allow nudge notifications" disabled={disabled} value={enabled}
           onValueChange={value=>void toggle(value)} trackColor={{true:colors.primary,false:colors.border}}/>
       </View>
       <Text accessibilityLiveRegion="polite" style={{color:colors.foreground}}>Phone alerts: {{enabled:"Enabled",disabled:"Off in phone settings",quiet:"Silent alerts in phone settings",not_requested:"Not enabled yet",checking:"Checking…",unavailable:"Available on iPhone; in-app nudges remain available here"}[state.permission]}</Text>
@@ -178,10 +181,10 @@ export function NotificationPreferencesPanel({ defaultOpen = false }: { defaultO
       </GlassButton>}
       <Text style={{color:colors.mutedForeground}}>Nudges stay in your in-app inbox. Your household sees your last checked notification status. iPhone Focus, Silent mode and notification settings can affect banners and sounds.</Text>
       {state.deviceError && <><Text accessibilityRole="alert" style={{color:colors.destructive}}>{state.deviceError}</Text><GlassButton tone="neutral" onPress={refreshNotificationRegistration}><Text style={{color:colors.foreground}}>Retry phone registration</Text></GlassButton></>}
-      {(state.error || error) && <Text accessibilityRole="alert" style={{color:colors.destructive}}>{state.error || error}</Text>}
+      {Boolean(state.error || error) && <Text accessibilityRole="alert" style={{color:colors.destructive}}>{state.error || error}</Text>}
       {!state.ready && <GlassButton tone="neutral" onPress={()=>void notificationPreferences.refresh()}><Text style={{color:colors.foreground}}>Retry notification settings</Text></GlassButton>}
     </View>}
-  </Surface>;
+  </Panel>;
 }
 export function MemberNotificationBell({
   status,

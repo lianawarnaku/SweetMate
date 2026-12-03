@@ -38,8 +38,10 @@ const categories: Category[] = ["suggestion", "bug", "other"];
 
 export function FeedbackSection({
   userId,
+  embedded = false,
 }: {
   userId: string;
+  embedded?: boolean;
 }) {
   const colors = useTheme();
   const insets = useSafeAreaInsets();
@@ -152,30 +154,34 @@ export function FeedbackSection({
     <View
       style={[
         styles.card,
-        { backgroundColor: colors.card, borderColor: colors.border },
+        { backgroundColor: embedded ? "transparent" : colors.card, borderColor: colors.border },
+        embedded && { marginHorizontal: 0, marginTop: 0, marginBottom: 0, padding: 0, borderWidth: 0, borderRadius: 0, gap: 0 },
       ]}
     >
-      <View style={styles.headingRow}>
+      {!embedded && <View style={styles.headingRow}>
         <Feather name="message-square" size={20} color={colors.primary} />
         <Text accessibilityRole="header" style={[styles.title, textColor]}>
           Suggestions &amp; Feedback
         </Text>
-      </View>
+      </View>}
       <Pressable
         ref={opener}
         accessibilityRole="button"
+        accessibilityLabel="Send feedback"
         onPress={() => {
           reset();
           setVisible(true);
         }}
         style={({ pressed }) => [
           styles.button,
-          { backgroundColor: colors.action, opacity: pressed ? 0.8 : 1 },
+          { backgroundColor: embedded ? "transparent" : colors.action, opacity: pressed ? 0.8 : 1 },
+          embedded && { minHeight: 52, borderRadius: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, justifyContent: "space-between", paddingHorizontal: 0 },
         ]}
       >
-        <Text style={[styles.buttonText, { color: colors.actionForeground }]}>
-          Send Feedback
+        <Text style={[styles.buttonText, { color: embedded ? colors.foreground : colors.actionForeground }, embedded && { fontFamily: "Inter_400Regular", fontSize: 14 }]}>
+          {embedded ? "Send feedback" : "Send Feedback"}
         </Text>
+        {embedded ? <Feather accessible={false} name="chevron-right" size={17} color={colors.mutedForeground} /> : null}
       </Pressable>
       <Modal
         visible={visible}

@@ -22,6 +22,7 @@ type InviteCodeCardProps = {
   onRetry?: () => void;
   compact?: boolean;
   paused?: boolean;
+  list?: boolean;
 };
 
 export function InviteCodeCard({
@@ -30,6 +31,7 @@ export function InviteCodeCard({
   onRetry,
   compact = false,
   paused = false,
+  list = false,
 }: InviteCodeCardProps) {
   const colors = useTheme();
   const [status, setStatus] = useState<string | null>(null);
@@ -83,7 +85,7 @@ export function InviteCodeCard({
         { backgroundColor: compact ? "transparent" : colors.card, borderColor: colors.border },
       ]}
     >
-      <View style={styles.headingRow}>
+      {!list && <View style={styles.headingRow}>
         <View style={[styles.icon, { backgroundColor: colors.primary + "14" }]}>
           <Feather name="user-plus" size={19} color={colors.primary} />
         </View>
@@ -93,7 +95,8 @@ export function InviteCodeCard({
             Send this private code to someone you want to join your Sweet.
           </Text>
         </View>
-      </View>
+      </View>}
+      {list ? <Text style={[styles.stateText, { color: colors.mutedForeground, fontSize: 12 }]}>Invite code</Text> : null}
 
       {loading ? (
         <View style={styles.stateRow}>
@@ -107,7 +110,7 @@ export function InviteCodeCard({
           <Text
             accessibilityLabel={`Invite code ${inviteCode.split("").join(" ")}`}
             selectable
-            style={[styles.code, { color: colors.foreground, backgroundColor: colors.muted }]}
+            style={[styles.code, { color: colors.foreground, backgroundColor: list ? "transparent" : colors.muted }, list && { paddingHorizontal: 0, paddingVertical: 4, borderRadius: 0, textAlign: "left", fontFamily: "Inter_400Regular", fontSize: 17 }]}
           >
             {inviteCode}
           </Text>

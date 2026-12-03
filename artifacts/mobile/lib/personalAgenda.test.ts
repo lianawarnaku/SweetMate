@@ -41,7 +41,6 @@ function fixture(count = 2) {
   const jsx = (type: Element["type"], props: Element["props"]) => ({ type, props });
   const native = Object.fromEntries(["ActivityIndicator", "KeyboardAvoidingView", "Modal", "ScrollView", "Text", "TextInput", "TouchableOpacity", "View"].map(name => [name, name]));
   const modules: Record<string, any> = {
-    "@/components/ChecklistComplete": { ChecklistComplete: "ChecklistComplete" },
     react: { ...react, default: react }, "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": { ...native, StyleSheet: { create: (value: any) => value, absoluteFill: {} }, Linking: { openURL: async (url: string) => { links.push(url); } } },
     "react-native-svg": { default: "Svg", Circle: "Circle" }, "@expo/vector-icons": { Feather: "Feather" },
@@ -214,10 +213,10 @@ for (const item of lastThree.snapshot()) {
   action(lastThree.render(), `Complete in SweetMate: ${item.title}`).props.onPress();
   await settle();
 }
-assert(!nodes(lastThree.render()).some(node => node.type === "ChecklistComplete"), "wait for departing rows before celebrating");
+assert.equal(rowOrder(lastThree.render()).length, 3, "departing rows remain visible until their checkmark feedback finishes");
 lastThree.releaseFeedback();
 assert.equal(rowOrder(lastThree.render()).length, 0, "all final three completed imported items must leave the default list");
-assert(nodes(lastThree.render()).some(node => node.type === "ChecklistComplete"), "the finished list shows congratulations");
+assert(!text(lastThree.render()).includes("Everything checked off"), "finishing the agenda must not add a completion message");
 assert.equal(lastThree.snapshot().length, 3, "hiding completed rows must preserve all saved records");
 action(lastThree.render(), "View completed items").props.onPress();
 assert.equal(rowOrder(lastThree.render()).length, 3, "explicit completed history keeps undo available");
@@ -225,6 +224,6 @@ action(lastThree.render(), `Mark incomplete in SweetMate: ${lastThree.snapshot()
 await settle();
 action(lastThree.render(), "Hide completed items").props.onPress();
 assert.equal(rowOrder(lastThree.render()).length, 1, "undo returns the item to the checklist");
-assert(!nodes(lastThree.render()).some(node => node.type === "ChecklistComplete"), "undo removes the completed state");
-assert(!nodes(fixture(0).render()).some(node => node.type === "ChecklistComplete"), "an empty plan must not falsely congratulate");
+assert(!text(lastThree.render()).includes("Everything checked off"), "undo must not display a completion message");
+assert(!text(fixture(0).render()).includes("Everything checked off"), "an empty plan must not falsely congratulate");
 console.log("Final-three completion, data preservation, explicit history, undo and empty-plan checks passed");

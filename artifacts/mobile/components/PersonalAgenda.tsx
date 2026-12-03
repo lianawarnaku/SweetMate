@@ -1,4 +1,3 @@
-import { ChecklistComplete } from "@/components/ChecklistComplete";
 import { saveFeedback } from "@/lib/saveFeedback";
 import { SaveFeedbackNotice } from "@/components/SaveFeedbackNotice";
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -139,7 +138,7 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
     finally { working.current = false; setSaving(false); }
   };
   return <View>
-    {allDone ? <ChecklistComplete /> : (["morning", "night"] as const).map((part) => {
+    {!allDone && (["morning", "night"] as const).map((part) => {
       const dayChores = chores.filter((chore) => (chore.timeOfDay === "night" ? "night" : "morning") === part);
       const personal = visible.filter((item) => scheduleItemPeriod(item, timezone, day) === part).sort((a, b) => {
         // Finish the jiggle before moving the newly checked row.
