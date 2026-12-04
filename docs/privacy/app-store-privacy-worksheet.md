@@ -1,38 +1,90 @@
-# Apple App Privacy worksheet
+# Apple App Privacy — build 63
 
-November 28 name-analytics preparation: the [activation package](name-sharing-preparation-2026-11-28.md)
-contains the exact additive store-answer draft, checked against current Apple
-definitions. Other User Content and Purchase History gain Analytics purposes for
-the future separately opted-in feature; random analytics User ID and Product
-Interaction are conservatively linked, with no tracking. No App Store Connect
-answers were saved/published and the production flag remains off. Public policy
-publication, PostHog access/MFA, Signed DPA and retention checks are complete.
-Synthetic-event erasure remains pending (two events still queryable November 28).
-Use that current package over the older open vendor tasks below.
+Updated December 4, 2026. Reconciled against release source
+`e5bac10627af97bff10efe4994ba5cb0d7717432`, the signed 1.0.0 (63) archive,
+EAS production variable names, current PostHog retention/transformation metadata,
+and the authenticated App Store Connect form for app 6794171916.
+The changes below were **published in App Store Connect**, independently of an
+app review submission or App Store release. No new native build was started.
 
-Updated November 27, 2026. This worksheet prepares the next release. Location-related App Store Connect checks and the saved Shared Location correction are recorded in [the location privacy report](location-privacy-2026-11-27.md); other rows remain a release worksheet. Reconcile it with the production build and vendor settings before publishing. Name analytics remains gated off until the matching public policy and store disclosures are ready.
+| Apple data type | Declared purposes | Linked | Tracking | Release evidence |
+| --- | --- | --- | --- | --- |
+| Name | App Functionality | Yes | No | Display name and optional Google sign-in profile |
+| Email Address | App Functionality | Yes | No | Authentication and optional support contact |
+| Other Financial Info | App Functionality | Yes | No | Shared expense amounts, debts, repayments and reciprocal offsets; no transfer of money |
+| Photos or Videos | App Functionality | Yes | No | Optional profile image |
+| Customer Support | App Functionality | Yes | No | Account-linked feedback and support messages |
+| Other User Content | App Functionality, Analytics | Yes | No | Shared content, private personal tasks and private Google imports; only eligible newly added chore/item/expense labels reach analytics with separate consent |
+| User ID | App Functionality, Analytics | Yes | No | Account IDs; account/device-scoped random analytics identity |
+| Device ID | App Functionality, Analytics | Yes | No | Device registration/push identifiers and SDK identifiers; no advertising ID use |
+| Purchase History (Purchases) | App Functionality, Analytics | Yes | No | Expense purchase records and shopping/purchase tendencies; eligible labels only for analytics. Shopping intentions are not proof of purchase |
+| Product Interaction | Analytics | Yes | No | Optional opens, screen visits, active time and categorical feature actions |
+| Performance Data | App Functionality, Analytics | Yes | No | Optional bucketed launch, screen-ready, hydration and synchronization timings |
+| Other Diagnostic Data | App Functionality, Analytics | Yes | No | Optional coarse workflow failure category and affected operation; technical service/security processing |
 
-| Apple data type | Collection and purpose | Linked to user | Tracking |
-| --- | --- | --- | --- |
-| Email Address / User ID | Account authentication and app functionality | Yes | No |
-| Other User Content | Chores, shopping, expense/borrowing titles and other saved content for app functionality. Separately opted-in new chore/item/expense names also go to PostHog for Analytics when the gated feature is released. | Yes; random analytics IDs do not guarantee anonymity | No |
-| Purchases / Purchase History | Expense purchase titles and shopping/purchase tendencies for app functionality; Analytics for eligible names only with the additional opt-in. A shopping-list entry is an intention, not proof of a purchase. | Yes, conservatively | No |
-| Other Financial Info | Expense amounts, balances, debts and repayments for app functionality. The name-analytics events exclude amounts, balances and payments. | Yes | No |
-| Photos or Videos | Optional profile photo, app functionality | Yes | No |
-| Product Interaction | Optional opens, screens, active time, setup and feature actions, Analytics | Yes, conservatively; device/account-scoped random ID | No |
-| Other Diagnostic Data / Crash Data | Current production EAS configuration has no Sentry DSN (verified November 28), so the reviewed Sentry path is inactive. Declare actual shipped diagnostics from other sources if applicable; do not describe a prepared SDK as active collection. Reassess before enabling Sentry. | If enabled, yes conservatively | No |
-| IP / derived approximate location | PostHog GeoIP is paused, client IP discarding is on, and the active incoming-event filter clears geographic fields, device timezone and locale. Prior analytics are retained by owner request. Operational hosting/security logs are separate and still require vendor review. | Historical analytics remain pseudonymous; do not claim they were erased | No advertising use configured |
-| Advertising identifier | Not collected by these integrations | — | No |
-| Precise location | No GPS access. Updated source removes the unused location module and legacy coordinate state. App Privacy Precise/Coarse Location were both already unchecked; verified without changing unrelated data types. | — | No |
+Twelve data types are declared. Purchase History, Performance Data and Other
+Diagnostic Data were added; Other User Content gained Analytics. Existing
+functionality declarations were preserved. Apple initially left the added
+content purpose unlinked; explicitly corrected and checked the final preview:
+all declared data is linked, with no “Data Not Linked to You” or tracking section.
 
-Before enabling the name-sharing build flag:
+Precise/Coarse Location remain unselected. The current source has no GPS
+permission/collection, imports no Google event locations, and manual availability
+is not a physical-presence signal. PostHog GeoIP remains disabled and the incoming
+location filter remains enabled. Historical analytics have not been purged.
+Payment Info, Credit Info, Contacts/address-book access and advertising collection
+are not introduced by the reviewed features. Arbitrary free text can contain
+sensitive details; neither pseudonyms nor filtering guarantee anonymity.
 
-1. Publish the accurate public privacy policy and verify its exact URL.
-2. Review **Other User Content → Analytics** and **Purchase History → Analytics**, along with linked User ID/usage disclosures. Existing optional functionality collection must also remain declared. Opt-in alone does not exempt routine analytics from disclosure.
-3. Treat the random ID and free text as pseudonymous, not anonymized. Generic text can itself identify a person. Apple classifies generic free text as Other User Content; do not invent a blanket “not linked” claim.
-4. PostHog IP/GeoIP settings and the incoming location filter were changed and verified November 27. Retention duration, other vendors’ operational logs, access restrictions and erasure procedures still need verification. Existing history was intentionally not deleted.
-5. Update App Store Connect before the release collects names, then request the separately authorized native release and test consent/opt-out on-device.
+Sentry crash reporting is inactive: production variable metadata and the build
+log contain no `EXPO_PUBLIC_SENTRY_DSN`. Prepared SDK code alone does not establish
+active Crash Data collection. Performance and coarse failure telemetry go to
+PostHog under Product analytics consent and therefore are declared regardless of
+Sentry. Reassess if a DSN or another crash collector is enabled.
 
-The signup checkbox permits only ordinary product analytics and sanitized crash reporting. The new name-sharing choice is separate, off by default, current-notice gated, reversible and unavailable when Product analytics is off. Google Calendar/Tasks content and automatically copied peer shopping entries stay excluded. This change does not introduce cross-app advertising tracking, session replay, or an advertising identifier.
+## Consent and deletion checks
 
-References: [Apple App Privacy definitions, collection and linked-data guidance](https://developer.apple.com/app-store/app-privacy-details/), [PostHog data storage, retention and deletion](https://posthog.com/docs/privacy/data-storage). Expense/shopping classification above applies those definitions conservatively to SweetMate; final submission must match the actual released configuration.
+- Product analytics and crash reporting default off; signup can opt into those
+  two, never name sharing. Preferences are separate per account/device.
+- Build 63 makes name sharing available, but it remains initially off and requires
+  Product analytics plus agreement to the current separate notice.
+- Local executed tests passed: separate consent, release gate, all supported name
+  sources and payload allowlist, no backfill, account/revision guards and opt-out.
+  No real-user events were sampled and no test events were sent for this review.
+- Google titles/credentials and copied peers' item labels stay excluded from name
+  analytics. Expense amounts, balances and repayment details are excluded from
+  analytics payloads.
+- Personal tasks and reminder settings/snoozes/deliveries reference auth users with
+  `ON DELETE CASCADE`. Shared financial/borrowing history retains a household-specific
+  Deleted member identity; exported Google copies remain at Google.
+- Account deletion queues the current device's analytics identifier for a separate
+  vendor-erasure process. It does not synchronously erase every device's telemetry.
+  Additional/unlinked device identities need reconciliation through support.
+- Physical iPhone verification of SDK queue handling after opt-out remains a
+  release checklist item; source/mock tests do not prove native queue purge.
+
+## Vendor follow-up remains open
+
+December 4 read-only exact-ID check: the November 28 disposable synthetic
+identity still has **two original events queryable** in its original bounded
+November 28–30 UTC window. The prior profile removal is not proof of event or
+backup purge. No deletion was repeated, no identity reused, and no real history
+changed. The provider's current deletion docs describe asynchronous processing;
+no completion deadline or purge success is asserted.
+
+Current retention metadata: default/plan period 12 months; project/organization
+overrides null, next monthly cleanup January 3, 2027; no project-specific deletion
+scheduled, first-pass metadata April 3, 2027. Query restriction fields are null.
+A one-year policy followed by scheduled cleanup is not a guarantee of immediate
+physical erasure at day 365. Person profiles persist until deleted. Backup expiry,
+restoration safeguards and exact vendor-erasure completion still require evidence.
+
+Public privacy/deletion source was updated for private tasks, debts/offsets,
+local chore notifications, automatic outstanding reminders, snoozes and coarse
+performance telemetry. Quiet-hours and roommate-nudge-only claims were removed.
+Support still offers a working public contact/deletion route. Website publication
+and final evidence are recorded in the companion release audit.
+
+Sources: [Apple data definitions and linked-data guidance](https://developer.apple.com/app-store/app-privacy-details/),
+[PostHog retention](https://posthog.com/docs/data/events-retention),
+[PostHog storage and deletion](https://posthog.com/docs/privacy/data-storage#data-deletion).

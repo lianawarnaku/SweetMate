@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       <article className="legal-card">
         <p className="eyebrow">Legal</p>
         <h1>Privacy Policy</h1>
-        <p className="updated">Last updated November 28, 2026</p>
+        <p className="updated">Last updated December 4, 2026</p>
         <p>
           SweetMate is operated by Liana Amanthi Warnakulasooriya in Massachusetts,
           United States. This policy explains how SweetMate collects, uses, stores,
@@ -28,12 +28,23 @@ export default function PrivacyPage() {
           We process your account email, display name, profile image when provided,
           authentication records, and information you add to SweetMate. Household
           content includes memberships, invite codes, chores, shopping lists,
-          expenses and payments, borrowing records, nudges, and preferences.
+          expenses, debts, recorded repayments and offsets between roommates,
+          borrowing records, nudges, and preferences such as chore days and bathroom
+          cleaning groups. SweetMate records payments made elsewhere; it does not
+          transfer money or collect bank or payment-card details for these features.
           We use this information to authenticate you, synchronize the app,
           provide shared household features, respond to support requests, and
           maintain service security. Content in a shared household is visible to
           its members according to the app’s access controls. Avoid adding
           information you do not want other members to see.
+        </p>
+
+        <h2>Private personal tasks</h2>
+        <p>
+          Personal tasks store the title, date, optional time, timezone, and
+          completion state you choose. These records belong to your account and
+          are not shown to household members. They are separate from shared chores
+          and from imported Google Calendar and Tasks entries.
         </p>
 
         <h2>Location</h2>
@@ -140,7 +151,8 @@ export default function PrivacyPage() {
         <p>
           With Product analytics enabled, PostHog receives selected app opens,
           screen visits, active-time measurements, setup progress, feature
-          actions and coarse failure categories, along with a random identifier,
+          actions, coarse failure categories, and bucketed launch, screen-ready,
+          and synchronization timings, along with a random identifier,
           platform, app version, build and environment. The identifier is scoped
           to your account on that device; it is not your email address. It can
           continue from a pre-signup choice to your account on that device.
@@ -213,7 +225,7 @@ export default function PrivacyPage() {
           data does not by itself erase optional telemetry already sent.
         </p>
         <p>
-          As of November 28, 2026, Sentry crash reporting is not configured in
+          As of December 4, 2026, Sentry crash reporting is not configured in
           our production environment. If configured later, it will send sanitized
           diagnostics such as error type, stack trace, affected action and app
           version only when you enable Crash reporting. Chore/item names are not sent to Sentry through the
@@ -221,23 +233,39 @@ export default function PrivacyPage() {
           product-event capture and advertising identifiers in these integrations,
           and filters request payloads and direct account/contact fields from
           explicit telemetry. We do not use these records for advertising or sell
-          them. New name collection stays disabled until the matching notice is
-          published and the app offers the separate choice.
+          them. Name collection requires the separate choice described above.
         </p>
 
-        <h2>Nudge notification preferences and household status</h2>
+        <h2>Notifications, reminders, and household status</h2>
         <p>
-          Optional phone alerts are sent only when another household member nudges
-          you about a chore or an outstanding shared expense. You control chore
-          and expense alerts, the nudge-alert switch, and quiet hours. Declining
-          phone permission does not stop you from using SweetMate or viewing
-          nudges in the app. We store notification preferences, device push tokens,
-          and the last permission status reported when the app checks your device.
-          Active members of your household can see a limited on, off, or not-confirmed
-          alert-status summary to encourage enabling nudges. They cannot see your
-          device tokens or detailed device settings. This summary reflects the last
-          check, not guaranteed delivery or whether you have read a notification.
-          Device records and preferences are removed with account deletion.
+          Phone alerts can include roommate nudges, planned weekly chore reminders,
+          and optional automatic SweetMate reminders for outstanding expenses and
+          borrowed items. You control the relevant notification choices and device
+          permission. Declining phone permission does not stop you from using
+          SweetMate or viewing outstanding items and nudges in the app. On iOS,
+          planned chore reminders are scheduled on your device and can show the
+          chore title and planned completion window on the lock screen, depending
+          on your device settings.
+        </p>
+        <p>
+          Automatic outstanding reminders are separately off by default for
+          Expenses and Borrow. They go to the person who owes money or borrowed
+          the item, combine eligible items into at most one notification per week,
+          and are sent during daytime in the saved timezone. New reminder settings
+          have a seven-day grace period. “Remind me later” snoozes that item for
+          seven days. We store these choices, timezone, snoozes, eligibility dates,
+          and delivery status to provide reminders and avoid repeated alerts.
+          Automatic push text is generic and does not include item titles or amounts.
+        </p>
+        <p>
+          We also store notification preferences, device push tokens, and the last
+          permission status reported when the app checks your device. Active members
+          of your household can see a limited on, off, or not-confirmed alert-status
+          summary to encourage enabling nudges. They cannot see your device tokens
+          or detailed device settings. This summary reflects the last check, not
+          guaranteed delivery or whether you have read a notification. Device
+          records, reminder settings, snoozes, and delivery records are removed
+          with account deletion.
         </p>
 
         <h2>Service providers and website requests</h2>
@@ -282,7 +310,7 @@ export default function PrivacyPage() {
           Choose Delete Account in SweetMate Settings to permanently delete your
           account. Apple-linked accounts require confirmation with Apple. The
           process revokes connected provider credentials as applicable and
-          removes your login, profile, private records, memberships, device
+          removes your login, profile, private personal tasks, memberships, device
           registrations, feedback, Calendar credentials, and imported schedule entries. If provider
           confirmation fails, deletion may stop so you can retry or contact
           support.
