@@ -345,7 +345,7 @@ export function ActionMenuModal({
                         color={
                           confirming.destructive
                             ? colors.destructiveForeground
-                            : "#fff"
+                            : colors.actionForeground
                         }
                       />
                       <Text
@@ -354,7 +354,7 @@ export function ActionMenuModal({
                           {
                             color: confirming.destructive
                               ? colors.destructiveForeground
-                              : "#fff",
+                              : colors.actionForeground,
                           },
                         ]}
                       >

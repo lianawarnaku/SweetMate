@@ -11,9 +11,9 @@ import { SmoothPressable } from "@/components/SmoothPressable";
 
 const SCHEME_LABELS: Record<ColorScheme, string> = {
   mono: "Black & White",
-  brown: "Brown",
-  pinkWhite: "Pink + White",
-  blueWhite: "Navy Blue",
+  brown: "Beige",
+  pinkWhite: "Pink",
+  blueWhite: "Baby Blue",
 };
 
 export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean } = {}) {

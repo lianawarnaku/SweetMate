@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {bathroomSharingError} from "./bathroomSharing.ts";
+const members=[{id:"a"},{id:"b"}];
+assert.equal(bathroomSharingError(1,{"bathroom-1":[]},members),null);
+assert.equal(bathroomSharingError(2,{},members),null);
+assert.equal(bathroomSharingError(2,{"bathroom-1":["a"],"bathroom-2":["a"]},members),null);
+assert.match(bathroomSharingError(2,{"bathroom-1":["a"],"bathroom-2":[]},members)!,/Bathroom 2/);
+assert.match(bathroomSharingError(2,{"bathroom-1":["departed"]},members)!,/current Sweetmate/);
+assert.equal(bathroomSharingError(2,{"bathroom-1":null,"bathroom-2":["b"]},members),null);
+console.log("Bathroom setup validates empty/departed groups, allows overlapping users and defaults to everyone.");

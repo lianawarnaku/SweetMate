@@ -85,7 +85,7 @@ assert(
   "browse and skip must use explicit setup transitions",
 );
 assert(
-  setupScreen.includes("sweetmate:household-setup-draft:v2:") &&
+  setupScreen.includes("householdSetupDraftKey(session.user.id,") &&
     setupScreen.includes("restore household setup draft"),
   "the remaining setup form must restore from a versioned user-scoped draft",
 );

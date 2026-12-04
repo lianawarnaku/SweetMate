@@ -11,8 +11,8 @@ export function upcomingHouseholdChores(chores: readonly Chore[], householdId: s
     if (!Number.isFinite(due.getTime())) return false;
     const dueDay = householdDateKey(due, timezone);
     const scheduled = chore.scheduledDate ?? dueDay;
-    return dueDay > today && (!chore.recurrenceEndsOn || scheduled < chore.recurrenceEndsOn);
-  }).sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime() || a.id.localeCompare(b.id));
+    return (chore.plannedDate ?? dueDay) > today && (!chore.recurrenceEndsOn || scheduled < chore.recurrenceEndsOn);
+  }).sort((a, b) => (a.plannedDate ?? householdDateKey(new Date(a.dueDate),timezone)).localeCompare(b.plannedDate ?? householdDateKey(new Date(b.dueDate),timezone)) || new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime() || a.id.localeCompare(b.id));
 }
 
 export function upcomingChoreDueLabel(dueDate: string, timezone: string) {

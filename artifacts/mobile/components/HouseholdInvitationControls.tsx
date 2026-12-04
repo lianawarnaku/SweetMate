@@ -17,11 +17,13 @@ export function HouseholdInvitationControls({
   userId,
   onChanged,
   embedded = false,
+  renderHeader,
 }: {
   householdId: string;
   userId: string;
   onChanged: () => void;
   embedded?: boolean;
+  renderHeader?: (onPress: () => void, expanded: boolean) => React.ReactNode;
 }) {
   const colors = useTheme(),
     { showPopup } = useAppPopup();
@@ -262,8 +264,8 @@ export function HouseholdInvitationControls({
     </GlassButton>
   );
   return (
-    <View style={styles.section}>
-      <GlassButton
+    <View style={[styles.section, embedded && { marginTop: 0, gap: 0 }]}>
+      {renderHeader ? renderHeader(() => setOpenScope(open ? "" : scope), open) : <GlassButton
         accessibilityLabel="Invitation controls"
         accessibilityState={{ expanded: open }}
         tone="neutral"
@@ -278,12 +280,12 @@ export function HouseholdInvitationControls({
           size={18}
           color={colors.mutedForeground}
         />
-      </GlassButton>
+      </GlassButton>}
       {open && (
         <View
           style={[
             styles.body,
-            embedded && { borderWidth: 0, borderRadius: 0, padding: 0 },
+            embedded && { borderWidth: 0, borderRadius: 0, paddingHorizontal: 0, paddingVertical: 14 },
             { backgroundColor: embedded ? "transparent" : colors.card, borderColor: colors.border },
           ]}
         >

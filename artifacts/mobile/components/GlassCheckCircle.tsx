@@ -79,7 +79,7 @@ export function GlassCheckCircle({
             overflow: "hidden",
             backgroundColor: active
               ? activeColor + "26"
-              : "rgba(255,255,255,0.035)",
+              : colors.foreground + "09",
           },
         ]}
       />

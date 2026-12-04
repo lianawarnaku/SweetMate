@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {personalTaskScheduleItem,validatePersonalTask,compareScheduleItems,type PrivatePersonalTask} from './privatePersonalTasks.ts';
+import {clockToWheel,wheelToClock} from './timeWheel.ts';
+import {scheduleItemsForDay,scheduleTimeLabel,scheduleItemCompletionProgress,type PersonalScheduleItem} from './personalSchedule.ts';
+import {deriveCalendarItems} from './calendarItems.ts';
+const row:PrivatePersonalTask={id:'private',user_id:'me',title:'Reading',task_date:'2026-12-04',task_time:'15:30:00',timezone:'America/New_York',starts_at:'2026-12-04T20:30:00Z',completed_at:null,revision:0};
+const item=personalTaskScheduleItem(row);
+assert.equal(item.source,'personal-task');assert.equal(item.busy,false);assert.equal(item.link,null);assert.equal(item.ends_at,null,'a selected time must not invent an event duration');
+const event=(id:string,start:string):PersonalScheduleItem=>({...item,id,source:'google-event',title:id,starts_at:start,ends_at:new Date(Date.parse(start)+3600000).toISOString()});
+const mixed=[event('later','2026-12-04T22:00:00Z'),item,event('earlier','2026-12-04T15:00:00-05:00')].sort(compareScheduleItems);
+assert.deepEqual(mixed.map(i=>i.id),['earlier','personal:private','later'],'personal task sorts between imported Google events by actual instant');
+assert.equal(scheduleItemsForDay([item],'2026-12-04','America/New_York').length,1);assert.equal(scheduleItemsForDay([item],'2026-12-05','America/New_York').length,0);
+assert.equal(scheduleTimeLabel(item,'America/New_York'),'3:30 PM');assert.equal(scheduleItemCompletionProgress(item,Date.parse('2026-12-05T00:00:00Z')),0,'time passing does not complete a private to-do');
+const untimed=personalTaskScheduleItem({...row,task_time:null,starts_at:null});assert.equal(scheduleTimeLabel(untimed,'UTC'),'Any time');
+assert.equal(scheduleItemsForDay([untimed],'2026-12-05','UTC').length,0);
+assert.equal(scheduleItemsForDay([personalTaskScheduleItem({...row,task_date:null,task_time:null,starts_at:null})],'2027-01-01','UTC').length,1,'undated tasks stay visible until completion');
+for(let h=0;h<24;h++)for(let m=0;m<60;m++){const clock=`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;const wheel=clockToWheel(clock);assert.equal(wheelToClock(wheel.hour,wheel.minute,wheel.period),clock);}
+assert.equal(wheelToClock(11,0,0),'00:00');assert.equal(wheelToClock(11,0,1),'12:00');
+const draft={id:'id',title:'Reading',date:'2026-12-04',time:'15:30',timezone:'America/New_York'};validatePersonalTask(draft);
+for(const bad of [{...draft,title:' '},{...draft,date:null},{...draft,time:'24:00'},{...draft,date:'2026-02-30'},{...draft,timezone:'Not/AZone'}])assert.throws(()=>validatePersonalTask(bad));
+const sources={chores:[],shoppingItems:[],shoppingLists:[],expenses:[],roommates:[],currentUserId:'me',householdId:'home',timezone:'America/New_York',personalItems:[item]};
+assert.equal(deriveCalendarItems(sources,new Date(2026,11,4),new Date(2026,11,4))[0]?.time,'15:30');assert.equal(deriveCalendarItems({...sources,currentUserId:'other'},new Date(2026,11,4),new Date(2026,11,4)).length,0);
+console.log('Private-task privacy metadata, chronological Google ordering, date-only/undated tasks, completion, calendar markers and all 1,440 wheel times pass.');

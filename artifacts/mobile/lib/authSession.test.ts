@@ -14,6 +14,7 @@ const clientModule: any = {};
 const loadClient = () => runInNewContext(compile("lib/supabase.ts"), { exports: clientModule, process: { env: { EXPO_PUBLIC_SUPABASE_URL: "https://test.invalid", EXPO_PUBLIC_SUPABASE_ANON_KEY: "public-test-key" } }, require: (name: string) => {
   if (name === "react-native") return { Platform: { OS: platform } };
   if (name === "./journalCoordination") return { browserJournalCoordination: () => coordination };
+  if (name === "./operationStorage") return { operationStorage: storage };
   if (name === "./authStorage") return { authStorage: protectedStorage };
   if (name === "./chorePolicyFetch") return { createChorePolicyFetch: () => () => {} };
   if (name === "@react-native-async-storage/async-storage") return { default: storage };
@@ -26,6 +27,7 @@ const loadClient = () => runInNewContext(compile("lib/supabase.ts"), { exports: 
 loadClient();
 assert.equal(clientCreations, 1); assert.equal(clientModule.supabase, client);
 assert.equal(clientOptions.auth.storage, protectedStorage);
+assert.equal(transportOptions.storage, storage, "saved operations use the dedicated journal adapter");
 assert.equal(clientOptions.auth.persistSession, true);
 assert.equal(clientOptions.auth.autoRefreshToken, true);
 assert.equal(clientOptions.auth.detectSessionInUrl, false, "native callbacks are explicitly exchanged by the app");

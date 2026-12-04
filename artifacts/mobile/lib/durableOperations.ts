@@ -16,6 +16,7 @@ export type PendingOperation = {
   request: OperationRequest;
   scope: string;
   fingerprint: string;
+  lastAttemptFailed?: boolean;
   rejected?: boolean;
   conflict?: boolean;
   response?: OperationResponse;
@@ -81,7 +82,10 @@ function resource(request: OperationRequest): string {
 }
 const fingerprint = (request: OperationRequest) =>
   JSON.stringify(request, (key, value) =>
-    key === "updated_at" || key === "updatedAt" ? undefined : value,
+    key === "updated_at" || key === "updatedAt" ? undefined :
+      value && typeof value === "object" && !Array.isArray(value)
+        ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+        : value,
   );
 function choreResources(request: OperationRequest): string[] {
   if (request.name === "batch" && Array.isArray(request.body)) return request.body.flatMap(choreResources);
@@ -149,7 +153,7 @@ export class DurableOperations {
             typeof op.scope !== "string" ||
             !op.scope.startsWith(`${this.options.userId}:`) ||
             typeof op.fingerprint !== "string" ||
-            [op.rejected, op.conflict, op.resolved].some(value => value !== undefined && typeof value !== "boolean") ||
+            [op.rejected, op.conflict, op.resolved, op.lastAttemptFailed].some(value => value !== undefined && typeof value !== "boolean") ||
             (op.resolved === true && op.rejected !== true) ||
             (op.response !== undefined && (!op.response || !Number.isInteger(op.response.status) || !("data" in op.response))) ||
             !op.request ||
@@ -194,7 +198,7 @@ export class DurableOperations {
       try {
         response = await this.options.send(operation);
       } catch {
-        this.publish();
+        if (this.active) await this.serial(() => this.persist(this.entries.map(entry => entry.id === operation.id ? { ...entry, lastAttemptFailed: true } : entry)));
         return outcomes;
       }
       if (!this.active) return outcomes;
@@ -228,7 +232,7 @@ export class DurableOperations {
         outcomes.set(operation.id, response);
         this.results.set(operation.id, response);
       } else {
-        this.publish();
+        await this.serial(() => this.persist(this.entries.map(entry => entry.id === operation.id ? { ...entry, lastAttemptFailed: true } : entry)));
         return outcomes;
       }
     }
@@ -247,9 +251,20 @@ export class DurableOperations {
         throw new Error("Your account changed before this action was saved.");
       if (!this.active) throw new PendingOperationError();
       const signature = fingerprint(request);
-      const last = this.entries.at(-1);
+      // Hydration can alternate the same snapshot and recurrence claims while
+      // offline. Reuse their pending receipt rather than appending full copies.
+      // Never collapse distinct chore actions, changed snapshots, or RPC order.
+      let last = this.entries.at(-1);
+      if (!request.rpc && ["household_states", "recurring_chore_occurrence_keys"].includes(request.name)) {
+        for (let i = this.entries.length - 1; i >= 0; i--) {
+          const candidate = this.entries[i];
+          if (candidate.scope !== scope || candidate.resolved) continue;
+          if (candidate.request.rpc) break;
+          if (candidate.request.name === request.name) { last = candidate; break; }
+        }
+      }
       const existing =
-        !last?.resolved && last?.scope === scope && last.fingerprint === signature
+        !last?.resolved && last?.scope === scope && fingerprint(last.request) === signature
           ? last
           : undefined;
       if (existing) {

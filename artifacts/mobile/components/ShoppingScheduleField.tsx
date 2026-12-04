@@ -68,13 +68,13 @@ export function ShoppingScheduleField({ value, onChange, onEditingChange, timezo
       <View style={styles.clock}>
         <Text style={[styles.buttonText, { color: colors.foreground }]}>Time</Text>
         <TextInput accessibilityLabel="Shopping hour" value={hour} onChangeText={setHour} keyboardType="number-pad" maxLength={2} selectTextOnFocus selectionColor={colors.foreground} style={input} />
-        <Text style={{ color: colors.foreground }}>:</Text>
+        <Text style={{ fontFamily: "Inter_400Regular", color: colors.foreground }}>:</Text>
         <TextInput accessibilityLabel="Shopping minutes" value={minute} onChangeText={setMinute} keyboardType="number-pad" maxLength={2} selectTextOnFocus selectionColor={colors.foreground} style={input} />
         {(["AM", "PM"] as const).map(value => <TouchableOpacity key={value} accessibilityRole="radio" accessibilityState={{ checked: period === value }} aria-checked={period === value} accessibilityLabel={value} onPress={() => setPeriod(value)} style={[styles.period, { backgroundColor: period === value ? colors.action : colors.muted }]}>
           <Text style={[styles.buttonText, { color: period === value ? colors.actionForeground : colors.foreground }]}>{value}</Text>
         </TouchableOpacity>)}
       </View>
-      {error && <Text accessibilityRole="alert" style={{ color: colors.destructive }}>{error}</Text>}
+      {error && <Text accessibilityRole="alert" style={{ fontFamily: "Inter_400Regular", color: colors.destructive }}>{error}</Text>}
       <View style={styles.actions}>
         <GlassButton tone="neutral" onPress={close} style={styles.action}><Text style={[styles.buttonText, { color: colors.foreground }]}>Cancel</Text></GlassButton>
         <GlassButton onPress={save} style={styles.action}><Text style={[styles.buttonText, { color: colors.actionForeground }]}>Done</Text></GlassButton>

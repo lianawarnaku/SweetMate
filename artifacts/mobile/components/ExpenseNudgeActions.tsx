@@ -76,11 +76,11 @@ export function ExpenseNudgeActions({
         onPress={() => setExpanded((v) => !v)}
       >
         <Feather name="bell" size={16} color={colors.primary} />
-        <Text style={{ color: colors.primary }}>Nudge…</Text>
+        <Text style={{ fontFamily: "Inter_400Regular", color: colors.primary }}>Nudge…</Text>
       </GlassButton>
       {expanded ? (
         <View style={{ gap: 10 }}>
-          <Text style={{ color: colors.mutedForeground }}>
+          <Text style={{ fontFamily: "Inter_400Regular", color: colors.mutedForeground }}>
             Send a friendly nudge to someone who still owes a share. No money is
             transferred.
           </Text>
@@ -89,7 +89,7 @@ export function ExpenseNudgeActions({
               key={r.id}
               style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
             >
-              <Text style={{ flex: 1, color: colors.foreground }}>
+              <Text style={{ fontFamily: "Inter_400Regular", flex: 1, color: colors.foreground }}>
                 {r.name}
               </Text>
               <GlassButton
@@ -100,7 +100,7 @@ export function ExpenseNudgeActions({
                 }}
                 accessibilityLabel={`Nudge ${r.name} about this expense`}
               >
-                <Text style={{ color: colors.primary }}>
+                <Text style={{ fontFamily: "Inter_400Regular", color: colors.primary }}>
                   {sending === r.id
                     ? "Sending…"
                     : sent.current.has(r.id)
@@ -115,7 +115,7 @@ export function ExpenseNudgeActions({
       {message ? (
         <Text
           accessibilityLiveRegion="polite"
-          style={{ color: colors.foreground }}
+          style={{ fontFamily: "Inter_400Regular", color: colors.foreground }}
         >
           {message}
         </Text>

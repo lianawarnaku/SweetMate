@@ -15,3 +15,12 @@ export function withoutNormalizedCollections<T extends object>(state: T) {
   delete payload.homeLocation;
   return payload;
 }
+
+/** Postgres JSON objects may arrive in a different key order on each client. */
+export function sharedSnapshotFingerprint(state: object): string {
+  return JSON.stringify(state, (_key, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+      : value,
+  );
+}

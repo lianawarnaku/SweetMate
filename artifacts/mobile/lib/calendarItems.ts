@@ -1,3 +1,8 @@
+import { scheduleDateKey, type PersonalScheduleItem } from "./personalSchedule.ts";
+import { addPlanningDays, planChoreDay } from "./choreDayPlanning.ts";
+import type { ChoreDayPreference, ChoreDayOverride } from "./choreDayPlanning.ts";
+import { projectChoreChartSchedule } from "./choreChartSchedule.ts";
+import { householdDateKey } from "./choreTimezone.ts";
 import { validShoppingTime } from "./shoppingSchedule.ts";
 import type {
   Chore,
@@ -8,6 +13,7 @@ import type {
 } from "@/context/AppContext";
 
 export type CalendarItemType =
+  | "personal-task"
   | "chore"
   | "shopping-item"
   | "shopping-list"
@@ -25,6 +31,7 @@ export interface CalendarItem {
   isRecurring: boolean;
   recurrenceLabel?: string;
   completed?: boolean;
+  projected?: boolean;
   amountCents?: number;
   assigneeId?: string;
   payerId?: string;
@@ -38,6 +45,10 @@ export interface CalendarSources {
   roommates: Roommate[];
   currentUserId: string;
   householdId: string | null;
+  timezone?: string;
+  personalItems?: PersonalScheduleItem[];
+  dayPreferences?: readonly ChoreDayPreference[];
+  dayOverrides?: readonly ChoreDayOverride[];
 }
 
 const DAY_MS = 86_400_000;
@@ -113,40 +124,71 @@ export function deriveCalendarItems(
   sources: CalendarSources,
   visibleStart: Date,
   visibleEnd: Date,
+  now = new Date(),
 ): CalendarItem[] {
   const rangeStart = new Date(visibleStart.getFullYear(), visibleStart.getMonth(), visibleStart.getDate(), 0);
   const rangeEnd = new Date(visibleEnd.getFullYear(), visibleEnd.getMonth(), visibleEnd.getDate(), 23, 59, 59, 999);
   const result = new Map<string, CalendarItem>();
   const roommateName = new Map(sources.roommates.map((roommate) => [roommate.id, roommate.name]));
 
-  for (const chore of sources.chores) {
-    if (
-      chore.skippedAt ||
-      chore.assignedTo !== sources.currentUserId ||
-      (sources.householdId && chore.householdId && chore.householdId !== sources.householdId)
-    ) continue;
-    // Chores are durable occurrence records. Do not project a recurring
-    // occurrence from every stored row: that creates duplicates and can
-    // regenerate historical work. Completed occurrences live on their
-    // completion day; unresolved/future occurrences live on their due day.
-    const date = localCalendarDate(
-      chore.completed && chore.completedAt ? chore.completedAt : chore.dueDate,
-    );
+  const householdChores = sources.chores.filter(chore =>
+    !sources.householdId || !chore.householdId || chore.householdId === sources.householdId,
+  ).map(chore => ({ ...chore, scheduledDate: chore.scheduledDate ?? (sources.timezone
+    ? householdDateKey(new Date(chore.dueDate), sources.timezone)
+    : localDateKey(localCalendarDate(chore.dueDate) ?? new Date(NaN))) }));
+  const savedById = new Map(householdChores.map(chore => [chore.id, chore]));
+  // Project the entire household before filtering to this member, so rotations
+  // seeded on another member still appear on the correct future dates.
+  const occurrences = projectChoreChartSchedule(
+    householdChores,
+    sources.roommates.map(member => member.id),
+    addPlanningDays(localDateKey(rangeStart),-6), addPlanningDays(localDateKey(rangeEnd),6),
+    sources.timezone ? householdDateKey(now, sources.timezone) : localDateKey(now),
+    { includePendingRecurrences: true, dayPreferences: sources.dayPreferences, dayOverrides: sources.dayOverrides, timezone: sources.timezone },
+  );
+  // Completed history stays on its completion day, including work due outside
+  // the visible range. The projector supplies only missing future occurrences.
+  const entries = [
+    ...householdChores.filter(chore => !chore.skippedAt).map(chore => planChoreDay(chore,sources.dayPreferences ?? [],sources.dayOverrides ?? [],sources.timezone)).map(chore => ({
+      id: chore.id, title: chore.title, assignedTo: chore.assignedTo,
+      scheduledDate: chore.scheduledDate ?? (sources.timezone
+        ? householdDateKey(new Date(chore.dueDate), sources.timezone)
+        : localDateKey(localCalendarDate(chore.dueDate) ?? new Date(NaN))),
+      plannedDate: chore.plannedDate,
+      weeklyWindowEnd: chore.weeklyWindowEnd,
+      completed: chore.completed, recurring: chore.recurring, projected: false,
+    })),
+    ...occurrences.filter(occurrence => occurrence.projected),
+  ];
+  for (const occurrence of entries) {
+    if (occurrence.assignedTo !== sources.currentUserId) continue;
+    const saved = savedById.get(occurrence.id);
+    const date = localCalendarDate(occurrence.completed && saved?.completedAt
+      ? (sources.timezone ? householdDateKey(new Date(saved.completedAt), sources.timezone) : saved.completedAt)
+      : occurrence.plannedDate ?? occurrence.scheduledDate);
     if (!date || date < rangeStart || date > rangeEnd) continue;
-    const key = occurrenceKey("chore", chore.id, date);
+    const key = occurrenceKey("chore", occurrence.id, date);
     result.set(key, {
-      id: key,
-      sourceId: chore.id,
-      occurrenceId: chore.id,
-      type: "chore",
-      title: chore.title,
-      description: `Assigned to ${roommateName.get(chore.assignedTo) ?? "you"} · due ${localDateKey(localCalendarDate(chore.dueDate) ?? date)}`,
-      date: localDateKey(date),
-      isRecurring: Boolean(chore.recurring),
-      recurrenceLabel: chore.recurring,
-      completed: chore.completed,
-      assigneeId: chore.assignedTo,
+      id: key, sourceId: occurrence.id, occurrenceId: occurrence.id,
+      type: "chore", title: occurrence.title,
+      description: occurrence.weeklyWindowEnd
+        ? `Assigned to ${roommateName.get(occurrence.assignedTo) ?? "you"} · planned ${occurrence.plannedDate} · complete by ${occurrence.weeklyWindowEnd}`
+        : `Assigned to ${roommateName.get(occurrence.assignedTo) ?? "you"} · due ${occurrence.scheduledDate}`,
+      date: localDateKey(date), isRecurring: Boolean(occurrence.recurring),
+      recurrenceLabel: occurrence.recurring, completed: occurrence.completed,
+      assigneeId: occurrence.assignedTo, projected: occurrence.projected,
     });
+  }
+
+  for(const item of sources.personalItems ?? []) {
+    if(item.source!=="personal-task"||item.user_id!==sources.currentUserId)continue;
+    const start=item.starts_at;
+    const key=start?scheduleDateKey(new Date(start),sources.timezone??'UTC'):item.starts_on;
+    if(!key)continue;
+    const date=localCalendarDate(key);if(!date||date<rangeStart||date>rangeEnd)continue;
+    const id=occurrenceKey('personal-task',item.id,date);
+    const time=start?new Intl.DateTimeFormat('en-GB',{timeZone:sources.timezone??'UTC',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(start)):undefined;
+    result.set(id,{id,sourceId:item.id,occurrenceId:item.id,type:'personal-task',title:item.title,description:'Private · Only you',date:key,time,isRecurring:false,completed:Boolean(item.app_completed_at)});
   }
 
   for (const list of sources.shoppingLists) {

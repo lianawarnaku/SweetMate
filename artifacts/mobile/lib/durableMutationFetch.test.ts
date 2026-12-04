@@ -315,3 +315,47 @@ console.log("Write-pause HTTP 503 retains the exact pending journal and resumes 
   integrityRejected = false;
 }
 console.log("Saved-change review survives unchanged background refresh and rejects changed-attempt confirmations.");
+
+// Peer acknowledgements of live writes must not continually reconnect the
+// whole household. Only cold-start fenced writes require that recovery reload.
+for (const cold of [false, true]) {
+  const disk = new Map<string,string>();let changed: (()=>void)|undefined, reloads=0;
+  const scope="peer-user:home", key=durable.operationStorageKey("peer-user");
+  const op={id:"peer-receipt",scope,fingerprint:"original",request:{name:"household_states",method:"POST",rpc:false,body:{household_id:"home",state:{}},query:[],prefer:"",accept:""}};
+  if(cold)disk.set(key,JSON.stringify({version:1,operations:[op]}));
+  const peer=exports.createDurableMutationFetch({baseUrl:"https://peer.invalid",anonKey:"public",makeId:()=>"live-receipt",
+    fetcher:async()=>{throw Error("offline");},storage:{getItem:async(k:string)=>disk.get(k)??null,setItem:async(k:string,v:string)=>{disk.set(k,v);}},
+    coordination:{exclusive:async(_name:string,work:()=>Promise<unknown>)=>work(),subscribe:(_key:string,fn:()=>void)=>{changed=fn;return()=>{};}}});
+  peer.setSession({userId:"peer-user",accessToken:"peer-token"});feedback.setScope(scope);
+  peer.subscribeRecovery(()=>reloads++);await peer.initialize();
+  if(!cold)await peer.fetch("https://peer.invalid/rest/v1/household_states",{method:"POST",headers:{Authorization:"Bearer peer-token"},body:JSON.stringify({household_id:"home",state:{}})});
+  disk.set(key,JSON.stringify({version:1,operations:[]}));changed!();
+  for(let i=0;i<30;i++)await Promise.resolve();
+  assert.equal(reloads,cold?1:0,cold?"cold fenced snapshots must recover after a peer drains":"ordinary peer confirmations must not trigger snapshot feedback loops");
+  peer.setSession(null);
+}
+console.log("Peer confirmations refresh cold startup fences without rehydrating households after every live save.");
+
+// Queue admission and a request waiting for acknowledgement are not failures.
+{
+ const disk=new Map<string,string>();let release!:(value:Response)=>void;
+ const scope='queued-user:home';const phases:string[]=[];
+ const transport=exports.createDurableMutationFetch({baseUrl:'https://queued.invalid',anonKey:'public',makeId:()=> 'queue-receipt',storage:{getItem:async(k:string)=>disk.get(k)??null,setItem:async(k:string,v:string)=>{disk.set(k,v);}},fetcher:()=>new Promise<Response>(resolve=>{release=resolve;})});
+ transport.setSession({userId:'queued-user',accessToken:'test-token'});feedback.setScope(scope);await transport.initialize();
+ const stop=feedback.subscribe(()=>phases.push(...feedback.getSnapshot().issues.map(issue=>issue.phase)));
+ const write=transport.fetch('https://queued.invalid/rest/v1/household_states',{method:'POST',headers:{Authorization:'Bearer test-token'},body:JSON.stringify({household_id:'home',state:{roommates:[]}})});
+ for(let i=0;i<80;i++)await Promise.resolve();
+ assert(phases.includes('pending'));assert(!phases.includes('failed'),'a new queued write must never flash a failed-save warning');
+ release(new Response(JSON.stringify({status:201,data:null}),{status:200}));await write;
+ assert.equal(feedback.getSnapshot().issues.length,0);assert(!phases.includes('failed'),'an acknowledged write never reports failure');stop();transport.setSession(null);
+}
+console.log('Fresh queued saves and pending acknowledgements never flash failed-save warnings.');
+
+// Net settlements own the expense outbox and bypass the household journal.
+{
+  let sent = 0;
+  const transport = exports.createDurableMutationFetch({baseUrl:'https://net.invalid',anonKey:'public',makeId:()=> 'unused',fetcher:async()=>{sent++;return new Response('{}',{status:200});},storage:{getItem:async()=>null,setItem:async()=>{throw new Error('must not queue in household journal');}}});
+  transport.setSession({userId:'net-user',accessToken:'test-token'});
+  const response = await transport.fetch('https://net.invalid/rest/v1/rpc/mutate_expense_net', {method:'POST',body:JSON.stringify({p_action:'net_settle'})});
+  assert.equal(response.status,200);assert.equal(sent,1);transport.setSession(null);
+}

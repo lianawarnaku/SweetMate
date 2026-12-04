@@ -163,12 +163,12 @@ function luminance(color: string) {
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 }
 
-// Retain the accent hue while keeping white action labels readable in both modes.
-function actionFill(accent: string) {
+// Keep pastel action labels readable against their matching filled buttons.
+function actionFill(accent: string, foreground = "#FFFFFF") {
   let result = accent;
   for (
     let step = 1;
-    1.05 / (luminance(result) + 0.05) < 4.5 && step <= 20;
+    (luminance(foreground) + 0.05) / (luminance(result) + 0.05) < 4.5 && step <= 20;
     step++
   ) {
     result = blendHex(accent, "#111114", step / 20);
@@ -196,7 +196,13 @@ export function resolveThemeTokens(mode: AppearanceMode, scheme: ColorScheme) {
   const dark = mode === "dark";
   const darkAnchor = "#121214";
   const lightAnchor = "#FAFAFC";
-  const accent =
+  const pastelInk: Record<ColorScheme, string> = {
+    mono: "#F5F5F7", pinkWhite: "#F9DCE8", blueWhite: "#D8EEFC", brown: "#F0E2CC",
+  };
+  const ink = pastelInk[scheme];
+  const tintedWhite = (alpha: number) => `rgba(${parseHex(scheme === "mono" ? "#FFFFFF" : ink)!.join(",")},${alpha})`;
+  const onAction = dark && scheme !== "mono" ? ink : "#FFFFFF";
+  const accent = dark && scheme !== "mono" ? ink :
     scheme === "mono"
       ? dark
         ? "#F2F2F5"
@@ -213,9 +219,9 @@ export function resolveThemeTokens(mode: AppearanceMode, scheme: ColorScheme) {
         : "#45454B"
       : blendHex(accent, dark ? lightAnchor : darkAnchor, dark ? 0.18 : 0.12);
   const surfaceSubtle = dark
-    ? "rgba(255,255,255,0.045)"
+    ? tintedWhite(0.045)
     : "rgba(255,255,255,0.44)";
-  const surface = dark ? "rgba(255,255,255,0.075)" : "rgba(255,255,255,0.64)";
+  const surface = dark ? tintedWhite(0.075) : "rgba(255,255,255,0.64)";
   const surfaceElevated = dark
     ? "rgba(30,30,33,0.76)"
     : "rgba(255,255,255,0.84)";
@@ -232,9 +238,9 @@ export function resolveThemeTokens(mode: AppearanceMode, scheme: ColorScheme) {
   // without native glass. Do not derive this from the content card palette.
   const controlSurfaceOpaque = dark ? "#18181B" : "#FDFDFE";
   const destructiveSurfaceOpaque = dark ? "#311B1F" : "#FFF0F2";
-  const textPrimary = dark ? "#F5F5F7" : "#1A1A1D";
-  const textSecondary = dark ? "rgba(255,255,255,0.60)" : "rgba(0,0,0,0.55)";
-  const divider = dark ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.09)";
+  const textPrimary = dark ? ink : "#1A1A1D";
+  const textSecondary = dark ? tintedWhite(0.60) : "rgba(0,0,0,0.55)";
+  const divider = dark ? tintedWhite(0.10) : "rgba(0,0,0,0.09)";
   const destructive = dark ? "#FF5A65" : "#C93444";
 
   return {
@@ -247,6 +253,7 @@ export function resolveThemeTokens(mode: AppearanceMode, scheme: ColorScheme) {
     cardElevated,
     surfaceModalOpaque,
     controlSurfaceOpaque,
+    inviteCardSurface: dark ? "#1C1C1E" : "#F2F2F7",
     destructiveSurfaceOpaque,
     textPrimary,
     textSecondary,
@@ -267,21 +274,21 @@ export function resolveThemeTokens(mode: AppearanceMode, scheme: ColorScheme) {
     card,
     cardForeground: textPrimary,
     primary: accent,
-    primaryForeground: dark && scheme === "mono" ? "#111114" : "#FFFFFF",
+    primaryForeground: dark ? "#111114" : "#FFFFFF",
     // Keep monochrome action fills subdued; the bright accent is for text/icons.
-    action: dark && scheme === "mono" ? "#35353C" : actionFill(accent),
-    actionForeground: "#FFFFFF",
+    action: dark && scheme === "mono" ? "#35353C" : actionFill(accent, onAction),
+    actionForeground: onAction,
     focusRing: dark && scheme === "mono" ? "#85858F" : accent,
-    secondary: dark ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.06)",
+    secondary: dark ? tintedWhite(0.10) : "rgba(0,0,0,0.06)",
     secondaryForeground: textPrimary,
-    muted: dark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.05)",
+    muted: dark ? tintedWhite(0.07) : "rgba(0,0,0,0.05)",
     mutedForeground: textSecondary,
-    accentForeground: dark && scheme === "mono" ? "#111114" : "#FFFFFF",
+    accentForeground: dark ? "#111114" : "#FFFFFF",
     destructiveForeground: dark ? "#111114" : "#FFFFFF",
     success: dark ? "#4BD56B" : "#237A42",
     warning: dark ? "#F2B84B" : "#9A6108",
     border: divider,
-    input: dark ? "rgba(255,255,255,0.13)" : "rgba(0,0,0,0.08)",
+    input: dark ? tintedWhite(0.13) : "rgba(0,0,0,0.08)",
     radius: palette.radius,
   };
 }

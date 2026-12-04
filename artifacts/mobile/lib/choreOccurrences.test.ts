@@ -1,6 +1,7 @@
 import type { Chore } from "../context/AppContext";
 import {
   choreLocalDateKey,
+  isChoreOverdue,
   choreOccurrenceIdentity,
   choreScheduledDate,
   deleteRecurringChore,
@@ -78,9 +79,9 @@ const daily = materialized
 assert(daily.length === 3, "each due recurring occurrence must be materialized independently");
 assert(new Set(daily.map(choreOccurrenceIdentity)).size === 3, "recurring occurrence identities must be unique");
 assert(daily.every((chore) => !chore.completed), "new recurring occurrences must begin unchecked");
-assert(isChoreCarryoverOnDay(daily[0], new Date(2026, 6, 29)), "missed Monday occurrence must coexist as carryover");
+assert(Boolean(daily[0].skippedAt), "yesterday daily work must expire instead of carrying over");
 assert(!isChoreCarryoverOnDay(daily[1], new Date(2026, 6, 29)) && Boolean(daily[1].skippedAt), "a missed turn must be skipped while the oldest obligation remains open");
-assert(!isChoreActiveOnDay(daily[2], new Date(2026, 6, 29)), "today cannot create another obligation while the same chore is owed");
+assert(isChoreActiveOnDay(daily[2], new Date(2026, 6, 29)), "today daily work must start a fresh obligation");
 
 const mondayDone = daily.map((chore, index) =>
   index === 0 ? { ...chore, completed: true, completedAt: new Date().toISOString() } : chore
@@ -406,3 +407,10 @@ const afterLegacyIndex = materializeRecurringOccurrences([skippedTurn, legacyWro
   "2026-11-12T20:00:00.000Z", "America/New_York", ["a", "b", "c"]);
 assert(afterLegacyIndex.find((entry) => entry.scheduledDate === "2026-11-12")?.assignedTo === "a",
   "a legacy row with no occurrenceIndex must seed the next turn from its actual loop date and assignee");
+
+// A fresh occurrence stays current for its entire household day, even when
+// the device is already on the next date or its inherited due time has passed.
+const freshDaily = { ...recurring, scheduledDate: "2026-07-28", dueDate: "2026-07-28T07:00:00.000Z" };
+assert(!isChoreOverdue(freshDaily, new Date("2026-07-29T06:59:00Z"), "America/Los_Angeles"), "today's recurring occurrence stays current until household midnight");
+assert(isChoreOverdue(freshDaily, new Date("2026-07-29T07:00:00Z"), "America/Los_Angeles"), "unfinished prior occurrences become overdue at household midnight");
+assert(!isChoreOverdue({ ...freshDaily, skippedAt: "2026-07-28T12:00:00Z" }, new Date("2026-07-30T12:00:00Z"), "America/Los_Angeles"), "skipped recurring turns never generate overdue alerts");

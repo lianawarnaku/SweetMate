@@ -48,7 +48,7 @@ export function isArchivedIncomplete(chore: Chore, now: Date): boolean {
 }
 
 export function isActiveChore(chore: Chore, now: Date, timezone?: string): boolean {
-  const dueDay = timezone ? householdDateKey(new Date(chore.dueDate),timezone) : choreLocalDateKey(chore.dueDate);
+  const dueDay = chore.weeklyWindowStart ?? (timezone ? householdDateKey(new Date(chore.dueDate),timezone) : choreLocalDateKey(chore.dueDate));
   const today = timezone ? householdDateKey(now,timezone) : choreLocalDateKey(now);
   if (chore.skippedAt || dueDay > today) return false;
   if (isArchivedIncomplete(chore, now)) return false;

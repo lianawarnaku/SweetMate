@@ -22,11 +22,11 @@ export default function SweetSetupRoute() {
   }, [resumeExistingHousehold, targetMembership?.sweetId, householdId, switchSweet, setHouseholdSetupStep]);
   const additionalHousehold = params.additional === "1";
   const initialMode = params.mode === "join" ? "join" : "create";
-  if (resumeExistingHousehold && !targetMembership) return <View style={{ padding: 24 }}><Text>Choose a household you belong to in Settings, then select Finish setup.</Text></View>;
+  if (resumeExistingHousehold && !targetMembership) return <View style={{ padding: 24 }}><Text style={{ fontFamily: "Inter_400Regular" }}>Choose a household you belong to in Settings, then select Finish setup.</Text></View>;
   if (resumeExistingHousehold && (householdId !== target || !householdSetupDataReady)) return <View style={{ flex: 1, justifyContent: "center" }}><ActivityIndicator accessibilityLabel="Loading household setup" /></View>;
   return (
     <HouseholdSetupScreen
-      key={resumeExistingHousehold ? `recovery:${householdId}` : "setup"}
+      key={resumeExistingHousehold ? `recovery:${householdId}` : `${additionalHousehold ? "additional" : "first"}:${initialMode}`}
       resumeExistingHousehold={resumeExistingHousehold}
       additionalHousehold={additionalHousehold}
       initialMode={initialMode}

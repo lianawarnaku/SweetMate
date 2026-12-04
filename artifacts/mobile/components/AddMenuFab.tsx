@@ -1,117 +1,16 @@
-import { Feather } from "@expo/vector-icons";
-import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
-
-import {
-  FloatingActionButton,
-  useFloatingActionMetrics,
-} from "@/components/FloatingActionButton";
-import { GlassControlSurface } from "@/components/GlassControlSurface";
-import { SmoothPressable } from "@/components/SmoothPressable";
-import { useTheme } from "@/constants/colors";
-
-export type AddMenuOption = {
-  key: string;
-  label: string;
-  icon: keyof typeof Feather.glyphMap;
-  onPress: () => void;
-};
-
-const MINI_SIZE = 48;
-const MINI_GAP = 12;
-const FAB_SIZE = 56;
-
-/** Floating + that expands into labelled quick-add shortcuts. */
-export function AddMenuFab({
-  options,
-  onPress,
-  addLabel = "Add",
-}: {
-  options: AddMenuOption[];
-  /** Default tap action; holding the button opens the quick-add menu instead. */
-  onPress: () => void;
-  addLabel?: string;
-}) {
-  const colors = useTheme();
-  const { bottom } = useFloatingActionMetrics();
-  const [open, setOpen] = useState(false);
-
-  return (
-    <>
-      {open && (
-        <Pressable
-          accessibilityLabel="Close add menu"
-          accessibilityRole="button"
-          style={styles.backdrop}
-          onPress={() => setOpen(false)}
-        />
-      )}
-      {open && (
-        <View pointerEvents="box-none" style={[styles.stack, { bottom: bottom + FAB_SIZE + MINI_GAP }]}>
-          {options.map((option, index) => (
-            <Animated.View
-              key={option.key}
-              entering={FadeInDown.delay((options.length - 1 - index) * 40).duration(180)}
-              exiting={FadeOut.duration(100)}
-              style={styles.row}
-            >
-              <View style={[styles.label, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                <Text style={[styles.labelText, { color: colors.foreground }]}>{option.label}</Text>
-              </View>
-              <SmoothPressable
-                accessibilityLabel={`Add ${option.label.toLowerCase()}`}
-                style={styles.mini}
-                onPress={() => {
-                  setOpen(false);
-                  option.onPress();
-                }}
-              >
-                <GlassControlSurface borderless pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: MINI_SIZE / 2 }]} />
-                <Feather name={option.icon} size={20} color={colors.foreground} />
-              </SmoothPressable>
-            </Animated.View>
-          ))}
-        </View>
-      )}
-      <FloatingActionButton
-        icon={open ? "x" : "plus"}
-        accessibilityLabel={open ? "Close add menu" : addLabel}
-        accessibilityHint={open ? "Hides the quick add options" : `Opens the ${addLabel.toLowerCase()} form. Press and hold for more options`}
-        onPress={() => (open ? setOpen(false) : onPress())}
-        onLongPress={() => setOpen(true)}
-      />
-    </>
-  );
+import { useModalDismissal } from "@/hooks/useModalDismissal";
+import { tapLight } from "@/lib/haptics";
+import { useTabBarLayout } from "@/hooks/useTabBarLayout";
+import {Feather} from '@expo/vector-icons';
+import React,{useState} from 'react';
+import {Modal,Pressable,StyleSheet,Text,View} from 'react-native';
+import {FloatingActionButton,useFloatingActionMetrics} from '@/components/FloatingActionButton';
+import {GlassModalBackdrop,GlassModalSurface} from '@/components/GlassModalSurface';
+import {useTheme} from '@/constants/colors';
+export type AddMenuOption={key:string;label:string;detail?:string;icon:keyof typeof Feather.glyphMap;onPress:()=>void};
+export function AddMenuFab({options,onPress,addLabel='Add'}:{options:AddMenuOption[];onPress:()=>void;addLabel?:string}){
+ const colors=useTheme(),{bottom}=useFloatingActionMetrics();const [open,setOpen]=useState(false);const {tabBarHeight}=useTabBarLayout();const dismissal=useModalDismissal(open,()=>setOpen(false));const openMenu=()=>{tapLight();setOpen(true);};
+ return <><FloatingActionButton accessibilityLabel={addLabel} accessibilityHint="Tap to add a chore. Hold for chore, personal task, or random task." onPress={onPress} onLongPress={openMenu} onOpenOptions={openMenu}/>
+ <Modal visible={open} transparent statusBarTranslucent navigationBarTranslucent animationType="none" onDismiss={dismissal.onDismiss} onRequestClose={()=>dismissal.dismiss()}><View style={styles.overlay} accessibilityViewIsModal><GlassModalBackdrop onPress={()=>setOpen(false)} accessibilityLabel="Close add options"/><GlassModalSurface style={[styles.menu,{bottom:bottom+tabBarHeight+68}]}><Text style={[styles.title,{color:colors.mutedForeground}]}>What would you like to add?</Text>{options.map(option=><Pressable key={option.key} accessibilityRole="button" accessibilityLabel={`Add ${option.label.toLowerCase()}`} accessibilityHint={option.detail} onPress={()=>dismissal.dismiss(undefined,0,option.onPress)} style={({pressed})=>[styles.option,{borderTopColor:colors.border,backgroundColor:pressed?colors.secondary:colors.card}]}><View style={[styles.icon,{backgroundColor:colors.secondary}]}><Feather name={option.icon} size={20} color={colors.foreground}/></View><View style={{flex:1,minWidth:0}}><Text style={[styles.label,{color:colors.foreground}]}>{option.label}</Text>{option.detail&&<Text style={[styles.detail,{color:colors.mutedForeground}]}>{option.detail}</Text>}</View><Feather name="chevron-right" size={16} color={colors.mutedForeground}/></Pressable>)}</GlassModalSurface><View pointerEvents="box-none" style={[StyleSheet.absoluteFill,{bottom:tabBarHeight}]}><FloatingActionButton icon="x" accessibilityLabel="Close add options" onPress={()=>setOpen(false)}/></View></View></Modal></>;
 }
-
-const styles = StyleSheet.create({
-  backdrop: {
-    ...StyleSheet.absoluteFill as object,
-    backgroundColor: "rgba(0,0,0,0.25)",
-    zIndex: 15,
-  },
-  stack: {
-    position: "absolute",
-    right: 20 + (FAB_SIZE - MINI_SIZE) / 2,
-    alignItems: "flex-end",
-    gap: MINI_GAP,
-    zIndex: 20,
-  },
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  label: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  labelText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  mini: {
-    width: MINI_SIZE,
-    height: MINI_SIZE,
-    borderRadius: MINI_SIZE / 2,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 0,
-  },
-});
+const styles=StyleSheet.create({overlay:{flex:1},menu:{position:'absolute',right:16,width:"92%",maxWidth:360,alignSelf:'flex-end',borderRadius:18,overflow:'hidden',padding:0},title:{fontFamily:'Inter_500Medium',fontSize:13,padding:16},option:{minHeight:78,flexDirection:'row',gap:12,alignItems:'center',padding:16,borderTopWidth:StyleSheet.hairlineWidth},icon:{height:38,width:38,borderRadius:10,alignItems:'center',justifyContent:'center'},label:{fontFamily:'Inter_600SemiBold',fontSize:15},detail:{fontFamily:'Inter_400Regular',fontSize:12,lineHeight:18,marginTop:3},close:{position:'absolute',left:0,right:0,height:56}});

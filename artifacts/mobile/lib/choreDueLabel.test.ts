@@ -14,3 +14,5 @@ try {
   }
 } finally { if (original === undefined) delete process.env.TZ; else process.env.TZ = original; }
 console.log("Chore due labels use calendar days across times, timezones and DST");
+
+assert.equal(choreDueLabel("2026-07-28T07:00:00Z", new Date("2026-07-29T06:59:00Z"), "America/Los_Angeles", "2026-07-28"), "Today");

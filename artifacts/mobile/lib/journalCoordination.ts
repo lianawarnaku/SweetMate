@@ -17,7 +17,10 @@ export function browserJournalCoordination(): JournalCoordination {
         if (event.key === null || event.key.includes(key)) listener();
       };
       window.addEventListener("storage", changed);
-      return () => window.removeEventListener("storage", changed);
+      const channel = typeof BroadcastChannel !== "undefined"
+        ? new BroadcastChannel("sweetmate-operation-journal") : undefined;
+      if (channel) channel.onmessage = event => { if (event.data === key) listener(); };
+      return () => { window.removeEventListener("storage", changed); channel?.close(); };
     },
   };
 }

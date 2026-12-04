@@ -1,3 +1,5 @@
+import { expensePairBalances, type NetObligation } from "@/lib/expenseNetting";
+import { planChoreDay, validateChoreDays, type ChoreDayPreference, type ChoreDayOverride } from "@/lib/choreDayPlanning";
 import { invitationDigest, joinedHousehold } from "@/lib/householdInvitations";
 import { resumePendingReminderExports } from "@/lib/externalTasks";
 import { saveFeedback, saveRequest } from "@/lib/saveFeedback";
@@ -51,6 +53,7 @@ import {
 } from "@/lib/choreSchedule";
 import {
   choreLocalDateKey,
+  isChoreOverdue,
   choreScheduledDate,
   deleteRecurringChore,
   materializeRecurringOccurrences,
@@ -78,7 +81,7 @@ import {
   type ShoppingListRow,
 } from "@/lib/shoppingRow";
 import { rowToSharedBorrow, sharedBorrowToRow, type SharedBorrowRow } from "@/lib/sharedBorrowRow";
-import { withoutNormalizedCollections } from "@/lib/householdStatePayload";
+import { sharedSnapshotFingerprint, withoutNormalizedCollections } from "@/lib/householdStatePayload";
 import { choreToRow, rowToChore, type ChoreRow } from "@/lib/choreRow";
 import { applyChoreRowEvent, mergeChoreSnapshot, planChoreSync, sameChoreWrite } from "@/lib/choreSync";
 import { removeMappedReminderIfPresent } from "@/lib/externalTasks";
@@ -164,6 +167,10 @@ export interface SweetMembership {
 }
 
 export interface Chore {
+  /** Display-only planning metadata; occurrence identity stays on scheduledDate. */
+  plannedDate?: string;
+  weeklyWindowStart?: string;
+  weeklyWindowEnd?: string;
   choreDefinitionId?: string;
   choreDefinition?: import("../lib/choreIdentity").ChoreDefinition;
   skippedAt?: string;
@@ -217,6 +224,8 @@ export type ExpenseCategory =
 export type RecurringInterval = "daily" | "monthly" | "custom";
 
 export interface ExpenseRepayment {
+  settlementId?: string;
+  offsetCents?: number;
   recordedBy?: string;
   id: string;
   actorId: string;
@@ -433,6 +442,9 @@ export interface HomeProfile {
   items: string[];
   additionalChores: string[];
   roomCounts?: Partial<Record<ItemCategory, number>>;
+  /** Missing/null means all current and future household members. */
+  bathroomUsers?: Record<string, string[] | null>;
+  bathroomNames?: Record<string, string>;
   removedGeneratedKeys?: string[];
   recurrenceOverrides?: Record<string, ChoreRecurrence>;
   generatedTaskOverrides?: Record<string, Partial<Pick<GeneratedTask, "title" | "difficulty">>>;
@@ -446,6 +458,8 @@ export interface GeneratedTask {
   frequency: "daily" | "everyOtherDay" | "everyThreeDays" | "weekly" | "biweekly" | "monthly";
   timeOfDay: "morning" | "night" | "any";
   keepTogetherGroup?: string;
+  /** A fixed bathroom user group; undefined means everyone. */
+  eligibleMemberIds?: string[];
   difficulty: Difficulty;
 }
 
@@ -537,6 +551,12 @@ interface AppContextType {
   itemDifficulties: ItemDifficulty[];
   setItemDifficulty: (category: ItemCategory, item: string, difficulty: Difficulty) => Promise<void>;
   resetItemDifficulties: () => Promise<void>;
+  choreDayPreferences: ChoreDayPreference[];
+  choreDayOverrides: ChoreDayOverride[];
+  choreDayPlanningReady: boolean;
+  refreshChoreDayPlanning: () => Promise<void>;
+  saveChoreDays: (preferred: number[], avoid: number[]) => Promise<void>;
+  moveChorePlannedDay: (choreId: string, day: string) => Promise<void>;
   memberPreferences: MemberPreference[];
   setMemberPreference: (key: string, value: number) => Promise<void>;
   currentProposedChart: ProposedChart | null;
@@ -648,6 +668,7 @@ interface AppContextType {
   pendingExpenseIds: string[];
   canEditExpense: (expense: Expense) => boolean;
   canManageExpense: (expense: Expense) => boolean;
+  settleExpensePair: (personId: string, obligations: NetObligation[], anchorId: string) => Promise<void>;
   markPersonPaid: (expenseId: string, personId: string, amountCents?: number, date?: string) => Promise<boolean>;
   addShoppingList: (name: string, plannedDate?: string, plannedTime?: string, draftId?: string) => Promise<string>;
   reorderShoppingLists: (newIds: string[]) => void;
@@ -918,6 +939,49 @@ export function AppProvider({
   const { items: customTasks, meta: customTaskSyncMeta, restore: restoreCustomTasks, applyRemote: applyRemoteCustomTasks, mutate: mutateCustomTask } = useVersionedCustomTasks();
   const [itemDifficulties, setItemDifficulties] = useState<ItemDifficulty[]>([]);
   const [memberPreferences, setMemberPreferences] = useState<MemberPreference[]>([]);
+  const [choreDayPreferences, setChoreDayPreferences] = useState<ChoreDayPreference[]>([]);
+  const [choreDayOverrides, setChoreDayOverrides] = useState<ChoreDayOverride[]>([]);
+  const [dayPlanningScope, setDayPlanningScope] = useState<string | null>(null);
+  const refreshDayPlanningRef = useRef<(() => Promise<void>) | null>(null);
+  useEffect(() => {
+    setChoreDayPreferences([]); setChoreDayOverrides([]); setDayPlanningScope(null);
+    if (!householdId || !session?.user.id) return;
+    let active=true, version=0;
+    const refresh=async () => {
+      const request=++version;
+      const [prefs, overrides]=await Promise.all([
+        fetchAllRows(() => supabase.from("chore_day_preferences").select("*").eq("household_id",householdId), [{column:"member_id"},{column:"effective_on"}], {isCurrent:()=>active&&request===version}),
+        fetchAllRows(() => supabase.from("chore_planned_days").select("*").eq("household_id",householdId), [{column:"chore_id"}], {isCurrent:()=>active&&request===version}),
+      ]);
+      if(!active || request!==version) return;
+      if(prefs.error || overrides.error) { setDayPlanningScope(null); throw new Error("Unable to load chore day preferences. Please try again."); }
+      setChoreDayPreferences((prefs.data ?? []).map(row=>({householdId:row.household_id,memberId:row.member_id,effectiveOn:row.effective_on,preferredDays:row.preferred_days,avoidDays:row.avoid_days})));
+      setChoreDayOverrides((overrides.data ?? []).map(row=>({householdId:row.household_id,choreId:row.chore_id,memberId:row.member_id,plannedDate:row.planned_date})));
+      setDayPlanningScope(householdId);
+    };
+    refreshDayPlanningRef.current=refresh;
+    void refresh().catch(error=>reportRuntimeError("chore day preferences",error));
+    const channel=supabase.channel(`chore-day-planning:${householdId}`);
+    for(const table of ["chore_day_preferences","chore_planned_days"])channel.on("postgres_changes",{event:"*",schema:"public",table,filter:`household_id=eq.${householdId}`},()=>void refresh().catch(()=>{}));
+    channel.subscribe();
+    const appState=AppState.addEventListener("change",status=>{if(status==="active")void refresh().catch(()=>{});});
+    return ()=>{active=false;version++;appState.remove();void supabase.removeChannel(channel);if(refreshDayPlanningRef.current===refresh)refreshDayPlanningRef.current=null;};
+  },[householdId,session?.user.id]);
+  const refreshChoreDayPlanning=useCallback(async()=>{await refreshDayPlanningRef.current?.();},[]);
+  const saveChoreDays=useCallback(async (preferred: number[], avoid: number[])=>{
+    validateChoreDays(preferred,avoid);
+    if(!householdId || dayPlanningScope!==householdId)throw new Error("Chore day preferences are still loading. Try again.");
+    const {error}=await supabase.rpc("save_chore_day_preferences",{target_household_id:householdId,preferred_days:preferred,avoid_days:avoid});
+    if(error)throw error;
+    await refreshDayPlanningRef.current?.();
+  },[householdId,dayPlanningScope]);
+  const moveChorePlannedDay=useCallback(async (choreId: string, day: string)=>{
+    if(!householdId || dayPlanningScope!==householdId)throw new Error("Chore day preferences are still loading. Try again.");
+    const {error}=await supabase.rpc("move_chore_planned_day",{target_chore_id:choreId,target_day:day});
+    if(error)throw error;
+    await refreshDayPlanningRef.current?.();
+  },[householdId,dayPlanningScope]);
+
   const [currentProposedChart, setCurrentProposedChartState] = useState<ProposedChart | null>(null);
   const [chartConfigurationHouseholdId, setChartConfigurationHouseholdId] = useState<string | null>(null);
   const choreChartConfigurationReady = Boolean(householdId && chartConfigurationHouseholdId === householdId);
@@ -2379,7 +2443,7 @@ export function AppProvider({
     const createdAt = now.toISOString();
     const incoming: AppAlert[] = [];
     chores
-      .filter((chore) => !chore.completed && chore.assignedTo === currentUserId && new Date(chore.dueDate).getTime() < now.getTime())
+      .filter((chore) => chore.assignedTo === currentUserId && isChoreOverdue(chore, now, resolvedHouseholdTimezone))
       .forEach((chore) => incoming.push({
         id: `overdue-chore:${chore.id}`,
         type: "overdue-chore",
@@ -2463,7 +2527,7 @@ export function AppProvider({
       });
     }
     upsertInformationalAlerts(incoming);
-  }, [chores, currentProposedChart, currentUserId, expenses, householdId, loaded, upsertInformationalAlerts, visibleBorrowItems]);
+  }, [resolvedHouseholdTimezone, chores, currentProposedChart, currentUserId, expenses, householdId, loaded, upsertInformationalAlerts, visibleBorrowItems]);
 
   const memberRosterKey = useMemo(
     () => roommates.map((member) => `${member.id}:${member.name}`).sort().join("|"),
@@ -2525,27 +2589,44 @@ export function AppProvider({
   const persistedChoreRowsRef = useRef<Map<string, ChoreRow>>(new Map());
   const uncertainChoreWritesRef = useRef(new Set<string>());
   const sharedSnapshotAckRef = useRef<{ scope: string; payload: string; uncertain: boolean }>({ scope: "", payload: "", uncertain: false });
+  const normalizedSnapshotReadyRef = useRef(normalizedCollectionsReady);
+  normalizedSnapshotReadyRef.current = normalizedCollectionsReady;
+  const sharedSnapshotFlightRef = useRef<{ scope: string; promise: Promise<void> } | null>(null);
   const persistSharedSnapshot = useCallback((): Promise<void> => {
     const userId = session?.user.id, target = householdId;
     if (!userId || !target || !cloudReady) return Promise.reject(new Error("Your household is still loading."));
     const scope = `${userId}:${target}`;
+    if (sharedSnapshotFlightRef.current?.scope === scope) return sharedSnapshotFlightRef.current.promise;
     const assertScope = () => { if (activeUserIdRef.current !== userId || activeSetupHouseholdRef.current !== target) throw new Error("Your account or household changed."); };
+    const currentState = () => normalizedSnapshotReadyRef.current ? withoutNormalizedCollections(latestSharedStateRef.current) : latestSharedStateRef.current;
+    const previous = sharedSnapshotAckRef.current;
+    if (previous.scope === scope && !previous.uncertain && previous.payload === sharedSnapshotFingerprint(currentState())) return Promise.resolve();
     const work = async () => {
-      assertScope();
-      const state = normalizedCollectionsReady ? withoutNormalizedCollections(latestSharedStateRef.current) : latestSharedStateRef.current;
-      const payload = JSON.stringify(state), previous = sharedSnapshotAckRef.current;
-      if (previous.scope === scope && previous.payload === payload && !previous.uncertain) return;
-      sharedSnapshotAckRef.current = { scope, payload: previous.scope === scope ? previous.payload : "", uncertain: true };
-      const { error } = await saveRequest(signal => supabase.from("household_states").upsert({
-        household_key: target, household_id: target, state,
-        updated_by: userId, updated_at: new Date().toISOString(),
-      }).abortSignal(signal));
-      assertScope();
-      if (error) throw error;
-      sharedSnapshotAckRef.current = { scope, payload, uncertain: false };
+      // Coalesce render/realtime bursts into one flight, then save any newer
+      // local state that arrived while its predecessor was being acknowledged.
+      while (true) {
+        assertScope();
+        const state = currentState(), payload = sharedSnapshotFingerprint(state), previous = sharedSnapshotAckRef.current;
+        if (previous.scope === scope && previous.payload === payload && !previous.uncertain) return;
+        sharedSnapshotAckRef.current = { scope, payload: previous.scope === scope ? previous.payload : "", uncertain: true };
+        const write = () => supabase.from("household_states").upsert({
+          household_key: target, household_id: target, state,
+          updated_by: userId, updated_at: new Date().toISOString(),
+        });
+        // The journal already bounds each network send. An outer timeout must
+        // not expire while this request waits behind earlier durable writes.
+        const { error } = pendingOperations ? await write() : await saveRequest(signal => write().abortSignal(signal));
+        assertScope();
+        if (error) throw error;
+        sharedSnapshotAckRef.current = { scope, payload, uncertain: false };
+      }
     };
-    const operation = saveFeedback.run(scope, "household-state", "Household", () => persistSharedSnapshot(),
+    // Keep the caller's status separate from the journal's retained failures.
+    const operation = saveFeedback.run(scope, "household-snapshot", "Household", () => persistSharedSnapshot(),
       () => pendingOperations ? work() : chorePersistenceQueueRef.current.then(work, work));
+    sharedSnapshotFlightRef.current = { scope, promise: operation };
+    const clearFlight = () => { if (sharedSnapshotFlightRef.current?.promise === operation) sharedSnapshotFlightRef.current = null; };
+    void operation.then(clearFlight, clearFlight);
     chorePersistenceQueueRef.current = operation.catch(() => {});
     return operation;
   }, [cloudReady, householdId, normalizedCollectionsReady, session?.user.id]);
@@ -2582,7 +2663,7 @@ export function AppProvider({
         })
       : false;
     const progressSaveOutstanding = saveFeedback.getSnapshot().scope === `${activeUserIdRef.current}:${activeSetupHouseholdRef.current}` &&
-      saveFeedback.getSnapshot().issues.some(issue => issue.key === "household-state");
+      saveFeedback.getSnapshot().issues.some(issue => issue.key === "household-state" || issue.key === "household-snapshot");
     const pointsScope = `${activeUserIdRef.current}:${activeSetupHouseholdRef.current}`;
     const knownPointsRevision = canonicalPointsRevisionRef.current.scope === pointsScope
       ? canonicalPointsRevisionRef.current.revision : -1;
@@ -3291,22 +3372,27 @@ export function AppProvider({
   }, [cloudReady, householdId, loaded, session?.user.id, operationRecoveryVersion]);
 
   // Retry persistence of the latest intent, never replay completion/points logic.
+  const choreWriteFlightRef = useRef<{ scope: string; promise: Promise<void> } | null>(null);
   const persistChoreChanges = useCallback((): Promise<void> => {
     const userId = session?.user.id;
     if (!choresTableReadyRef.current || !householdId || !userId || applyingChartRef.current) return Promise.reject(new Error("Chores are still loading. Try again shortly."));
     const scope = `${userId}:${householdId}`;
+    if (choreWriteFlightRef.current?.scope === scope) return choreWriteFlightRef.current.promise;
     const assertScope = () => { if (activeSetupHouseholdRef.current !== householdId || activeUserIdRef.current !== userId || !choresTableReadyRef.current) throw new Error("Your account or household changed."); };
     const persist = async () => {
+      while (true) {
       // Calculate after earlier queued mutations finish so a rapid create then
       // delete still observes (and removes) the row created by the first job.
       assertScope();
       // Include server-created random chores and Realtime changes that arrived
       // while an earlier write was queued; an older render must not delete them.
       const plan = planChoreSync(choresRef.current, persistedChoreRowsRef.current, uncertainChoreWritesRef.current);
+      if (!plan.upserts.length && !plan.deleteIds.length) return;
       if (plan.upserts.length) {
         plan.upserts.forEach(row => uncertainChoreWritesRef.current.add(row.id));
         const { data: savedRows, error } = await (async () => {
-          const saved = await saveRequest(signal => supabase.from("chores").upsert(plan.upserts, { onConflict: "id" }).abortSignal(signal));
+          const write = () => supabase.from("chores").upsert(plan.upserts, { onConflict: "id" });
+          const saved = pendingOperations ? await write() : await saveRequest(signal => write().abortSignal(signal));
           if (saved.error) return { data: null, error: saved.error };
           // Write once, then read every saved row without relying on a large
           // mutation representation or replaying the write for each page.
@@ -3334,11 +3420,8 @@ export function AppProvider({
         setChores(choresRef.current);
       }
       if (plan.deleteIds.length) {
-        const { error } = await saveRequest(signal => supabase
-          .from("chores")
-          .delete()
-          .eq("household_id", householdId)
-          .in("id", plan.deleteIds).abortSignal(signal));
+        const remove = () => supabase.from("chores").delete().eq("household_id", householdId).in("id", plan.deleteIds);
+        const { error } = pendingOperations ? await remove() : await saveRequest(signal => remove().abortSignal(signal));
         if (error) {
           reportSupabaseError("delete normalized chores", error, {
             householdId,
@@ -3349,8 +3432,12 @@ export function AppProvider({
         assertScope();
         plan.deleteIds.forEach((id) => { persistedChoreRowsRef.current.delete(id); uncertainChoreWritesRef.current.delete(id); });
       }
+      }
     };
-    const operation = saveFeedback.run(scope, "chores", "Chores", () => persistChoreChanges(), () => pendingOperations ? persist() : chorePersistenceQueueRef.current.then(persist, persist));
+    const operation = saveFeedback.run(scope, "chore-writes", "Chores", () => persistChoreChanges(), () => pendingOperations ? persist() : chorePersistenceQueueRef.current.then(persist, persist));
+    choreWriteFlightRef.current = { scope, promise: operation };
+    const clearFlight = () => { if (choreWriteFlightRef.current?.promise === operation) choreWriteFlightRef.current = null; };
+    void operation.then(clearFlight, clearFlight);
     chorePersistenceQueueRef.current = operation.catch(() => {});
     return operation;
   }, [householdId, session?.user.id, operationRecoveryVersion]);
@@ -4060,6 +4147,12 @@ export function AppProvider({
     await mutateExpense("restore", id, {}, current.version ?? null);
     return true;
   }, [canManageExpense, mutateExpense]);
+  const settleExpensePair = useCallback(async (personId: string, obligations: NetObligation[], anchorId: string) => {
+    if (!expensesTableReadyRef.current || !currentUserId || personId === currentUserId || !roommates.some(person => person.id === personId)) throw new Error("Refresh Expenses before settling with this roommate.");
+    const pair = expensePairBalances(expensesRef.current, currentUserId).find(pair => pair.personId === personId);
+    if (!pair || JSON.stringify(pair.obligations) !== JSON.stringify(obligations) || !obligations.some(item => item.expenseId === anchorId)) throw new Error("These balances changed. Close this sheet and review the current amounts.");
+    await mutateExpense("net_settle", anchorId, { personId, obligations, amountCents: Math.abs(pair.netCents), title: `Settle up with ${roommates.find(person => person.id === personId)?.name ?? "roommate"}` });
+  }, [currentUserId, roommates, mutateExpense]);
   const markPersonPaid = useCallback(async (expenseId: string, personId: string, amountCents?: number, date?: string) => {
     const current = expensesRef.current.find(expense => expense.id === expenseId);
     if (!current || (personId !== currentUserId && !(current.guestPeople?.[personId] && canManageExpense(current)))) throw new Error("You can record only your own repayment or an outside person’s repayment on an expense you manage.");
@@ -4085,6 +4178,10 @@ export function AppProvider({
     if (!selectedPaymentId) throw new Error("Refresh your repayment records before choosing one to reverse.");
     if (!current.repayments?.some(payment => payment.id === selectedPaymentId && (payment.recordedBy ?? payment.actorId) === currentUserId && !payment.reversedAt)) throw new Error("Only one of your own recorded repayments can be reversed.");
     const payment = current.repayments!.find(entry => entry.id === selectedPaymentId)!;
+    if (payment.settlementId) {
+      await mutateExpense("net_undo", id, { settlementId: payment.settlementId, title: "Reverse net settlement" });
+      return true;
+    }
     await mutateExpense("undo_repay", id, { paymentId: selectedPaymentId, ...(current.guestPeople?.[payment.actorId] ? { participantId: payment.actorId } : {}) });
     return true;
   }, [currentUserId, mutateExpense]);
@@ -5056,13 +5153,15 @@ export function AppProvider({
       : [],
     [appAlerts, householdId],
   );
-  const householdSummaryClock = useChoreLifecycleNow(chores);
+  const plannedChores = useMemo(() => chores.map(chore=>planChoreDay(chore,choreDayPreferences,choreDayOverrides,resolvedHouseholdTimezone)),[chores,choreDayPreferences,choreDayOverrides,resolvedHouseholdTimezone]);
+  const householdSummaryClock = useChoreLifecycleNow(plannedChores);
   const householdChoreSummary = useMemo(() => {
-    const visible = activeChores(chores, choreNow(), resolvedHouseholdTimezone);
+    const visible = activeChores(plannedChores, choreNow(), resolvedHouseholdTimezone);
     return { totalChores: visible.length, completedChores: visible.filter(chore => chore.completed).length };
-  }, [chores, activeCalendarDay, householdSummaryClock, resolvedHouseholdTimezone]);
+  }, [plannedChores, activeCalendarDay, householdSummaryClock, resolvedHouseholdTimezone]);
 
   const contextValue = useMemo<AppContextType>(() => ({
+    choreDayPreferences, choreDayOverrides, choreDayPlanningReady: dayPlanningScope===householdId && Boolean(householdId), refreshChoreDayPlanning, saveChoreDays, moveChorePlannedDay,
     choreChartApplying, choreChartConfigurationReady, retryChoreChartConfiguration,
     itemDifficulties,
     setItemDifficulty,
@@ -5138,7 +5237,7 @@ export function AppProvider({
     deleteOwnAccount,
     currentUserId,
     roommates,
-    chores,
+    chores: plannedChores,
     householdChoreSummary,
     expenses,
     shoppingLists,
@@ -5164,6 +5263,7 @@ export function AppProvider({
     loadExpenseActivity,
     canEditExpense,
     canManageExpense,
+    settleExpensePair,
     markPersonPaid,
     reopenExpense,
     undoPersonPaid,
@@ -5217,6 +5317,7 @@ export function AppProvider({
     setHomeProfile: setHomeProfileState,
     saveGeneratedTaskSettings,
   }), [
+    plannedChores, choreDayPreferences, choreDayOverrides, dayPlanningScope, refreshChoreDayPlanning, saveChoreDays, moveChorePlannedDay,
     personalSchedule,
     randomTasks, randomTasksReady, randomTasksLoading, randomTasksError, randomTasksNow, createRandomTask, claimRandomTask, refreshRandomTasks,
     itemDifficulties, setItemDifficulty, resetItemDifficulties, saveGeneratedTaskSettings,
@@ -5235,7 +5336,7 @@ export function AppProvider({
     deleteHousehold, removeRoommate, deleteOwnAccount, currentUserId,
     roommates, chores, householdChoreSummary, expenses, shoppingLists, shoppingItems,
     visibleBorrowItems, nudges, nudgesReady, addChore, updateChore, addChores, setChoreCompleted, completeChore, pickUpChore, deleteChore,
-    addExpense, updateExpense, settleExpense, deleteExpense, restoreExpense, expenseActivity, expenseActivityLoading, expenseActivityError, loadExpenseActivity, canEditExpense, canManageExpense, markPersonPaid, reopenExpense, undoPersonPaid, expenseSync, pendingExpenseIds,
+    addExpense, updateExpense, settleExpense, deleteExpense, restoreExpense, expenseActivity, expenseActivityLoading, expenseActivityError, loadExpenseActivity, canEditExpense, canManageExpense, settleExpensePair, markPersonPaid, reopenExpense, undoPersonPaid, expenseSync, pendingExpenseIds,
     addShoppingList, reorderShoppingLists, pinShoppingList, deleteShoppingList,
     addShoppingItem, addSelectedEssentialsToShopping, toggleShoppingItem, setShoppingItemCompleted, deleteShoppingItem,
     reorderShoppingItems, scheduleShoppingList, assignShoppingList, assignShoppingItem,

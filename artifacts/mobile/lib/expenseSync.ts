@@ -1,7 +1,7 @@
 import type { ExpenseRow } from "./expenseRow.ts";
 import type { JournalCoordination } from "./journalCoordination";
 
-export type ExpenseAction = "create" | "update" | "repay" | "settle" | "delete" | "reopen" | "undo_repay" | "restore";
+export type ExpenseAction = "create" | "update" | "repay" | "settle" | "delete" | "reopen" | "undo_repay" | "restore" | "net_settle" | "net_undo";
 export type ExpenseOperation = {
   operationId: string;
   action: ExpenseAction;
@@ -10,7 +10,7 @@ export type ExpenseOperation = {
   expectedVersion: number | null;
   createdAt?: string;
 };
-export type ExpenseMutationResult = { expense: ExpenseRow | null; deleted: boolean; id: string };
+export type ExpenseMutationResult = { expense: ExpenseRow | null; deleted: boolean; id: string; expenses?: ExpenseRow[] };
 export type ExpenseRequestSummary = ExpenseOperation & {
   title: string;
   amountCents?: number;
@@ -92,7 +92,10 @@ export class ExpenseSync {
         : op.action === "repay" ? undefined : this.rows.get(op.expenseId)?.amount_cents,
       createdAt: op.createdAt ?? "",
     });
-    return { ready: this.ready, pending: this.operations.length, pendingIds: [...new Set(this.operations.map(op => op.expenseId))], error: this.error,
+    return { ready: this.ready, pending: this.operations.length, pendingIds: [...new Set(this.operations.flatMap(op => [op.expenseId,
+      ...(op.action === "net_settle" && Array.isArray(op.payload.obligations) ? op.payload.obligations.map(item => item.expenseId as string) : []),
+      ...(op.action === "net_undo" ? [...this.rows.values()].filter(row => row.entry.repayments?.some(payment => payment.settlementId === op.payload.settlementId)).map(row => row.id) : []),
+    ]))], error: this.error,
       refreshing: this.refreshing, lastSyncedAt: this.lastSyncedAt, stale: this.stale,
       requests: [...this.operations.map(op => summary(op, "pending")), ...this.failedOperations.map(op => summary(op, "failed", op.error))],
     };
@@ -131,7 +134,7 @@ export class ExpenseSync {
       if (raw) {
         const stored = JSON.parse(raw);
         if (stored.version !== 1 || !Array.isArray(stored.operations) || stored.operations.some((op: ExpenseOperation) =>
-          !op || typeof op.operationId !== "string" || typeof op.expenseId !== "string" || !["create", "update", "repay", "settle", "delete", "reopen", "undo_repay", "restore"].includes(op.action) || !op.payload || typeof op.payload !== "object"
+          !op || typeof op.operationId !== "string" || typeof op.expenseId !== "string" || !["create", "update", "repay", "settle", "delete", "reopen", "undo_repay", "restore", "net_settle", "net_undo"].includes(op.action) || !op.payload || typeof op.payload !== "object"
         )) throw new Error("Your saved expense requests could not be read. They have been kept on this device.");
         this.operations = stored.operations;
         if (stored.failedOperations !== undefined && (!Array.isArray(stored.failedOperations) || stored.failedOperations.some((op: FailedExpenseOperation) =>
@@ -173,7 +176,7 @@ export class ExpenseSync {
       if (this.active && refresh === this.refreshNumber) { this.refreshing = false; this.publish(); }
     }
   }
-  receive(row: ExpenseRow | { id: string; household_id?: string }, deleted = false) {
+  receive(row: ExpenseRow | { id: string; household_id?: string }, deleted = false, publish = true) {
     if (!this.active || (row.household_id && row.household_id !== this.options.householdId)) return;
     if (!deleted && this.deletedIds.has(row.id)) return;
     if (deleted) this.deletedIds.add(row.id);
@@ -182,7 +185,7 @@ export class ExpenseSync {
     const next = deleted ? null : row as ExpenseRow;
     this.changes.set(row.id, { sequence: ++this.sequence, row: next });
     if (next) this.rows.set(row.id, next); else this.rows.delete(row.id);
-    this.publish();
+    if (publish) this.publish();
   }
   async submit(action: ExpenseAction, expenseId: string, payload: Record<string, unknown> = {}, expectedVersion: number | null = null): Promise<ExpenseMutationResult> {
     payload = jsonCopy(payload);
@@ -219,8 +222,11 @@ export class ExpenseSync {
         const result = await this.options.mutate(operation);
         if (!this.active) return; // Keep durable intent for idempotent replay after a household switch.
         if (!result || result.id !== operation.expenseId || (!result.deleted && (!result.expense || result.expense.household_id !== this.options.householdId))) throw new Error("The server response could not be verified. Retry to check the saved request.");
-        if (result.deleted) this.receive({ id: result.id, household_id: this.options.householdId }, true);
-        else if (result.expense) this.receive(result.expense);
+        if (result.expenses && result.expenses.some(row => !row || row.household_id !== this.options.householdId)) throw new Error("Settlement response belongs to another household.");
+        if (result.deleted) this.receive({ id: result.id, household_id: this.options.householdId }, true, false);
+        else if (result.expense) this.receive(result.expense, false, false);
+        for (const row of result.expenses ?? []) this.receive(row, false, false);
+        this.publish();
         const before = this.operations;
         const previousFailed = this.failedOperations;
         const previousRejection = this.rejection;

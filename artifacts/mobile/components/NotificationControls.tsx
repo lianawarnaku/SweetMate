@@ -1,3 +1,4 @@
+import { OutstandingReminderPreferences } from "./OutstandingReminderPreferences";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Feather } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
@@ -117,7 +118,7 @@ export function NotificationPrompt({ eligible }: { eligible: boolean }) {
             {error || state.error ? (
               <Text
                 accessibilityRole="alert"
-                style={{ color: colors.destructive }}
+                style={{ fontFamily: "Inter_400Regular", color: colors.destructive }}
               >
                 {error || state.error}
               </Text>
@@ -132,12 +133,12 @@ export function NotificationPrompt({ eligible }: { eligible: boolean }) {
                 );
               }}
             >
-              <Text style={{ color: colors.primaryForeground }}>
+              <Text style={{ fontFamily: "Inter_400Regular", color: colors.primaryForeground }}>
                 Enable notifications
               </Text>
             </GlassButton>
             <GlassButton tone="neutral" onPress={later}>
-              <Text style={{ color: colors.foreground }}>Not now</Text>
+              <Text style={{ fontFamily: "Inter_400Regular", color: colors.foreground }}>Not now</Text>
             </GlassButton>
           </GlassModalSurface>
         </ScrollView>
@@ -168,21 +169,22 @@ export function NotificationPreferencesPanel({ defaultOpen = false, embedded = f
       <Feather accessible={false} name={expanded?"chevron-down":"chevron-right"} size={19} color={colors.mutedForeground}/>
     </Pressable>}
     {(embedded || expanded) && <View style={{gap:12,paddingHorizontal:embedded ? 0 : 16,paddingBottom:embedded ? 0 : 16}}>
-      <Text style={{color:colors.mutedForeground,fontSize:15}}>Get a phone alert only when a housemate nudges you about a chore or shared expense. No automatic reminders.</Text>
+      <Text style={{ fontFamily: "Inter_400Regular",color:colors.mutedForeground,fontSize:15}}>Get a phone alert when a housemate nudges you about a chore or shared expense.</Text>
       <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:12,minHeight:48}}>
         <Text style={{color:colors.foreground,fontFamily:"Inter_500Medium",fontSize:16,flex:1}}>Allow nudge notifications</Text>
         <Toggle accessibilityLabel="Allow nudge notifications" disabled={disabled} value={enabled}
           onValueChange={value=>void toggle(value)} trackColor={{true:colors.primary,false:colors.border}}/>
       </View>
-      <Text accessibilityLiveRegion="polite" style={{color:colors.foreground}}>Phone alerts: {{enabled:"Enabled",disabled:"Off in phone settings",quiet:"Silent alerts in phone settings",not_requested:"Not enabled yet",checking:"Checking…",unavailable:"Available on iPhone; in-app nudges remain available here"}[state.permission]}</Text>
+      <OutstandingReminderPreferences/>
+      <Text accessibilityLiveRegion="polite" style={{ fontFamily: "Inter_400Regular",color:colors.foreground}}>Phone alerts: {{enabled:"Enabled",disabled:"Off in phone settings",quiet:"Silent alerts in phone settings",not_requested:"Not enabled yet",checking:"Checking…",unavailable:"Available on iPhone; in-app nudges remain available here"}[state.permission]}</Text>
       {Platform.OS === "ios" && state.permission !== "enabled" && state.permission !== "unavailable" && <GlassButton disabled={disabled}
         onPress={()=>{void (state.permission === "not_requested" ? enableNotifications() : openNotificationSettings()).catch(()=>setError("Could not open phone settings."));}}>
-        <Text style={{color:colors.primaryForeground}}>{state.permission === "not_requested" ? "Enable notifications" : "Open phone settings"}</Text>
+        <Text style={{ fontFamily: "Inter_400Regular",color:colors.primaryForeground}}>{state.permission === "not_requested" ? "Enable notifications" : "Open phone settings"}</Text>
       </GlassButton>}
-      <Text style={{color:colors.mutedForeground}}>Nudges stay in your in-app inbox. Your household sees your last checked notification status. iPhone Focus, Silent mode and notification settings can affect banners and sounds.</Text>
-      {state.deviceError && <><Text accessibilityRole="alert" style={{color:colors.destructive}}>{state.deviceError}</Text><GlassButton tone="neutral" onPress={refreshNotificationRegistration}><Text style={{color:colors.foreground}}>Retry phone registration</Text></GlassButton></>}
-      {Boolean(state.error || error) && <Text accessibilityRole="alert" style={{color:colors.destructive}}>{state.error || error}</Text>}
-      {!state.ready && <GlassButton tone="neutral" onPress={()=>void notificationPreferences.refresh()}><Text style={{color:colors.foreground}}>Retry notification settings</Text></GlassButton>}
+      <Text style={{ fontFamily: "Inter_400Regular",color:colors.mutedForeground}}>Nudges stay in your in-app inbox. Your household sees your last checked notification status. iPhone Focus, Silent mode and notification settings can affect banners and sounds.</Text>
+      {state.deviceError && <><Text accessibilityRole="alert" style={{ fontFamily: "Inter_400Regular",color:colors.destructive}}>{state.deviceError}</Text><GlassButton tone="neutral" onPress={refreshNotificationRegistration}><Text style={{ fontFamily: "Inter_400Regular",color:colors.foreground}}>Retry phone registration</Text></GlassButton></>}
+      {Boolean(state.error || error) && <Text accessibilityRole="alert" style={{ fontFamily: "Inter_400Regular",color:colors.destructive}}>{state.error || error}</Text>}
+      {!state.ready && <GlassButton tone="neutral" onPress={()=>void notificationPreferences.refresh()}><Text style={{ fontFamily: "Inter_400Regular",color:colors.foreground}}>Retry notification settings</Text></GlassButton>}
     </View>}
   </Panel>;
 }
@@ -210,7 +212,7 @@ export function MemberNotificationBell({
         color={status === "on" ? colors.primary : colors.mutedForeground}
       />
       {status !== "on" ? (
-        <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>
+        <Text style={{ fontFamily: "Inter_400Regular", color: colors.mutedForeground, fontSize: 11 }}>
           {status === "off" ? "Off" : "Not confirmed"}
         </Text>
       ) : null}

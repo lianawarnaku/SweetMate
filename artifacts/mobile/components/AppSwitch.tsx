@@ -8,9 +8,9 @@ export function AppSwitch(props: SwitchProps) {
   return (
     <Switch
       {...props}
-      {...(Platform.OS === "web" ? { activeThumbColor: "#FFFFFF" } : {})}
+      {...(Platform.OS === "web" ? { activeThumbColor: colors.foreground } : {})}
       trackColor={{ false: colors.border, true: "#71717A" }}
-      thumbColor="#FFFFFF"
+      thumbColor={colors.foreground}
       ios_backgroundColor={colors.border}
     />
   );

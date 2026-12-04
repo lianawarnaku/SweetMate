@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import {normalizeSetupRoomCount as count, householdSetupDraftKey as key, canRestoreHouseholdSetupDraft as restore} from "./householdSetupValidation.ts";
+for (const bad of [undefined,null,NaN,Infinity,-Infinity,"3",{},[],0,-4]) assert.equal(count(bad),1);
+assert.equal(count(2.9),2); assert.equal(count(3000),3);
+assert.notEqual(key("a","home",false,false),key("a","home",false,true),"additional households cannot reuse first-household drafts");
+assert.notEqual(key("a","home",true,false),key("a","another",true,false));
+assert.notEqual(key("a","home",false,true),key("b","home",false,true));
+assert(restore({householdId:"a"},"a",true,"Same name",2));
+assert(!restore({householdId:"a"},"b",true,"Same name",2));
+assert(!restore({householdName:"Same name"},"b",true,"Same name",2),"ambiguous legacy names must not choose a household");
+assert(restore({householdName:"Unique"},"b",true,"Unique",1));
+assert(!restore({householdId:"a"},"b",false,null,0));
+console.log("Draft/account/household isolation and malformed room-count recovery pass.");

@@ -24,6 +24,8 @@ async function fixture(
     granted?: boolean;
     undetermined?: boolean;
     master?: boolean;
+    outstanding?: boolean;
+    outstandingTap?: boolean;
     quiet?: boolean;
     tap?: boolean;
     owned?: boolean;
@@ -75,8 +77,11 @@ async function fixture(
     setTimeout: () => 1,
     clearTimeout: () => {},
     require: (name: string) => {
+      if (name === "./OutstandingReminderManager") return {OutstandingReminderManager:()=>null};
+      if (name === "@/lib/outstandingReminderStore") return {outstandingReminders:{getSnapshot:()=>({userId:"dummy-user",ready:true,items:[],settings:{expenses:options.outstanding??false,borrowing:false}}),subscribe:()=>()=>{},refresh:async()=>{}}};
       if (name === "react") return { useEffect: (fn: any) => effects.push(fn) };
-      if (name === "react/jsx-runtime") return { jsx: () => null };
+      if (name === "react/jsx-runtime") return { jsx: () => null, jsxs: () => null, Fragment: "Fragment" };
+      if (name === "./WeeklyChoreReminders") return { WeeklyChoreReminders: () => null };
       if (name === "./NotificationControls")
         return { NotificationPrompt: () => null };
       if (name === "react-native")
@@ -201,7 +206,8 @@ async function fixture(
                       identifier: "tap",
                       content: {
                         data: {
-                          type: "nudge",
+                          type: options.outstandingTap ? "outstanding-reminder" : "nudge",
+                          deliveryId: "weekly",
                           nudgeId: "nudge",
                           url: "https://untrusted.invalid",
                         },
@@ -308,4 +314,15 @@ for (const owned of [true, false]) {
   );
   assert.equal(f.calls.request, 0);
   f.cleanup();
+}
+
+{
+ const f=await fixture("ios",{master:false,outstanding:true});
+ assert.equal(f.calls.registration.length,1,"SweetMate opt-in registers independently of housemate nudges");f.cleanup();
+}
+for(const owned of [true,false]){
+ const f=await fixture("ios",{tap:true,outstandingTap:true,owned});
+ assert(f.calls.filters.some(([key,value])=>key==='user_id'&&value==='dummy-user'));
+ assert.equal(f.calls.routes.length,owned?1:0,"weekly push ownership verified before routing");
+ if(owned)assert.equal(f.calls.routes[0],'/outstanding-reminders');f.cleanup();
 }

@@ -4,6 +4,7 @@ import { browserJournalCoordination } from "./journalCoordination";
 import { authStorage } from "./authStorage";
 import { createDurableMutationFetch } from "./durableMutationFetch";
 import { createChorePolicyFetch } from "./chorePolicyFetch";
+import { operationStorage } from "./operationStorage";
 // Supabase client — the single, shared instance the rest of the app imports
 // from. Do not `new SupabaseClient(...)` anywhere else; multiple clients each
 // keep their own session + realtime connection and drift out of sync.
@@ -11,7 +12,6 @@ import { createChorePolicyFetch } from "./chorePolicyFetch";
 // URL + anon key are read from Expo's public-env system at bundle time. See
 // artifacts/mobile/.env.example for what to put in your local .env file.
 
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 import "react-native-url-polyfill/auto";
 
@@ -31,7 +31,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 export const pendingOperations = createDurableMutationFetch({ baseUrl: supabaseUrl, anonKey: supabaseAnonKey,
   coordination: Platform.OS === "web" ? browserJournalCoordination() : undefined,
-  fetcher: createChorePolicyFetch(supabaseUrl), storage: AsyncStorage, makeId: () => Crypto.randomUUID() });
+  fetcher: createChorePolicyFetch(supabaseUrl), storage: operationStorage, makeId: () => Crypto.randomUUID() });
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   global: { fetch: pendingOperations.fetch },

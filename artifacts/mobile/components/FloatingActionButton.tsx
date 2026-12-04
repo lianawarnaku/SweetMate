@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import React, { useRef } from "react";
-import { StyleSheet } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 
 import { GlassControlSurface } from "@/components/GlassControlSurface";
 import { SmoothPressable } from "@/components/SmoothPressable";
@@ -24,12 +24,14 @@ export function useFloatingActionMetrics() {
 export function FloatingActionButton({
   onPress,
   onLongPress,
+  onOpenOptions,
   accessibilityLabel,
   accessibilityHint,
   icon = "plus",
 }: {
   onPress: () => void;
   onLongPress?: () => void;
+  onOpenOptions?: () => void;
   accessibilityLabel: string;
   accessibilityHint?: string;
   icon?: keyof typeof Feather.glyphMap;
@@ -37,6 +39,7 @@ export function FloatingActionButton({
   const colors = useTheme();
   const { bottom } = useFloatingActionMetrics();
   const pressLocked = useRef(false);
+  const held = useRef(false);
 
   return (
     <SmoothPressable
@@ -45,8 +48,13 @@ export function FloatingActionButton({
       accessibilityHint={accessibilityHint ?? `Opens the ${accessibilityLabel.toLowerCase()} form`}
       containerStyle={[styles.container, { bottom }]}
       style={styles.button}
-      onLongPress={onLongPress}
+      onPressIn={()=>{held.current=false;}}
+      onLongPress={onLongPress ? ()=>{held.current=true;onLongPress();} : undefined}
+      accessibilityActions={onOpenOptions ? [{name:"show-options",label:"Open add options"}] : undefined}
+      onAccessibilityAction={event=>{if(event.nativeEvent.actionName==="show-options")onOpenOptions?.();}}
+      {...(onOpenOptions && Platform.OS === "web" ? {onContextMenu:(event:{preventDefault:()=>void})=>{event.preventDefault();held.current=true;onOpenOptions();},onKeyDown:(event:{nativeEvent:{key?:string};preventDefault:()=>void})=>{if(event.nativeEvent.key==="ArrowUp"){event.preventDefault();onOpenOptions();}}} : {})}
       onPress={() => {
+        if (held.current) { held.current=false; return; }
         if (pressLocked.current) return;
         pressLocked.current = true;
         // Schedule unlocking before invoking consumer code: an exception must

@@ -11,7 +11,7 @@ import {
 import { choreToRow, rowToChore } from "./choreRow.ts";
 import { choreCompletionTransition } from "./choreCompletion.ts";
 import { materializeRecurringOccurrences } from "./choreOccurrences.ts";
-import { withoutNormalizedCollections } from "./householdStatePayload.ts";
+import { sharedSnapshotFingerprint, withoutNormalizedCollections } from "./householdStatePayload.ts";
 import type { Chore } from "../context/AppContext.ts";
 const source = ts.createSourceFile(
   "AppContext.tsx",
@@ -81,6 +81,7 @@ function fixture() {
     householdId: "home",
     cloudReady: true,
     normalizedCollectionsReady: true,
+    normalizedSnapshotReadyRef: {current:true},
     activeUserIdRef: { current: "actor" },
     activeSetupHouseholdRef: { current: "home" },
     applyingChartRef: { current: false },
@@ -90,6 +91,8 @@ function fixture() {
     chorePersistenceQueueRef: { current: Promise.resolve() },
     choresRef,
     roommatesRef,
+    choreWriteFlightRef: {current:null},
+    sharedSnapshotFlightRef: {current:null},
     sharedSnapshotAckRef: { current: { scope: "", payload: "", uncertain: false } },
     latestSharedStateRef: {
       current: { roommates: roommatesRef.current, chores: choresRef.current },
@@ -113,6 +116,7 @@ function fixture() {
     sameChoreWrite,
     choreCompletionTransition,
     materializeRecurringOccurrences,
+    sharedSnapshotFingerprint,
     withoutNormalizedCollections,
     saveFeedback: feedback,
     saveRequest,
@@ -133,7 +137,7 @@ function fixture() {
           const request = (async () => {
             const payload = JSON.parse(JSON.stringify(rows));
             writes.push({ table, payload });
-            if (mode === "pause" && table === "chores")
+            if ((mode === "pause" && table === "chores") || (mode === "pause-snapshot" && table === "household_states"))
               await new Promise<void>((done) => {
                 release = done;
               });
@@ -355,3 +359,32 @@ for (const order of [[0, 1], [1, 0]]) {
   await tick();
 }
 console.log("Pre-migration race reproduced in both write orders; real server accounting coverage is in scripts/chores/test-points-concurrency.mjs.");
+
+{
+ const f=fixture();f.bindings.pendingOperations={};
+ f.bindings.saveRequest=()=>assert.fail("journal queue wait must not have an outer network timeout");
+ f.mode("pause-snapshot");
+ const first=f.persistSharedSnapshot();await tick();
+ const repeats=Array.from({length:100},()=>f.persistSharedSnapshot());
+ assert.equal(f.writes.length,1,"100 renders while saving must share one write");
+ f.bindings.latestSharedStateRef.current={homeProfile:{housingType:"suite"},roommates:f.roommatesRef.current,chores:f.choresRef.current};
+ f.mode("pass");f.release();await Promise.all([first,...repeats]);
+ assert.equal(f.writes.length,2,"a real newer change is saved once after the first acknowledgement");
+ assert.equal(f.savedState.homeProfile.housingType,"suite");
+ f.bindings.latestSharedStateRef.current={roommates:f.roommatesRef.current,homeProfile:{housingType:"suite"},chores:f.choresRef.current};
+ await f.persistSharedSnapshot();
+ assert.equal(f.writes.length,2,"database JSON key ordering does not generate another snapshot save");
+ assert.equal(f.feedback.getSnapshot().issues.length,0,"acknowledged snapshots leave no warning");
+}
+console.log("Household snapshot storms coalesce, journal waits do not falsely time out, and real newer changes remain saved.");
+
+{
+ const f=fixture();f.bindings.pendingOperations={};f.bindings.saveRequest=()=>assert.fail("queued chore writes must not have an outer timeout");
+ f.mode("pause");f.choresRef.current=[{...base,title:"First edit",updatedAt:"2026-11-27T17:00:00Z"}];
+ const first=f.persistChoreChanges();await tick();const second=f.persistChoreChanges();
+ assert.equal(f.writes.length,1,"overlapping chore saves share one flight");
+ f.choresRef.current=[{...base,title:"Newest edit",updatedAt:"2026-11-27T18:00:00Z"}];
+ f.mode("pass");f.release();await Promise.all([first,second]);
+ assert.equal(f.server.get("chore")?.title,"Newest edit","the newest chore edit is saved after acknowledgement");
+ assert.equal(f.feedback.getSnapshot().issues.length,0);
+}

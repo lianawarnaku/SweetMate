@@ -1,3 +1,5 @@
+import type { Href } from "expo-router";
+import { ChoreDayPreferencesPanel } from "@/components/ChoreDayPreferencesPanel";
 import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import { backWithFallback } from "@/lib/navigation";
 import { useChoreChartReview } from "@/hooks/useChoreChartReview";
@@ -531,7 +533,7 @@ export default function PlanningScreen() {
     essentialOwned, essentialShortlist, essentialShortlistUpdatedBy,
     setEssentialOwned, saveEssentialShortlist, addSelectedEssentialsToShopping,
     pointsEnabled, householdComplete, householdId, homeProfile, customTasks, householdSetupDataReady, membersLoading,
-    addCustomTask, deleteCustomTask, memberPreferences, setMemberPreference, saveGeneratedTaskSettings,
+    addCustomTask, deleteCustomTask, memberPreferences, setMemberPreference, saveGeneratedTaskSettings, choreDayPreferences,
     currentUserId, setHouseholdSetupStep, choreChartConfigurationReady, retryChoreChartConfiguration,
     shoppingLists, shoppingItems,
   } = useAppContext();
@@ -1202,6 +1204,8 @@ export default function PlanningScreen() {
               />
             );
           })}
+          <ChoreDayPreferencesPanel key={`days:${householdId}:${currentUserId}`} />
+          <GlassButton tone="neutral" onPress={()=>router.push('/chore-preferences' as Href)} accessibilityLabel="Open chore preferences"><Text style={{ fontFamily: "Inter_400Regular",color:colors.foreground}}>Chore preferences · Change days later</Text></GlassButton>
         </View>
       )}
 
@@ -1351,13 +1355,14 @@ export default function PlanningScreen() {
       visible={isChoreChart}
       payload={chartPreview.payload}
       members={roommates} chores={chores} now={chartPreview.now}
-      householdId={chartPreview.householdId} timezone={householdTimezone}
+      householdId={chartPreview.householdId} timezone={householdTimezone} dayPreferences={choreDayPreferences}
       chartId={previewReview?.chartId ?? null} approvals={previewApprovals} currentUserId={currentUserId}
       approved={previewApproved} sendForApproval={chartPreview.ruleChanges} sent={previewSent || previewReview?.kind === "approved"} busy={loading || sharedReview.loading} blocked={previewStale}
       notice={previewNotice}
       error={previewStale ? "Household settings or the shared chart changed. Go back and preview again before approving." : chartPreviewError}
       approvalSuccess={chartApprovalSuccess} onSuccessComplete={returnToMySweet}
       onApprove={() => void submitChartPreview()} onBack={closeChartPreview}
+      onReviewPreferences={() => { closeChartPreview(); void openAssignmentPreferences(); }}
     />}
 
     <ChoreAssignmentPreferencesSheet
@@ -1645,7 +1650,7 @@ export default function PlanningScreen() {
             accessibilityRole="button"
             accessibilityLabel="Save selected essentials and continue household setup"
           >
-            {shortlistSaving ? <ActivityIndicator color="#fff" /> : <Text style={styles.generateText}>Continue setup</Text>}
+            {shortlistSaving ? <ActivityIndicator color={colors.actionForeground} /> : <Text style={[styles.generateText, { color: colors.actionForeground }]}>Continue setup</Text>}
           </TouchableOpacity>
           ) :
           <TouchableOpacity
@@ -1655,7 +1660,7 @@ export default function PlanningScreen() {
             accessibilityRole="button"
             accessibilityLabel="Save shortlist"
           >
-            {shortlistSaving ? <ActivityIndicator color="#fff" /> : <Text style={styles.generateText}>Save Shortlist</Text>}
+            {shortlistSaving ? <ActivityIndicator color={colors.actionForeground} /> : <Text style={[styles.generateText, { color: colors.actionForeground }]}>Save Shortlist</Text>}
           </TouchableOpacity>
           }
           </View>
@@ -1782,7 +1787,7 @@ export default function PlanningScreen() {
               accessibilityRole="button"
               accessibilityLabel="Back to Shortlist Items"
             >
-              <Text style={styles.generateText}>Back to Shortlist Items</Text>
+              <Text style={[styles.generateText, { color: colors.primaryForeground }]}>Back to Shortlist Items</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -2059,7 +2064,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 14,
   },
-  generateText: { color: "#fff", fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 15 },
+  generateText: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 15 },
   lockBanner: {
     flexDirection: "row",
     flexWrap: "wrap",

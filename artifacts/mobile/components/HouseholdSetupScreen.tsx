@@ -25,12 +25,15 @@ import { useAccessibilityPreferences } from "@/hooks/useAccessibilityPreferences
 import { useOnboardingAnalytics } from "@/hooks/useOnboardingAnalytics";
 import { HOUSEHOLD_SETUP_STEPS } from "@/lib/householdSetup";
 import {
+  normalizeFeatureId,
   type PersistedRecurrence,
 } from "@/constants/featureChoreRegistry";
 import type { ChoreCategory } from "@/context/AppContext";
 import { CHORE_RECURRENCE_LABELS } from "@/lib/choreSchedule";
 import { pointsForDifficulty } from "@/lib/choreChart";
-import { buildHouseholdSetupChores } from "@/lib/householdSetupChores";
+import { normalizeSetupRoomCount, householdSetupDraftKey, canRestoreHouseholdSetupDraft } from "@/lib/householdSetupValidation";
+import { bathroomSharingError } from "@/lib/bathroomSharing";
+import { buildHouseholdSetupChores, setupCustomTaskId } from "@/lib/householdSetupChores";
 import {
   householdSetupStepNumber,
   type HouseholdSetupStep,
@@ -100,13 +103,11 @@ export function HouseholdSetupScreen({
   } = useAppContext();
   const { session } = useSupabaseSession();
   const setupDraftKey = session?.user.id
-    ? resumeExistingHousehold
-      ? `sweetmate:household-setup-recovery:v1:${session.user.id}:${householdId}`
-      : `sweetmate:household-setup-draft:v2:${session.user.id}`
+    ? householdSetupDraftKey(session.user.id, householdId, resumeExistingHousehold, additionalHousehold)
     : null;
   const [mode, setMode] = useState<"create" | "join">(initialMode);
   const [step, setStep] = useState(() =>
-    resumeExistingHousehold ? 2 : householdSetupStep
+    resumeExistingHousehold ? 2 : additionalHousehold ? 1 : householdSetupStep
       ? householdSetupStepNumber(householdSetupStep)
       : 1,
   );
@@ -124,8 +125,12 @@ export function HouseholdSetupScreen({
   const [color, setColor] = useState(COLORS[0]);
   const [timezone, setTimezone] = useState(detectDeviceTimezone);
   const [housingType, setHousingType] = useState<HousingType | null>(resumeExistingHousehold ? savedHomeProfile?.housingType ?? null : null);
-  const [bathroomCount, setBathroomCount] = useState(resumeExistingHousehold ? savedHomeProfile?.roomCounts?.bathroom ?? 1 : 1);
-  const [bedroomCount, setBedroomCount] = useState(resumeExistingHousehold ? savedHomeProfile?.roomCounts?.bedroom ?? 1 : 1);
+  const [bathroomCount, setBathroomCount] = useState(resumeExistingHousehold ? normalizeSetupRoomCount(savedHomeProfile?.roomCounts?.bathroom) : 1);
+  const [bathroomUsers, setBathroomUsers] = useState<Record<string, string[] | null>>(resumeExistingHousehold ? savedHomeProfile?.bathroomUsers ?? {} : {});
+  const [bathroomNames, setBathroomNames] = useState<Record<string, string>>(resumeExistingHousehold ? savedHomeProfile?.bathroomNames ?? {} : {});
+  const [differentBathroomUsers, setDifferentBathroomUsers] = useState(resumeExistingHousehold && Object.values(savedHomeProfile?.bathroomUsers ?? {}).some(Array.isArray));
+  const selectedBathroomUsers = useMemo(() => bathroomCount > 1 && differentBathroomUsers ? bathroomUsers : {}, [bathroomCount, differentBathroomUsers, bathroomUsers]);
+  const [bedroomCount, setBedroomCount] = useState(resumeExistingHousehold ? normalizeSetupRoomCount(savedHomeProfile?.roomCounts?.bedroom) : 1);
   const [items, setItems] = useState<string[]>(resumeExistingHousehold ? savedHomeProfile?.items ?? [] : []);
   const [customItems, setCustomItems] = useState<Record<string, string[]>>({});
   const [customItemDrafts, setCustomItemDrafts] = useState<Record<string, string>>({});
@@ -157,13 +162,11 @@ export function HouseholdSetupScreen({
   const [showCustomFrequency, setShowCustomFrequency] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const hydratedDraftRef = useRef(false);
+  const hydratedDraftRef = useRef<string | null>(null);
   const [draftHydrated, setDraftHydrated] = useState(false);
   const navigationPendingRef = useRef(false);
   const originalHouseholdIdRef = useRef(additionalHousehold ? householdId : null);
-  const [createdAdditionalHouseholdId, setCreatedAdditionalHouseholdId] = useState<string | null>(
-    additionalHousehold && householdSetupStep ? householdId : null,
-  );
+  const [createdAdditionalHouseholdId, setCreatedAdditionalHouseholdId] = useState<string | null>(null);
 
   const setupChores = useMemo(
     () => buildHouseholdSetupChores({
@@ -171,6 +174,7 @@ export function HouseholdSetupScreen({
       housingType: housingType ?? "traditional",
       items,
       roomCounts: { bathroom: bathroomCount, bedroom: bedroomCount },
+      bathroomUsers: selectedBathroomUsers, bathroomNames,
       itemDifficulties: itemDifficulties.filter((entry) => entry.householdId === householdId),
       customChores: chores,
       customChoreSettings,
@@ -178,7 +182,7 @@ export function HouseholdSetupScreen({
       recurrenceOverrides,
       generatedTaskOverrides,
     }),
-    [householdId, housingType, items, bathroomCount, bedroomCount, itemDifficulties, chores, customChoreSettings, removedGeneratedKeys, recurrenceOverrides, generatedTaskOverrides],
+    [householdId, housingType, items, bathroomCount, selectedBathroomUsers, bathroomNames, bedroomCount, itemDifficulties, chores, customChoreSettings, removedGeneratedKeys, recurrenceOverrides, generatedTaskOverrides],
   );
   const generatedPlan = useMemo(() => setupChores.generatedTasks.map((task) => ({
     ...task,
@@ -189,16 +193,18 @@ export function HouseholdSetupScreen({
   })), [setupChores.generatedTasks]);
 
   useEffect(() => {
-    if (!setupDraftKey || hydratedDraftRef.current) return;
-    hydratedDraftRef.current = true;
+    if (!setupDraftKey || hydratedDraftRef.current === setupDraftKey) return;
+    let active = true;
+    setDraftHydrated(false);
     AsyncStorage.getItem(setupDraftKey)
       .then(async (raw) => {
         if (!raw && resumeExistingHousehold && session?.user.id) {
           raw = await AsyncStorage.getItem(`sweetmate:household-setup-draft:v2:${session.user.id}`);
         }
-        if (!raw) return;
+        if (!active || !raw) return;
         const draft = JSON.parse(raw) as Partial<{
           householdId: string;
+          createdAdditionalHouseholdId: string;
           step: number;
           householdName: string;
           displayName: string;
@@ -206,6 +212,9 @@ export function HouseholdSetupScreen({
           timezone: string;
           housingType: HousingType;
           bathroomCount: number;
+          bathroomUsers: Record<string, string[] | null>;
+          bathroomNames: Record<string, string>;
+          differentBathroomUsers: boolean;
           bedroomCount: number;
           items: string[];
           customItems: Record<string, string[]>;
@@ -215,19 +224,23 @@ export function HouseholdSetupScreen({
           generatedChoreNames: Record<string, string>;
           removedGeneratedKeys: string[];
         }>;
-        if (resumeExistingHousehold && draft.householdId !== householdId) {
-          const matchesLegacyHousehold = !draft.householdId && draft.householdName === savedHouseholdName
-            && memberships.filter((membership) => membership.name === savedHouseholdName).length === 1;
-          if (!matchesLegacyHousehold) return;
-        }
+        if (!canRestoreHouseholdSetupDraft(draft, householdId, resumeExistingHousehold, savedHouseholdName,
+          memberships.filter(membership => membership.name === savedHouseholdName).length)) return;
         if (resumeExistingHousehold && [2, 4, 5].includes(draft.step ?? 0) && (draft.housingType || savedHomeProfile?.housingType)) setStep(draft.step!);
+        if (additionalHousehold && draft.createdAdditionalHouseholdId && draft.createdAdditionalHouseholdId === householdId) {
+          setCreatedAdditionalHouseholdId(draft.createdAdditionalHouseholdId);
+          if ([2, 3, 4, 5].includes(draft.step ?? 0)) setStep(draft.step!);
+        }
         if (draft.householdName) setHouseholdName(draft.householdName);
         if (draft.displayName) setDisplayName(draft.displayName);
         if (draft.color) setColor(draft.color);
         if (draft.timezone) setTimezone(draft.timezone);
         if (draft.housingType) setHousingType(draft.housingType);
-        if (draft.bathroomCount) setBathroomCount(draft.bathroomCount);
-        if (draft.bedroomCount) setBedroomCount(draft.bedroomCount);
+        if (draft.bathroomCount) setBathroomCount(normalizeSetupRoomCount(draft.bathroomCount));
+        if (draft.bathroomUsers) setBathroomUsers(draft.bathroomUsers);
+        if (draft.bathroomNames) setBathroomNames(draft.bathroomNames);
+        if (typeof draft.differentBathroomUsers === "boolean") setDifferentBathroomUsers(draft.differentBathroomUsers);
+        if (draft.bedroomCount) setBedroomCount(normalizeSetupRoomCount(draft.bedroomCount));
         if (draft.items) setItems(draft.items);
         if (draft.customItems) setCustomItems(draft.customItems);
         if (draft.chores) setChores(draft.chores);
@@ -239,20 +252,22 @@ export function HouseholdSetupScreen({
         }
       })
       .catch((draftError) => reportRuntimeError("restore household setup draft", draftError))
-      .finally(() => setDraftHydrated(true));
+      .finally(() => { if (active) { hydratedDraftRef.current = setupDraftKey; setDraftHydrated(true); } });
+    return () => { active = false; };
   }, [setupDraftKey]);
 
   useEffect(() => {
-    if (!setupDraftKey || !draftHydrated || mode !== "create") return;
+    if (!setupDraftKey || hydratedDraftRef.current !== setupDraftKey || !draftHydrated || mode !== "create") return;
     const draft = {
       householdId,
+      createdAdditionalHouseholdId,
       step,
       householdName,
       displayName,
       color,
       timezone,
       housingType,
-      bathroomCount,
+      bathroomCount, bathroomUsers, bathroomNames, differentBathroomUsers,
       bedroomCount,
       items,
       customItems,
@@ -266,7 +281,7 @@ export function HouseholdSetupScreen({
       reportRuntimeError("save household setup draft", draftError),
     );
   }, [
-    bathroomCount,
+    bathroomCount, bathroomUsers, bathroomNames, differentBathroomUsers,
     bedroomCount,
     chores,
     color,
@@ -284,6 +299,7 @@ export function HouseholdSetupScreen({
     setupDraftKey,
     timezone,
     householdId,
+    createdAdditionalHouseholdId,
     step,
   ]);
 
@@ -336,7 +352,8 @@ export function HouseholdSetupScreen({
     if (step === 1 && !householdName.trim()) return setError("Give your household a name.");
     if (step === 2 && !housingType) return setError("Choose the type of home you live in.");
     if (step === 1) {
-      if (loading) return;
+      if (loading || navigationPendingRef.current) return;
+      navigationPendingRef.current = true;
       setLoading(true);
       try {
         if (!additionalHousehold) await setHouseholdSetupStep("home");
@@ -360,19 +377,26 @@ export function HouseholdSetupScreen({
         reportRuntimeError("create draft household", createError);
         setError("We couldn't start your household setup.");
       } finally {
+        navigationPendingRef.current = false;
         setLoading(false);
       }
       return;
     }
     if (step === 2) await goToStep(resumeExistingHousehold ? "items" : "essentials", "home");
-    else if (step === 4) await goToStep("review", "items");
+    else if (step === 4) {
+      const sharingError = bathroomSharingError(bathroomCount, selectedBathroomUsers, roommates);
+      if (sharingError) return setError(sharingError);
+      await goToStep("review", "items");
+    }
   };
 
   const submitJoin = async () => {
+    if (loading || navigationPendingRef.current) return;
     Keyboard.dismiss();
     setError(null);
     if (!displayName.trim()) return setError("Enter the name your roommates will see.");
     if (inviteCode.trim().length < 6) return setError("Enter the invite code from your roommate.");
+    navigationPendingRef.current = true;
     setLoading(true);
     try {
       await joinHousehold(inviteCode, displayName, color);
@@ -384,14 +408,17 @@ export function HouseholdSetupScreen({
       reportRuntimeError("join household", e);
       hapticError();
       setError(e && typeof e === "object" && "message" in e && typeof e.message === "string" ? e.message : "We couldn't connect you to that household.");
-    } finally { setLoading(false); }
+    } finally { navigationPendingRef.current = false; setLoading(false); }
   };
 
   const submitCreate = async (destination: "chore-chart" | "app" = "app") => {
-    if (loading) return;
+    if (loading || navigationPendingRef.current) return;
     if (!householdId) return setError("Select the household you want to finish.");
     if (!housingType) { setStep(2); setError("Choose the type of home you live in."); return; }
+    const sharingError = bathroomSharingError(bathroomCount, selectedBathroomUsers, roommates);
+    if (sharingError) { setStep(4); setError(sharingError); return; }
     Keyboard.dismiss();
+    navigationPendingRef.current = true;
     setLoading(true);
     setError(null);
     try {
@@ -403,9 +430,10 @@ export function HouseholdSetupScreen({
           housingType, items,
           additionalChores: [...new Set([...(savedHomeProfile?.additionalChores ?? []), ...chores])],
           roomCounts: { ...savedHomeProfile?.roomCounts, bathroom: bathroomCount, bedroom: bedroomCount },
+          bathroomUsers: selectedBathroomUsers, bathroomNames,
           removedGeneratedKeys: [...removedGeneratedKeys], recurrenceOverrides, generatedTaskOverrides,
         }, { preserveOnboarding: true });
-        if (setupDraftKey) await AsyncStorage.removeItem(setupDraftKey);
+        if (setupDraftKey) await AsyncStorage.removeItem(setupDraftKey).catch(error => reportRuntimeError("clear completed setup draft", error));
         if (onComplete) onComplete(destination);
         else router.replace((destination === "chore-chart" ? "/planning?type=chore-chart" : "/(tabs)") as never);
         return;
@@ -415,6 +443,7 @@ export function HouseholdSetupScreen({
       const completedProfile = {
         housingType, items, additionalChores: chores,
         roomCounts: { bathroom: bathroomCount, bedroom: bedroomCount },
+        bathroomUsers: selectedBathroomUsers, bathroomNames,
         removedGeneratedKeys: [...removedGeneratedKeys], recurrenceOverrides, generatedTaskOverrides,
       };
       const selectedCustomIds = new Set(setupChores.customTasks.map((task) => task.id));
@@ -426,13 +455,13 @@ export function HouseholdSetupScreen({
       await completeHouseholdSetup(completedProfile);
       onboarding.completeStep("review");
       onboarding.complete();
-      if (setupDraftKey) await AsyncStorage.removeItem(setupDraftKey);
+      if (setupDraftKey) await AsyncStorage.removeItem(setupDraftKey).catch(error => reportRuntimeError("clear completed setup draft", error));
       onComplete?.();
     } catch (e) {
       reportRuntimeError("create household", e);
       hapticError();
       setError(e && typeof e === "object" && "message" in e && typeof e.message === "string" ? e.message : "We couldn't create your household.");
-    } finally { setLoading(false); }
+    } finally { navigationPendingRef.current = false; setLoading(false); }
   };
 
   const openRename = (target: NonNullable<typeof renameTarget>) => {
@@ -465,9 +494,17 @@ export function HouseholdSetupScreen({
   };
 
   const addCustomChore = () => {
-    const value = customChore.trim();
-    if (!value || chores.includes(value)) return;
-    setChores([...chores, value]);
+    const value = customChore.trim().replace(/\s+/g, " ");
+    if (!value) return;
+    if (value.length > 120 || setupCustomTaskId(householdId ?? "draft", value).length > 512) {
+      setError("Use a shorter chore name, up to 120 characters.");
+      return;
+    }
+    if (chores.some(title => setupCustomTaskId(householdId ?? "draft", title) === setupCustomTaskId(householdId ?? "draft", value))) {
+      setError("That custom chore is already included.");
+      return;
+    }
+    setChores(current => current.some(title => setupCustomTaskId(householdId ?? "draft", title) === setupCustomTaskId(householdId ?? "draft", value)) ? current : [...current, value]);
     setCustomChoreSettings((current) => ({
       ...current,
       [value]: { category: customCategory, recurrence: customRecurrence, points: customPoints },
@@ -477,11 +514,20 @@ export function HouseholdSetupScreen({
 
   const itemKey = (section: string, item: string) => `${section}:${item}`;
   const addCustomItem = (section: string) => {
-    const value = (customItemDrafts[section] ?? "").trim();
-    if (!value || (customItems[section] ?? []).includes(value)) return;
-    setCustomItems((current) => ({ ...current, [section]: [...(current[section] ?? []), value] }));
+    const value = (customItemDrafts[section] ?? "").trim().replace(/\s+/g, " ");
+    if (!value) return;
+    const existing = [...(ITEM_SECTIONS.find(item => item.key === section)?.items ?? []), ...(customItems[section] ?? [])]
+      .find(item => normalizeFeatureId(section, item) === normalizeFeatureId(section, value));
+    if (existing) {
+      const key = itemKey(section, existing);
+      setItems(current => current.includes(key) ? current : [...current, key]);
+      setCustomItemDrafts(current => ({ ...current, [section]: "" }));
+      return;
+    }
+    setCustomItems(current => (current[section] ?? []).some(item => normalizeFeatureId(section, item) === normalizeFeatureId(section, value))
+      ? current : { ...current, [section]: [...(current[section] ?? []), value] });
     setCustomItemDrafts((current) => ({ ...current, [section]: "" }));
-    setItems((current) => [...current, itemKey(section, value)]);
+    setItems(current => current.includes(itemKey(section, value)) ? current : [...current, itemKey(section, value)]);
   };
 
   return (
@@ -538,7 +584,7 @@ export function HouseholdSetupScreen({
               <Text style={[styles.label, { color: colors.mutedForeground }]}>PROFILE COLOR</Text>
               <ColorPicker value={color} onChange={setColor} colors={colors} />
               <Text style={[styles.label, { color: colors.mutedForeground, marginTop: 14 }]}>HOUSEHOLD TIMEZONE</Text>
-              <Text style={{ color: colors.mutedForeground, fontSize: 13, marginBottom: 8 }}>
+              <Text style={{ fontFamily: "Inter_400Regular", color: colors.mutedForeground, fontSize: 13, marginBottom: 8 }}>
                 We detected {timezone}. Everyone in this household will share this timezone for due dates and overdue chores.
               </Text>
               <View style={styles.timezoneRow}>
@@ -627,6 +673,35 @@ export function HouseholdSetupScreen({
                       ))}
                     </View>
                   ) : null}
+                  {section.key === "bathroom" && bathroomCount > 1 ? (
+                    <View style={styles.bathroomSharing}>
+                      <Text accessibilityRole="header" style={[styles.selectionTitle, { color: colors.foreground }]}>Who shares each bathroom?</Text>
+                      <Text style={[styles.selectionSub, { color: colors.mutedForeground }]}>Does everyone use all the bathrooms? Cleaning automatically rotates among the people who use each one.</Text>
+                      <View style={styles.chips}>
+                        <Chip label="Everyone uses all bathrooms" selected={!differentBathroomUsers} onPress={() => setDifferentBathroomUsers(false)} colors={colors} />
+                        <Chip label="Different people use different bathrooms" selected={differentBathroomUsers} onPress={() => {
+                          if (!differentBathroomUsers && !Object.values(bathroomUsers).some(Array.isArray)) {
+                            setBathroomUsers(Object.fromEntries(Array.from({ length: bathroomCount }, (_, i) => [`bathroom-${i + 1}`, []])));
+                          }
+                          setDifferentBathroomUsers(true);
+                        }} colors={colors} />
+                      </View>
+                      {differentBathroomUsers ? Array.from({ length: bathroomCount }, (_, index) => {
+                        const room = `bathroom-${index + 1}`;
+                        const selected = bathroomUsers[room];
+                        return <View key={room} style={[styles.bathroomGroup, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+                          <Text accessibilityRole="header" style={[styles.customChoreText, { color: colors.foreground }]}>Bathroom {index + 1}</Text>
+                          <TextInput accessibilityLabel={`Bathroom ${index + 1} name`} placeholder="Optional name, e.g. Upstairs" placeholderTextColor={colors.mutedForeground} value={bathroomNames[room] ?? ""} maxLength={60} onChangeText={name => setBathroomNames(current => ({ ...current, [room]: name }))} style={[styles.bathroomName, { color: colors.foreground, borderColor: colors.border }]} />
+                          <HomeInventoryChoice label={`Everyone uses Bathroom ${index + 1}`} selected={selected == null} disabled={loading} onPress={() => setBathroomUsers(current => ({ ...current, [room]: null }))} />
+                          {roommates.map(member => <HomeInventoryChoice key={member.id} label={member.name} selected={selected == null || selected.includes(member.id)} disabled={loading} onPress={() => {
+                            const current = selected ?? roommates.map(person => person.id);
+                            setBathroomUsers(users => ({ ...users, [room]: current.includes(member.id) ? current.filter(id => id !== member.id) : [...current, member.id] }));
+                          }} />)}
+                          <Text style={[styles.reviewMeta, { color: colors.mutedForeground }]}>You can select someone for more than one bathroom.</Text>
+                        </View>;
+                      }) : null}
+                    </View>
+                  ) : null}
                   {section.key === "bedroom" ? (
                     <View style={styles.chips}>
                       {[1, 2, 3].map((count) => (
@@ -643,7 +718,7 @@ export function HouseholdSetupScreen({
                   <View>
                     {[...section.items, ...(customItems[section.key] ?? [])].map((item) => {
                       const key = itemKey(section.key, item);
-                      return <HomeInventoryChoice key={key} label={item} selected={items.includes(key)} onPress={() => toggle(key, items, setItems)} disabled={loading} />;
+                      return <HomeInventoryChoice key={key} label={section.key === "kitchen" && item === "Mini fridge" ? "Fridge" : item} selected={items.includes(key)} onPress={() => toggle(key, items, setItems)} disabled={loading} />;
                     })}
                   </View>
                   <View style={[styles.customRow, { backgroundColor: colors.muted, borderColor: colors.border }]}>
@@ -664,6 +739,20 @@ export function HouseholdSetupScreen({
             </View>
           ) : (
             <>
+              {bathroomCount > 1 ? <View style={styles.bathroomSharing}>
+                <Text accessibilityRole="header" style={[styles.selectionTitle, { color: colors.foreground }]}>Bathroom cleaning rotations</Text>
+                {Array.from({ length: bathroomCount }, (_, index) => {
+                  const room = `bathroom-${index + 1}`;
+                  const users = selectedBathroomUsers[room];
+                  const members = Array.isArray(users) ? roommates.filter(member => users.includes(member.id)) : roommates;
+                  return <View key={room} style={[styles.bathroomGroup, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+                    <Text style={[styles.customChoreText, { color: colors.foreground }]}>{bathroomNames[room]?.trim() || `Bathroom ${index + 1}`}</Text>
+                    <Text style={[styles.selectionSub, { color: colors.mutedForeground }]}>{users == null ? "Everyone" : members.map(member => member.name).join(", ") || "Choose bathroom users"}</Text>
+                    <Text style={[styles.reviewMeta, { color: colors.mutedForeground }]}>{members.length === 1 ? `${members[0].name} handles this bathroom’s chores.` : "Cleaning rotates among these Sweetmates."}</Text>
+                  </View>;
+                })}
+                {resumeExistingHousehold ? <Text style={[styles.reviewMeta, { color: colors.mutedForeground }]}>New groups apply when your next Chore Chart is approved. Existing completed chores and manual assignments are preserved.</Text> : null}
+              </View> : null}
               {setupChores.unsupportedItems.length ? (
                 <Text style={[styles.reviewMeta, { color: colors.mutedForeground }]}>
                   {resumeExistingHousehold ? "Add a custom chore in Chore Chart for" : "Add a custom chore below for"}: {setupChores.unsupportedItems.join(", ")}.
@@ -734,7 +823,7 @@ export function HouseholdSetupScreen({
                 ))}
               </View>
               <View style={[styles.customRow, { backgroundColor: colors.muted, borderColor: colors.border }]}>
-                <TextInput value={customChore} onChangeText={setCustomChore} onSubmitEditing={addCustomChore} placeholder="e.g. Water the plants" placeholderTextColor={colors.mutedForeground} style={[styles.input, { color: colors.foreground }]} />
+                <TextInput value={customChore} maxLength={120} onChangeText={setCustomChore} onSubmitEditing={addCustomChore} placeholder="e.g. Water the plants" placeholderTextColor={colors.mutedForeground} style={[styles.input, { color: colors.foreground }]} />
                 <Pressable onPress={addCustomChore} style={[styles.addButton, { backgroundColor: colors.action }]}><Feather name="plus" color={colors.actionForeground} size={18} /></Pressable>
               </View>
               {chores.map((chore) => (
@@ -898,7 +987,7 @@ function Progress({ step, colors, recovery = false }: any) {
 }
 
 function Field({ label, icon, colors, ...props }: any) { return <View><Text style={[styles.label, { color: colors.mutedForeground }]}>{label}</Text><View style={[styles.inputWrap, { backgroundColor: colors.muted, borderColor: colors.border }]}><Feather name={icon} size={16} color={colors.mutedForeground} /><TextInput {...props} placeholderTextColor={colors.mutedForeground} style={[styles.input, { color: colors.foreground }]} /></View></View>; }
-function ColorPicker({ value, onChange, colors }: any) { return <View style={styles.swatches}>{COLORS.map((item) => <Pressable key={item} onPress={() => onChange(item)} style={[styles.swatch, { backgroundColor: item }, value === item && { borderColor: colors.foreground, borderWidth: 3 }]}>{value === item && <Feather name="check" size={16} color="#fff" />}</Pressable>)}</View>; }
+function ColorPicker({ value, onChange, colors }: any) { return <View style={styles.swatches}>{COLORS.map((item) => <Pressable key={item} onPress={() => onChange(item)} style={[styles.swatch, { backgroundColor: item }, value === item && { borderColor: colors.foreground, borderWidth: 3 }]}>{value === item && <Feather name="check" size={16} color={colors.actionForeground} />}</Pressable>)}</View>; }
 function SelectionCard({ title, subtitle, icon, selected, onPress, colors }: any) { return <Pressable onPress={onPress} style={[styles.selectionCard, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primary + "10" : colors.card }]}><View style={[styles.selectionIcon, { backgroundColor: selected ? colors.action : colors.muted }]}><Feather name={icon} size={20} color={selected ? colors.actionForeground : colors.mutedForeground} /></View><View style={{ flex: 1 }}><Text style={[styles.selectionTitle, { color: selected ? colors.primary : colors.foreground }]}>{title}</Text><Text style={[styles.selectionSub, { color: colors.mutedForeground }]}>{subtitle}</Text></View><Feather name={selected ? "check-circle" : "circle"} size={21} color={selected ? colors.primary : colors.border} /></Pressable>; }
 function Chip({ label, selected, onPress, colors }: any) { return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress} style={[styles.chip, setupChipColors(colors, selected)]}><Feather name={selected ? "check" : "plus"} size={14} color={colors.foreground} /><Text style={[styles.chipText, { color: colors.foreground }]}>{label}</Text></Pressable>; }
 
@@ -924,6 +1013,9 @@ const styles = StyleSheet.create({
   timezoneChipText: { ...setupChipText }, swatch: { width: 39, height: 39, borderRadius: 20, alignItems: "center", justifyContent: "center", borderColor: "transparent" }, optionList: { gap: 10 }, selectionCard: { borderWidth: 1.5, borderRadius: 16, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 }, selectionIcon: { width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center" }, selectionTitle: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 18 }, selectionSub: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 14, lineHeight: 18, marginTop: 2 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 9 }, chip: { ...setupChipShape }, chipText: { ...setupChipText }, customRow: { height: 52, borderWidth: 1, borderRadius: 14, paddingLeft: 14, paddingRight: 6, flexDirection: "row", alignItems: "center" }, addButton: { width: 40, height: 40, borderRadius: 11, alignItems: "center", justifyContent: "center" }, customChore: { flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 5 }, customChoreText: { flex: 1, fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 15 },
   optionSectionHeader: { gap: 4 }, optionSectionTitle: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 15 }, optionSectionNote: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 13, lineHeight: 18 },
+  bathroomSharing: { gap: 12, marginVertical: 12 },
+  bathroomGroup: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 8 },
+  bathroomName: { minHeight: 44, borderBottomWidth: 1, fontFamily: "Inter_500Medium", fontSize: 15 },
   itemSections: { gap: 14 }, itemSection: { borderBottomWidth: 1, paddingBottom: 14, gap: 12 }, itemSectionHeader: { flexDirection: "row", alignItems: "center", gap: 9 }, itemSectionIcon: { width: 34, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center" }, itemSectionTitle: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 20 },
   reviewList: { gap: 8 },
   reviewRow: { minHeight: 58, borderWidth: 1, borderRadius: 13, padding: 11, flexDirection: "row", alignItems: "center", gap: 8 },
@@ -933,7 +1025,7 @@ const styles = StyleSheet.create({
   decisionTitle: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 21, textAlign: "center" },
   decisionBody: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 14, lineHeight: 20, textAlign: "center", marginBottom: 4 },
   decisionButton: { width: "100%", minHeight: 54, borderRadius: 15, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 9, paddingHorizontal: 14 },
-  decisionPrimaryText: { color: "#fff", fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 16 },
+  decisionPrimaryText: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 16 },
   decisionSecondaryText: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 16 },
-  error: { padding: 12, borderRadius: 12, flexDirection: "row", gap: 8 }, errorText: { flex: 1, fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 14 }, actions: { flexDirection: "row", gap: 10 }, back: { height: 54, borderRadius: 15, borderWidth: 1, paddingHorizontal: 18, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 7 }, backText: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 16 }, primary: { flex: 1, height: 54, borderRadius: 15, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 10 }, primaryText: { color: "#fff", fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 17 }, signOut: { padding: 18, alignItems: "center" }, signOutText: { fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 14 },
+  error: { padding: 12, borderRadius: 12, flexDirection: "row", gap: 8 }, errorText: { flex: 1, fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 14 }, actions: { flexDirection: "row", gap: 10 }, back: { height: 54, borderRadius: 15, borderWidth: 1, paddingHorizontal: 18, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 7 }, backText: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 16 }, primary: { flex: 1, height: 54, borderRadius: 15, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 10 }, primaryText: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 17 }, signOut: { padding: 18, alignItems: "center" }, signOutText: { fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 14 },
 });

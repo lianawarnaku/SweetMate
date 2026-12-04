@@ -1,3 +1,4 @@
+import { OutstandingItemsSection } from "@/components/OutstandingItemsSection";
 import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import { borrowDateInput, borrowDaysUntil } from "@/lib/borrowDates";
 import { AppSwitch } from "@/components/AppSwitch";
@@ -86,6 +87,7 @@ export default function BorrowScreen() {
   const insets = useSafeAreaInsets();
   const { scrollBottomPadding } = useFloatingActionMetrics();
   const {
+    householdId,
     borrowItems,
     roommates,
     currentUserId,
@@ -95,6 +97,7 @@ export default function BorrowScreen() {
     deleteBorrowItem,
     isHost,
   } = useAppContextSelector((context) => ({
+    householdId: context.householdId,
     borrowItems: context.borrowItems,
     roommates: context.roommates,
     currentUserId: context.currentUserId,
@@ -281,6 +284,16 @@ export default function BorrowScreen() {
     else hapticSuccess();
   };
 
+  const reminderRoute=useLocalSearchParams<{borrowId?:string;householdId?:string}>();
+  const openedReminder=useRef<string|undefined>(undefined);
+  useEffect(()=>{
+    const id=reminderRoute.borrowId;
+    if(!id){openedReminder.current=undefined;return;}
+    if(reminderRoute.householdId&&reminderRoute.householdId!==householdId)return;
+    if(openedReminder.current===id||!borrowItems.some(b=>b.id===id))return;
+    openedReminder.current=id;openBorrowActions(id);router.setParams({borrowId:undefined,householdId:undefined});
+  },[reminderRoute.borrowId,reminderRoute.householdId,householdId,borrowItems]);
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScreenHeader
@@ -329,8 +342,9 @@ export default function BorrowScreen() {
             />
           )
         }
-        ListHeaderComponent={
-          activeBorrows.length > 0 ? (
+        ListHeaderComponent={<View>
+          <OutstandingItemsSection kind="borrow" inset={false} onOpen={item=>openBorrowActions(item.id)} onReturn={async id=>{await returnBorrowItem(id);hapticSuccess();}}/>
+          {activeBorrows.length > 0 ? (
             <Text
               style={[
                 styles.sectionHeader,
@@ -339,8 +353,8 @@ export default function BorrowScreen() {
             >
               Active ({activeBorrows.length})
             </Text>
-          ) : null
-        }
+          ) : null}
+        </View>}
         ListFooterComponent={
           !showAllReturned ? (
             <HistoryDisclosure
@@ -947,7 +961,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 12,
   },
-  cardContent: { flex: 1, gap: 3 },
+  cardContent: { flex: 1, minWidth: 0, gap: 3 },
   borrowItemName: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 15 },
   privateBadge: {
     alignSelf: "flex-start",
@@ -960,7 +974,7 @@ const styles = StyleSheet.create({
   },
   privateBadgeText: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 11 },
   ownerRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  ownerText: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 12 },
+  ownerText: { flexShrink: 1, fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 12 },
   notesText: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 12, fontStyle: "italic" },
   dueText: { fontSize: 12, marginTop: 2 },
   cardActions: { alignItems: "flex-end", gap: 8 },
@@ -1039,7 +1053,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   saveBtn: { marginTop: 12, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
-  saveBtnText: { color: "#fff", fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 16 },
+  saveBtnText: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 16 },
 
   historyFooter: { gap: 8 },
   hideReturnedBtn: {

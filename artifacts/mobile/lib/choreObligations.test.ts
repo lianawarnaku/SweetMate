@@ -320,3 +320,21 @@ assert.equal(new Headers(calls[0].init?.headers).get("authorization"),"Bearer te
 await compatibleFetch("https://example.supabase.co/functions/v1/calendar",{headers:{authorization:"Bearer test-only"}});
 assert.equal(new Headers(calls[1].init?.headers).has("x-sweetmate-chore-policy"),false,"Edge Functions must keep their existing browser CORS contract");
 console.log("chore client compatibility transport tests passed");
+
+const daily = { ...base, recurring: "daily" as const };
+const beforeMidnight = reconcile([daily], new Date("2026-11-02T04:59:59Z"), "2026-11-02T04:59:59Z", "America/New_York", roster);
+assert.equal(open(beforeMidnight)[0].scheduledDate, "2026-11-01");
+const nextDay = run(beforeMidnight, "2026-11-02");
+assert.equal(open(nextDay).length, 1);
+assert.equal(open(nextDay)[0].scheduledDate, "2026-11-02");
+assert.equal(open(nextDay)[0].assignedTo, "y");
+assert.equal(open(nextDay)[0].completed, false);
+assert(nextDay.find(row => row.id === base.id)?.skippedAt);
+assert.equal(run(nextDay, "2026-11-02"), nextDay);
+const legacyDaily = run([base], "2026-11-15").map(row => ({ ...row, recurring: "daily" as const, choreDefinition: undefined }));
+const repairedDaily = run(legacyDaily, "2026-11-15");
+assert.equal(open(repairedDaily)[0].scheduledDate, "2026-11-15", "today's legacy skipped turn must recover");
+const completedDaily = run([{ ...daily, completed: true, completedAt: "2026-11-01T18:00:00Z" }], "2026-11-02");
+assert.equal(open(completedDaily)[0].scheduledDate, "2026-11-02");
+assert(completedDaily.find(row => row.id === base.id)?.completed, "daily reset preserves completed history");
+assert(projectChoreChartSchedule(nextDay, roster, "2026-11-02", "2026-11-03", "2026-11-02").some(row => row.scheduledDate === "2026-11-03" && row.projected), "today's unfinished daily task must not block tomorrow's calendar preview");

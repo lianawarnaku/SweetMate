@@ -1,0 +1,32 @@
+begin;
+do $$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); task uuid:=gen_random_uuid(); saved jsonb; failed boolean; count_rows integer;
+begin
+ insert into auth.users(id,email)values(a,a||'@personal.invalid'),(b,b||'@personal.invalid');
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ saved:=public.mutate_private_personal_task(task,'create','{"title":"Reading","date":"2026-12-04","time":"15:30","timezone":"America/New_York"}');
+ if saved->>'user_id'<>a::text or (saved->>'starts_at')::timestamptz<>'2026-12-04T20:30:00Z'::timestamptz then raise exception 'Owner/time conversion failed';end if;
+ perform public.mutate_private_personal_task(task,'create','{"title":"Reading","date":"2026-12-04","time":"15:30","timezone":"America/New_York"}');
+ if(select count(*) from private_personal_tasks where id=task)<>1 then raise exception 'Retry duplicated private task';end if;
+ failed:=false;begin perform public.mutate_private_personal_task(task,'create','{"title":"Changed","date":"2026-12-04","time":"15:30","timezone":"America/New_York"}');exception when others then failed:=true;end;if not failed then raise exception 'Stale create overwrote task';end if;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ execute 'set local role authenticated';
+ select count(*) into count_rows from public.private_personal_tasks where id=task;
+ execute 'reset role';
+ if count_rows<>0 then raise exception 'Another member can read private tasks';end if;
+ failed:=false;begin perform public.mutate_private_personal_task(task,'update','{"revision":0,"completed":true}');exception when others then failed:=true;end;if not failed then raise exception 'Another user changed task';end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ saved:=public.mutate_private_personal_task(task,'update','{"revision":0,"time":"16:45"}');
+ if saved->>'revision'<>'1' then raise exception 'Revision not advanced';end if;
+ failed:=false;begin perform public.mutate_private_personal_task(task,'update','{"revision":0,"completed":true}');exception when others then failed:=true;end;if not failed then raise exception 'Stale completion accepted';end if;
+ saved:=public.mutate_private_personal_task(task,'update','{"revision":1,"completed":true}');if saved->>'completed_at' is null then raise exception 'Completion failed';end if;
+ saved:=public.mutate_private_personal_task(task,'update','{"revision":2,"completed":false,"time":null,"date":null}');
+ if saved->>'completed_at' is not null or saved->>'starts_at' is not null or saved->>'task_date' is not null then raise exception 'Undo/any-time failed';end if;
+ failed:=false;begin perform public.mutate_private_personal_task(gen_random_uuid(),'create','{"title":"DST gap","date":"2026-03-08","time":"02:30","timezone":"America/New_York"}');exception when others then failed:=true;end;if not failed then raise exception 'Nonexistent DST time accepted';end if;
+ failed:=false;begin perform public.mutate_private_personal_task(task,null,'{"completed":true}');exception when others then failed:=true;end;if not failed then raise exception 'Null command bypassed revision gate';end if;
+ insert into public.personal_schedule_preferences(user_id)values(a);delete from public.personal_schedule_preferences where user_id=a;
+ if not exists(select 1 from public.private_personal_tasks where id=task)then raise exception 'Google disconnect deleted private task';end if;
+ if has_table_privilege('authenticated','public.private_personal_tasks','INSERT') or has_table_privilege('anon','public.private_personal_tasks','SELECT')then raise exception 'Private task grants bypass API';end if;
+ perform public.mutate_private_personal_task(task,'delete','{"revision":3}');if exists(select 1 from private_personal_tasks where id=task)then raise exception 'Delete failed';end if;
+end $$;
+rollback;

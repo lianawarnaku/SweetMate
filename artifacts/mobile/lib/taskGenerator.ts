@@ -1,3 +1,4 @@
+import { normalizeSetupRoomCount } from "./householdSetupValidation.ts";
 import {
   buildFeatureChorePlan,
   normalizeFeatureId,
@@ -96,6 +97,22 @@ export function applyGeneratedTaskSettings(
   });
 }
 
+/** Attach bathroom membership without changing stable generated chore IDs. */
+export function applyBathroomGroups(
+  tasks: readonly GeneratedTask[],
+  profile: Pick<HomeProfile, "roomCounts" | "bathroomUsers" | "bathroomNames">,
+): GeneratedTask[] {
+  if (normalizeSetupRoomCount(profile.roomCounts?.bathroom) <= 1) return [...tasks];
+  return tasks.map(task => {
+    const room = /^setup:(bathroom-\d+):/.exec(task.id)?.[1];
+    if (!room) return task;
+    const users = profile.bathroomUsers?.[room];
+    const name = profile.bathroomNames?.[room]?.trim();
+    const title = name ? task.title.replace(/ \(Bathroom \d+\)$/, () => ` (${name})`) : task.title;
+    return { ...task, title, ...(Array.isArray(users) ? { eligibleMemberIds: [...new Set(users)] } : {}) };
+  });
+}
+
 /** Shared source for the generated-task editor and the chart preview. */
 export function buildConfiguredHouseholdTasks(
   profile: HomeProfile,
@@ -103,13 +120,13 @@ export function buildConfiguredHouseholdTasks(
   itemDifficulties: readonly ItemDifficultyDefault[] = [],
 ): GeneratedTask[] {
   const amenities = parseHouseholdAmenities(profile.items).flatMap((amenity) => {
-    const count = Math.max(1, Math.floor(profile.roomCounts?.[amenity.category] ?? 1));
+    const count = normalizeSetupRoomCount(profile.roomCounts?.[amenity.category]);
     return Array.from({ length: count }, (_, index) => ({
       ...amenity, roomInstanceId: `${amenity.category}-${index + 1}`,
     }));
   });
   return applyGeneratedTaskSettings(
-    buildHouseholdTasks(amenities, profile.housingType, customTasks, itemDifficulties),
+    applyBathroomGroups(buildHouseholdTasks(amenities, profile.housingType, customTasks, itemDifficulties), profile),
     profile,
   );
 }

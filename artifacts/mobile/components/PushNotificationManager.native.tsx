@@ -1,3 +1,6 @@
+import { outstandingReminders } from "@/lib/outstandingReminderStore";
+import { OutstandingReminderManager } from "./OutstandingReminderManager";
+import { WeeklyChoreReminders } from "./WeeklyChoreReminders";
 import { useEffect } from "react";
 import { AppState, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
@@ -12,9 +15,9 @@ import { notificationPreferences } from "@/lib/notificationPreferences";
 import { checkNotificationPermission, onNotificationPermissionChange } from "@/lib/notificationDevice";
 import { reportRuntimeError } from "@/lib/runtimeDiagnostics";
 
-if (Platform.OS === "ios") Notifications.setNotificationHandler({ handleNotification: async () => ({
+if (Platform.OS === "ios") Notifications.setNotificationHandler({ handleNotification: async notification => ({
   // The existing NudgeToast is the foreground presentation.
-  shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false,
+  shouldShowBanner: notification?.request.content.data?.type === "outstanding-reminder", shouldShowList: notification?.request.content.data?.type === "outstanding-reminder", shouldPlaySound: false, shouldSetBadge: false,
 }) });
 export function PushNotificationManager({ userId, promptReady = true }: { userId: string | null; promptReady?: boolean }) {
   const { switchSweet, householdComplete } = useAppContextSelector(context => ({ switchSweet: context.switchSweet, householdComplete: context.householdComplete }));
@@ -40,7 +43,7 @@ export function PushNotificationManager({ userId, promptReady = true }: { userId
         if (!notificationPreferences.getSnapshot().ready) return;
         await recordNotificationPermission(userId, notificationPreferences.getSnapshot().permission);
         if (!active) return;
-        if (!permission || (!permission.granted && permission.ios?.status !== Notifications.IosAuthorizationStatus.PROVISIONAL) || !notificationPreferences.getSnapshot().ready || !notificationPreferences.getSnapshot().preferences.housemate_nudges || !(notificationPreferences.getSnapshot().preferences.chores || notificationPreferences.getSnapshot().preferences.expenses)) {
+        if (!permission || (!permission.granted && permission.ios?.status !== Notifications.IosAuthorizationStatus.PROVISIONAL) || !notificationPreferences.getSnapshot().ready || !((notificationPreferences.getSnapshot().preferences.housemate_nudges && (notificationPreferences.getSnapshot().preferences.chores || notificationPreferences.getSnapshot().preferences.expenses)) || (outstandingReminders.getSnapshot().userId === userId && outstandingReminders.getSnapshot().ready && (outstandingReminders.getSnapshot().settings.expenses || outstandingReminders.getSnapshot().settings.borrowing)))) {
           await unregisterPushDevice(); return;
         }
         const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
@@ -58,6 +61,19 @@ export function PushNotificationManager({ userId, promptReady = true }: { userId
       if (!response || !active) return;
       const id = response.notification.request.identifier;
       const data = response.notification.request.content.data;
+      if(id!==handled&&data?.type==='outstanding-reminder'&&typeof data.deliveryId==='string'){
+        const {data:delivery,error}=await supabase.from('outstanding_reminder_deliveries').select('id').eq('id',data.deliveryId).eq('user_id',userId).maybeSingle();
+        if(!error&&delivery&&active){
+          handled=id;await outstandingReminders.refresh();
+          if(!active)return;
+          const reminders=outstandingReminders.getSnapshot();
+          const targets=reminders.userId===userId&&reminders.ready&&!reminders.error?reminders.items.filter(item=>item.role==='recipient'&&(item.kind==='expense'?reminders.settings.expenses:reminders.settings.borrowing)&&(!item.snoozed_until||Date.parse(item.snoozed_until)<=Date.now())):[];
+          if(targets.length===1){const item=targets[0];switchSweet(item.household_id);router.push(item.kind==='expense'?{pathname:'/(tabs)/expenses',params:{expenseId:item.id,householdId:item.household_id}}:{pathname:'/(tabs)/borrow',params:{borrowId:item.id,householdId:item.household_id}});}
+          else router.push('/outstanding-reminders' as never);
+          await Notifications.clearLastNotificationResponseAsync();
+        }
+        return;
+      }
       if (id === handled || !data || data.type !== "nudge" || typeof data.nudgeId !== "string") return;
       // Confirm this signed-in user owns the alert; never route arbitrary payload URLs.
       const { data: nudge, error } = await supabase.from("nudges").select("id,to_member_id,household_id,expense_id")
@@ -76,13 +92,14 @@ export function PushNotificationManager({ userId, promptReady = true }: { userId
       const key = JSON.stringify([snapshot.userId, snapshot.ready, snapshot.preferences.housemate_nudges, snapshot.preferences.chores, snapshot.preferences.expenses]);
       if (key !== lastPreferences) { lastPreferences = key; void register(); }
     });
+    const unsubscribeOutstanding = outstandingReminders.subscribe(() => { void register(); });
     const unsubscribePermission = onNotificationPermissionChange(() => { void register(); });
     void register();
     void Notifications.getLastNotificationResponseAsync().then(open).catch(error => reportRuntimeError("open nudge notification", error));
     const tokenListener = Notifications.addPushTokenListener(() => { void register(); });
     const responseListener = Notifications.addNotificationResponseReceivedListener(response => { void open(response).catch(error => reportRuntimeError("open nudge notification", error)); });
-    const appListener = AppState.addEventListener("change", state => { if (state === "active") { void notificationPreferences.refresh(); void register(); } });
-    return () => { active = false; unsubscribePreferences(); unsubscribePermission(); clearTimeout(retry); tokenListener.remove(); responseListener.remove(); appListener.remove(); };
+    const appListener = AppState.addEventListener("change", state => { if (state === "active") { void notificationPreferences.refresh(); void outstandingReminders.refresh(); void register(); } });
+    return () => { active = false; unsubscribeOutstanding(); unsubscribePreferences(); unsubscribePermission(); clearTimeout(retry); tokenListener.remove(); responseListener.remove(); appListener.remove(); };
   }, [userId, switchSweet]);
-  return <NotificationPrompt eligible={Boolean(userId && householdComplete && promptReady)} />;
+  return <><OutstandingReminderManager userId={userId}/><WeeklyChoreReminders/><NotificationPrompt eligible={Boolean(userId && householdComplete && promptReady)} /></>;
 }

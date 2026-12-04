@@ -436,7 +436,7 @@ export function ManualChoreForm({
         onPress={submit}
         style={[styles.submit, { backgroundColor: title.trim() ? colors.action : colors.muted }]}
       >
-        <Text style={styles.submitText}>
+        <Text style={[styles.submitText, { color: title.trim() ? colors.actionForeground : colors.mutedForeground }]}>
           {initialChore ? "Save Changes" : "Add Chore"}
         </Text>
       </TouchableOpacity>
@@ -457,5 +457,5 @@ const styles = StyleSheet.create({
   orderText: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 12, lineHeight: 17 },
   error: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 13 },
   submit: { minHeight: 52, borderRadius: 16, alignItems: "center", justifyContent: "center", marginTop: 8 },
-  submitText: { color: "#fff", fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 16 },
+  submitText: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 16 },
 });

@@ -95,7 +95,7 @@ export function useExpenseSync({ householdId, userId, cloudReady, entitiesRef, s
         return (data ?? []) as ExpenseRow[];
       },
       mutate: async operation => {
-        const { data, error } = await expenseRequest(signal => supabase.rpc("mutate_expense", {
+        const { data, error } = await expenseRequest(signal => supabase.rpc(operation.action === "net_settle" || operation.action === "net_undo" ? "mutate_expense_net" : "mutate_expense", {
           p_household_id: householdId, p_operation_id: operation.operationId, p_action: operation.action,
           p_expense_id: operation.expenseId, p_payload: { ...operation.payload, _expectedActorId: userId,
             ...((operation.action === "repay" && operation.payload.amountCents === undefined) || (operation.action === "undo_repay" && operation.payload.paymentId === undefined) ? { _receiptOnly: true } : {}) }, p_expected_version: operation.expectedVersion,

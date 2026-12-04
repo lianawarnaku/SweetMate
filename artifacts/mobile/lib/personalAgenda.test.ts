@@ -1,3 +1,4 @@
+import { compareScheduleItems } from "./privatePersonalTasks.ts";
 import { saveFeedback } from "./saveFeedback.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -19,7 +20,7 @@ class Clock extends Date { static now() { return now; } }
 const base: schedule.PersonalScheduleItem = { id: "event", user_id: "me", source: "google-event", resource_id: "calendar", provider_id: "event", title: "Timed event",
   starts_at: "2026-11-25T16:00:00Z", ends_at: "2026-11-25T17:00:00Z", starts_on: null, ends_on: null, busy: true, link: null,
   app_completed_at: null, override_start: null, override_end: null, period_override: null };
-function fixture(count = 2) {
+function fixture(count = 2, customItems?: schedule.PersonalScheduleItem[]) {
   let items: schedule.PersonalScheduleItem[] = [{ ...base }, { ...base, id: "task", source: "google-task", title: "Untimed task", starts_at: null, ends_at: null, starts_on: null, busy: false }];
   while (items.length < count) items.push({ ...base, id: `extra-${items.length}`, title: `Extra ${items.length}` });
   items = items.slice(0, count);
@@ -37,10 +38,13 @@ function fixture(count = 2) {
     },
   });
   const useState = (initial: any) => { const slot = cursor++; if (!(slot in state)) state[slot] = typeof initial === "function" ? initial() : initial; return [state[slot], (value: any) => { state[slot] = typeof value === "function" ? value(state[slot]) : value; }]; };
+  if(customItems)items=customItems;
   const react = { useState, useEffect: () => {}, useSyncExternalStore: (_subscribe: any, get: any) => get(), useRef: (value: any) => useState(() => ({ current: value }))[0], Fragment: "Fragment" };
   const jsx = (type: Element["type"], props: Element["props"]) => ({ type, props });
   const native = Object.fromEntries(["ActivityIndicator", "KeyboardAvoidingView", "Modal", "ScrollView", "Text", "TextInput", "TouchableOpacity", "View"].map(name => [name, name]));
   const modules: Record<string, any> = {
+    "@/hooks/useModalDismissal":{useModalDismissal:(_visible:any,close:any)=>({dismiss:(_a:any,_b:any,after:any)=>{close();after?.();},onDismiss(){}})},
+    "@/lib/privatePersonalTasks": {compareScheduleItems},
     react: { ...react, default: react }, "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": { ...native, StyleSheet: { create: (value: any) => value, absoluteFill: {} }, Linking: { openURL: async (url: string) => { links.push(url); } } },
     "react-native-svg": { default: "Svg", Circle: "Circle" }, "@expo/vector-icons": { Feather: "Feather" },
@@ -227,3 +231,12 @@ assert.equal(rowOrder(lastThree.render()).length, 1, "undo returns the item to t
 assert(!text(lastThree.render()).includes("Everything checked off"), "undo must not display a completion message");
 assert(!text(fixture(0).render()).includes("Everything checked off"), "an empty plan must not falsely congratulate");
 console.log("Final-three completion, data preservation, explicit history, undo and empty-plan checks passed");
+
+{
+ const privateItem={...base,id:'personal:reading',source:'personal-task' as const,title:'Private reading',starts_at:'2026-11-25T20:30:00Z',ends_at:null,busy:false};
+ const mixed=fixture(2,[{...base,id:'later',title:'Later Google event',starts_at:'2026-11-25T22:00:00Z',ends_at:'2026-11-25T23:00:00Z'},privateItem,{...base,id:'earlier',title:'Earlier Google event',starts_at:'2026-11-25T20:00:00Z',ends_at:'2026-11-25T20:15:00Z'}]);
+ const rowLabels=nodes(mixed.render()).map(node=>node.props.accessibilityLabel).filter(label=>typeof label==='string'&&label.startsWith('View details:'));
+ assert.deepEqual(rowLabels,['View details: Earlier Google event','View details: Private reading','View details: Later Google event'],'actual agenda interleaves personal tasks and Google events by time');
+ const untimed=fixture(2,[{...privateItem,starts_at:null,starts_on:null}]);
+ assert(nodes(untimed.render()).some(node=>node.props.children==='Any time'),'untimed personal tasks have a separate Any time section');
+}

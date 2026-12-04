@@ -49,7 +49,7 @@ const code = ts.transpileModule(readFileSync("components/FloatingActionButton.ts
 runInNewContext(code, { exports, setTimeout: (callback: () => void) => timers.push(callback), require: (name: string) => {
   if (name === "react") return { useRef: (value: any) => refs[cursor++] ??= { current: value } };
   if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
-  if (name === "react-native") return { StyleSheet: { create: (value: any) => value, absoluteFill: {} } };
+  if (name === "react-native") return { Platform:{OS:"ios"}, StyleSheet: { create: (value: any) => value, absoluteFill: {} } };
   if (name === "@expo/vector-icons") return { Feather: "Icon" };
   if (name === "@/components/GlassControlSurface") return { GlassControlSurface: "Surface" };
   if (name === "@/components/SmoothPressable") return { SmoothPressable: "Button" };
@@ -62,6 +62,13 @@ assert.throws(() => render().props.onPress(), /fixture failure/);
 render().props.onPress(); assert.equal(calls, 1, "rapid taps remain locked");
 while (timers.length) timers.shift()!();
 render().props.onPress(); assert.equal(calls, 2, "retry works after a throwing consumer");
+while(timers.length)timers.shift()!();
+let opened=0;cursor=0;
+const heldButton=exports.FloatingActionButton({accessibilityLabel:'Add',onPress:()=>calls++,onLongPress:()=>opened++,onOpenOptions:()=>opened++});
+heldButton.props.onPressIn();heldButton.props.onLongPress();heldButton.props.onPress();
+assert.equal(opened,1);assert.equal(calls,2,'releasing a held plus must not also open Add chore');
+heldButton.props.onAccessibilityAction({nativeEvent:{actionName:'show-options'}});assert.equal(opened,2,'screen-reader action opens add options without holding');
+heldButton.props.onPressIn();heldButton.props.onPress();assert.equal(calls,3,'a later normal tap still opens the chore form');
 console.log("JSX modal identities and shared Add-button failure recovery passed");
 
 // Execute recovery controls without crashing the running preview or reloading a device.

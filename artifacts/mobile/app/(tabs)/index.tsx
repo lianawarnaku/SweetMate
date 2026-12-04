@@ -1,3 +1,11 @@
+import { GlassButton } from "@/components/GlassButton";
+import * as Crypto from "expo-crypto";
+import { PersonalTaskSheet } from "@/components/PersonalTaskSheet";
+import { RandomTaskQuickAdd } from "@/components/RandomTaskQuickAdd";
+import type { PersonalTaskDraft } from "@/lib/privatePersonalTasks";
+import { dueDateForScheduledDate } from "@/lib/choreSchedule";
+import { MoveChoreDaySheet } from "@/components/MoveChoreDaySheet";
+import { ChoreDaySuggestion } from "@/components/ChoreDaySuggestion";
 import { CompletionCelebration } from "@/components/CompletionCelebration";
 import { choreDueLabel } from "@/lib/choreDueLabel";
 import { useModalDismissal } from "@/hooks/useModalDismissal";
@@ -94,7 +102,7 @@ import {
 import {
   choreLocalDateKey,
   choreScheduledDate,
-  isBeforeLocalCalendarDay,
+  isChoreOverdue,
   isChoreActiveOnDay,
 } from "@/lib/choreOccurrences";
 import {
@@ -153,6 +161,7 @@ function TodayFocusCard({
   onDismiss: () => void;
 }) {
   const colors = useTheme();
+  const timezone = useAppContextSelector((context) => context.householdTimezone);
   const progress = totalCount > 0 ? completedCount / totalCount : 1;
   const progressAnimation = useRef(new Animated.Value(progress)).current;
   const allDone = remainingCount === 0;
@@ -252,7 +261,7 @@ function TodayFocusCard({
                 {chore.title}
               </Text>
               <Text style={[styles.upNextMeta, { color: colors.mutedForeground }]}>
-                {formatDueDate(chore.dueDate)}
+                {chore.weeklyWindowEnd ? `Planned ${chore.plannedDate} · Complete by ${chore.weeklyWindowEnd}` : formatDueDate(chore.dueDate, new Date(), timezone, chore.scheduledDate)}
               </Text>
             </View>
             <View style={[styles.upNextAction, { borderColor: colors.border }]}>
@@ -294,11 +303,6 @@ function isSameDay(left: Date | string, right: Date | string) {
   );
 }
 
-function isOverdue(dateStr: string, completed: boolean) {
-  if (completed) return false;
-  return isBeforeLocalCalendarDay(dateStr);
-}
-
 const formatDueDate = choreDueLabel;
 
 interface ChoreRowProps {
@@ -308,6 +312,12 @@ interface ChoreRowProps {
     dueDate: string;
     completed: boolean;
     points: number;
+    scheduledDate?: string;
+    plannedDate?: string;
+    weeklyWindowEnd?: string;
+    sourceKey?: string;
+    assignmentLocked?: boolean;
+    skippedAt?: string;
     category: ChoreCategory;
     recurring?: "daily" | "everyOtherDay" | "everyThreeDays" | "weekly" | "biweekly" | "monthly";
     assignmentMode?: "specific-person" | "round-robin" | "unassigned";
@@ -327,7 +337,8 @@ function ChoreRow({
   const pointsEnabled = useAppContextSelector(
     (context) => isPointsVisible(context.pointsEnabled),
   );
-  const overdue = isOverdue(chore.dueDate, chore.completed);
+  const timezone = useAppContextSelector((context) => context.householdTimezone);
+  const overdue = isChoreOverdue(chore, new Date(), timezone);
   const handleCheckPress = () => {
     onSetCompleted(chore.id, !chore.completed);
   };
@@ -387,7 +398,7 @@ function ChoreRow({
             ]}
           >
             <Text style={[styles.dueDateText, { color: dueDateColor }]} numberOfLines={1}>
-            {formatDueDate(chore.dueDate)}
+            {chore.weeklyWindowEnd ? `Planned ${chore.plannedDate} · Complete by ${chore.weeklyWindowEnd}` : formatDueDate(chore.dueDate, new Date(), timezone, chore.scheduledDate)}
             </Text>
           </View>
           {chore.recurring ? (
@@ -424,9 +435,11 @@ export default function MyChoresScreen() {
   const { showPopup } = useAppPopup();
   const insets = useSafeAreaInsets();
   const { scrollBottomPadding } = useFloatingActionMetrics();
-  const { personalSchedule, currentUserId, householdId, householdTimezone, activeSweet, chores, roommates, expenses, setChoreCompleted, deleteChore, shoppingLists, shoppingItems, toggleShoppingItem, setShoppingItemCompleted, pointsEnabled, isHost } =
+  const { choreDayPreferences, choreDayOverrides, personalSchedule, currentUserId, householdId, householdTimezone, activeSweet, chores, roommates, expenses, setChoreCompleted, deleteChore, shoppingLists, shoppingItems, toggleShoppingItem, setShoppingItemCompleted, pointsEnabled, isHost } =
     useAppContextSelector((context) => ({
       currentUserId: context.currentUserId,
+      choreDayPreferences: context.choreDayPreferences,
+      choreDayOverrides: context.choreDayOverrides,
       personalSchedule: context.personalSchedule,
       householdId: context.householdId,
       householdTimezone: context.householdTimezone,
@@ -444,6 +457,7 @@ export default function MyChoresScreen() {
       isHost: context.isHost,
     }));
 
+  const [movingChoreId,setMovingChoreId]=useState<string | null>(null);
   const currentUser = roommates.find((r) => r.id === currentUserId);
   const { reduceMotion } = useAccessibilityPreferences();
   const { listView, pinchGesture } =
@@ -462,6 +476,10 @@ export default function MyChoresScreen() {
     `home-shopping:${householdId ?? ""}:${currentUserId}:${Boolean(expandedHomeSections.shopping)}`,
   );
   const [showModal, setShowModal] = useState(false);
+  const personalSaveScope=useRef(`${currentUserId}:${householdId}`);personalSaveScope.current=`${currentUserId}:${householdId}`;
+  const [personalDraft,setPersonalDraft]=useState<PersonalTaskDraft|null>(null);
+  const [randomAddToken,setRandomAddToken]=useState<string|null>(null);
+  useEffect(()=>{setPersonalDraft(null);setRandomAddToken(null);},[currentUserId,householdId]);
   const [editingChoreId, setEditingChoreId] = useState<string | null>(null);
   const [actionChoreId, setActionChoreId] = useState<string | null>(null);
   const [undoSection, setUndoSection] = useState<"chores" | "shopping" | null>(null);
@@ -656,11 +674,11 @@ export default function MyChoresScreen() {
         {
           id: chore.id,
           title: chore.title,
-          dueDate: chore.dueDate,
-          scheduledDate: chore.scheduledDate ?? householdDateKey(new Date(chore.dueDate), householdTimezone),
+          dueDate: chore.plannedDate ? dueDateForScheduledDate(chore.plannedDate,chore.dueDate,householdTimezone) : chore.dueDate,
+          scheduledDate: chore.plannedDate ?? chore.scheduledDate ?? householdDateKey(new Date(chore.dueDate), householdTimezone),
           category: chore.category,
-          description: chore.description,
-          recurrence: chore.recurring,
+          description: chore.weeklyWindowEnd ? `${chore.description ?? ""} Planned day ${chore.plannedDate}; complete within ${chore.weeklyWindowStart}–${chore.weeklyWindowEnd}.` : chore.description,
+          recurrence: chore.weeklyWindowEnd ? undefined : chore.recurring,
           assignedToName: currentUser?.name ?? "You",
           points: chore.points,
           includePoints: pointsEnabled,
@@ -719,11 +737,12 @@ export default function MyChoresScreen() {
   const calendarItems = useMemo(
     () =>
       deriveCalendarItems(
-        { chores, shoppingItems, shoppingLists, expenses, roommates, currentUserId, householdId },
+        { chores, shoppingItems, shoppingLists, expenses, roommates, currentUserId, householdId, timezone: householdTimezone, dayPreferences: choreDayPreferences, dayOverrides: choreDayOverrides, personalItems: personalSchedule.items },
         calendarRange.start,
         calendarRange.end,
+        lifecycleNow,
       ),
-    [calendarRange, chores, currentUserId, expenses, householdId, roommates, shoppingItems, shoppingLists],
+    [calendarRange, chores, currentUserId, expenses, householdId, householdTimezone, lifecycleNow, roommates, shoppingItems, shoppingLists, choreDayPreferences, choreDayOverrides, personalSchedule.items],
   );
   const calendarItemsByDate = useMemo(
     () => groupCalendarItemsByDate(calendarItems),
@@ -891,19 +910,16 @@ export default function MyChoresScreen() {
     if (filter !== "today") return filtered;
     return compactOverdueItems(filtered, {
       expanded: showEarlierChores,
-      isOverdue: (chore) => isOverdue(
-        chore.dueDate,
-        chore.completed && !choreFeedback.completingIds.has(chore.id),
-      ),
+      isOverdue: (chore) => isChoreOverdue({ ...chore, completed: chore.completed && !choreFeedback.completingIds.has(chore.id) }, lifecycleNow, householdTimezone),
       keyForRepeatedItem: (chore) => chore.recurring
         ? chore.title.trim().toLocaleLowerCase()
         : chore.id,
     }).visibleItems;
-  }, [choreFeedback.completingIds, filter, filtered, showEarlierChores]);
+  }, [choreFeedback.completingIds, filter, filtered, showEarlierChores, lifecycleNow, householdTimezone]);
   const hiddenEarlierChoreCount = filter === "today" ? filtered.length - displayedChores.length : 0;
   const agendaTimezone = personalSchedule.prefs?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? householdTimezone;
   const agendaDay = scheduleDateKey(filter === "today" ? lifecycleNow : selectedDate, agendaTimezone);
-  const showPersonalAgenda = personalSchedule.prefs?.enabled === true && (filter === "today" || filter === "day");
+  const showPersonalAgenda = (personalSchedule.prefs?.enabled === true || personalSchedule.items.some(item=>item.source==="personal-task")) && (filter === "today" || filter === "day");
   const requestedAgendaDay = useRef<string | null>(null);
   useEffect(() => {
     if (!showPersonalAgenda || personalSchedule.loading || requestedAgendaDay.current === `${householdId}:${currentUserId}:${agendaDay}`) return;
@@ -1042,6 +1058,8 @@ export default function MyChoresScreen() {
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.calendarMonthButton}
+          accessibilityRole="button"
+          accessibilityLabel={calendarExpanded ? "Show weekly calendar" : "Show monthly calendar"}
           onPress={() => {
             setCalendarExpanded((value) => !value);
             if (floatingWeekCalendar) homeListRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
@@ -1175,21 +1193,18 @@ export default function MyChoresScreen() {
 
           {selectedCalendarItems.length > 0 && <View style={[styles.householdPreview, { borderTopColor: colors.border }]}>
             <Text style={[styles.previewTitle, { color: colors.foreground }]}>Scheduled</Text>
-            {selectedCalendarItems.slice(0, 5).map((item) => {
+            {selectedCalendarItems.map((item) => {
                 return (
                   <View key={item.id} style={styles.previewRow}>
-                    {item.type !== "chore" && <Feather name={item.type === "expense" ? "dollar-sign" : "shopping-bag"} size={13} color={markerColor(item.type, false)} />}
-                    <Text style={[styles.previewChore, { color: colors.foreground }]} numberOfLines={1}>{item.title}</Text>
+                    {item.type !== "chore" && <Feather name={item.type === "personal-task" ? "user" : item.type === "expense" ? "dollar-sign" : "shopping-bag"} size={13} color={markerColor(item.type, false)} />}
+                    <Text style={[styles.previewChore, { color: colors.foreground }]}>{item.title}</Text>
                     <Text style={[styles.previewOwner, { color: colors.mutedForeground }]} numberOfLines={1}>
-                      {item.time ? `${formatShoppingTime(item.time)} · ` : ""}{item.type.replace("-", " ")}
+                      {item.time ? `${formatShoppingTime(item.time)} · ` : ""}{item.type.replace("-", " ")}{item.projected ? " · planned" : ""}
                     </Text>
                     <Feather name={item.completed ? "check-circle" : "circle"} size={14} color={item.completed ? colors.success : colors.mutedForeground} />
                   </View>
                 );
               })}
-            {selectedCalendarItems.length > 5 && (
-              <Text style={[styles.previewMore, { color: colors.primary }]}>+{selectedCalendarItems.length - 5} more</Text>
-            )}
           </View>}
         </View>
       )}
@@ -1309,7 +1324,8 @@ export default function MyChoresScreen() {
               key={`personal-agenda:${householdId}:${currentUserId}`} items={personalSchedule.items} chores={displayedChores}
               day={agendaDay} timezone={agendaTimezone}
               hasCompletedChores={myChores.some(chore => chore.completed && Boolean(chore.completedAt) && householdDateKey(new Date(chore.completedAt!), agendaTimezone) === agendaDay)}
-              onUpdateItem={personalSchedule.updateTask} saveScope={personalSchedule.saveScope}
+              onUpdateItem={personalSchedule.updateTask}
+                onEditPersonal={id=>{const row=personalSchedule.personalTasks.rows.find(row=>`personal:${row.id}`===id);if(row)setPersonalDraft({id:row.id,title:row.title,date:row.task_date,time:row.task_time?.slice(0,5)??null,timezone:row.timezone,revision:row.revision});}} saveScope={personalSchedule.saveScope}
               renderChore={(chore) => <ChoreRow chore={chore} onSetCompleted={updateHomeChoreCompletion}
                 departing={choreFeedback.completingIds.has(chore.id)} onManage={() => openChoreActions(chore)} />}
             />}
@@ -1360,9 +1376,7 @@ export default function MyChoresScreen() {
                 ? "Completed chores from the last seven days will appear here."
                 : filter === "archived"
                   ? "Older incomplete chores will appear here when they need review."
-                  : filter === "today" && upcomingPersonalChores.length
-                    ? "Your saved assignments are listed under Upcoming."
-                    : "Enjoy the breathing room, or tap + to add something new."
+                  : undefined
             }
           />
         ) : null}
@@ -1376,9 +1390,12 @@ export default function MyChoresScreen() {
         )}
         ListFooterComponent={
           <>
+            {!!personalSchedule.personalTasks?.error && <View style={{paddingVertical:12,gap:8}}><Text accessibilityRole="alert" style={{ fontFamily: "Inter_400Regular",color:colors.mutedForeground}}>{personalSchedule.personalTasks.error}</Text><GlassButton tone="neutral" onPress={()=>void personalSchedule.personalTasks.refresh().catch(()=>{})}><Text style={{ fontFamily: "Inter_400Regular",color:colors.foreground}}>Retry loading personal tasks</Text></GlassButton></View>}
+            <ChoreDaySuggestion key={`day-suggestion:${householdId}:${currentUserId}`} />
             {expandedHomeSections["my-chores"] && filter === "today" && <UpcomingChores
               key={`upcoming:${householdId}:${currentUserId}`}
-              chores={upcomingPersonalChores} roommates={roommates} timezone={householdTimezone} showAssignee={false}
+              chores={upcomingPersonalChores}
+              onOpenChore={openChoreActions} roommates={roommates} timezone={householdTimezone} showAssignee={false}
             />}
             {showPersonalShopping ? <>
                 <CollapsibleSectionHeader
@@ -1441,7 +1458,7 @@ export default function MyChoresScreen() {
                         >
                           {item.name}
                           {item.quantity ? (
-                            <Text style={{ color: colors.mutedForeground }}> · {item.quantity}</Text>
+                            <Text style={{ fontFamily: "Inter_400Regular", color: colors.mutedForeground }}> · {item.quantity}</Text>
                           ) : null}
                         </CompletionText>
                       </View>
@@ -1505,27 +1522,22 @@ export default function MyChoresScreen() {
           setShowModal(true);
         }}
         options={[
-          { key: "borrow", label: "Borrowed item", icon: "repeat", onPress: () => router.navigate({ pathname: "/borrow", params: { add: String(Date.now()) } } as never) },
-          { key: "shopping", label: "Shopping list", icon: "shopping-cart", onPress: () => router.navigate({ pathname: "/shopping", params: { add: String(Date.now()) } } as never) },
-          { key: "expense", label: "Expense", icon: "dollar-sign", onPress: () => router.navigate({ pathname: "/expenses", params: { add: String(Date.now()) } } as never) },
-          {
-            key: "chore",
-            label: "Chore",
-            icon: "check-square",
-            onPress: () => {
-              setEditingChoreId(null);
-              setShowModal(true);
-            },
-          },
+          {key:'chore',label:'Chore',detail:'Household work for a Sweetmate',icon:'check-square',onPress:()=>{setEditingChoreId(null);setShowModal(true);}},
+          {key:'personal',label:'Personal task',detail:'A private to-do just for you',icon:'user',onPress:()=>setPersonalDraft({id:Crypto.randomUUID(),title:'',date:choreLocalDateKey(selectedDate),time:null,timezone:agendaTimezone})},
+          {key:'random',label:'Random task',detail:'Something a Sweetmate can claim',icon:'shuffle',onPress:()=>setRandomAddToken(String(Date.now()))},
         ]}
       />
 
+      {personalDraft && <PersonalTaskSheet key={`${currentUserId}:${personalDraft.id}`} draft={personalDraft} onClose={()=>setPersonalDraft(current=>current?.id===personalDraft.id?null:current)} onSave={async(draft)=>{const scope=personalSaveScope.current;await personalSchedule.personalTasks.save(draft);if(scope===personalSaveScope.current&&draft.date){const [y,m,d]=draft.date.split('-').map(Number);selectCalendarDate(new Date(y,m-1,d,12));}}} onDelete={personalSchedule.personalTasks.remove}/>}
+      {randomAddToken && <RandomTaskQuickAdd key={`${householdId}:${currentUserId}`} token={randomAddToken}/>}
+      {movingChoreId && chores.find(c=>c.id===movingChoreId)?.weeklyWindowStart && <MoveChoreDaySheet key={movingChoreId} chore={chores.find(c=>c.id===movingChoreId)!} onClose={()=>setMovingChoreId(null)}/>}
       <ActionMenuModal
         visible={!!actionChore}
         title={actionChore?.title ?? "Chore"}
         subtitle="Manage this chore"
         onClose={() => setActionChoreId(null)}
         actions={actionChore ? [
+          ...(actionChore.assignedTo===currentUserId && actionChore.weeklyWindowStart && !actionChore.completed && !actionChore.skippedAt ? [{key:'move-planned-day',label:'Move planned day',icon:'calendar' as const,onPress:()=>{setMovingChoreId(actionChore.id);setActionChoreId(null);}}] : []),
           ...(permissionsForChore(actionChore).canComplete ? [{
             key: actionChore.completed ? "uncomplete" : "complete",
             label: actionChore.completed ? "Mark incomplete" : "Mark as done",
@@ -1961,7 +1973,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   addBtnText: {
-    color: "#fff",
     fontFamily: "Inter_700Bold", includeFontPadding: false,
     fontSize: 16,
   },

@@ -1,3 +1,4 @@
+import { isFlexibleWeeklyChore, planningWeekStart, addPlanningDays } from "./choreDayPlanning.ts";
 import type { Chore } from "../context/AppContext";
 import { canonicalDefinition, choreDefinitionId } from "./choreIdentity.ts";
 import {
@@ -23,7 +24,8 @@ const scheduled = (chore: Chore, timezone?: string) =>
 
 /**
  * One open obligation per definition. Missed calendar turns are history, never
- * debt for another member. Completion does not bring the next turn forward.
+ * debt for another member. Daily chores expire at household midnight.
+ * Completion does not bring the next turn forward.
  * Replaying this function is idempotent and preserves completed records.
  */
 export function reconcileChoreObligations(
@@ -52,6 +54,8 @@ export function reconcileChoreObligations(
         (a.createdAt ?? "").localeCompare(b.createdAt ?? "") ||
         a.id.localeCompare(b.id),
     );
+    const weeklyFlexible = isFlexibleWeeklyChore({ ...group[0], recurring: definition.recurring });
+    const windowEnd = (chore: Chore) => weeklyFlexible ? addPlanningDays(planningWeekStart(scheduled(chore, timezone)),6) : scheduled(chore, timezone);
     let outstanding: Chore | undefined;
     const normalized = ordered.map((chore) => {
       let next: Chore = {
@@ -60,7 +64,16 @@ export function reconcileChoreObligations(
         choreDefinitionId: definition.id,
         choreDefinition: definition,
       };
-      if (!chore.completed && !chore.skippedAt) {
+      // Daily work belongs to its calendar day. Preserve missed history but
+      // release yesterday's obligation so today's turn starts unchecked.
+      if ((definition.recurring === "daily" || weeklyFlexible) && !chore.completed && windowEnd(chore) < today && !chore.skippedAt) {
+        next = { ...next, skippedAt: changedAt, skippedReason: "outstanding" };
+      }
+      // Recover today's turn if an older client skipped it behind yesterday.
+      if ((definition.recurring === "daily" && scheduled(chore, timezone) === today || weeklyFlexible && planningWeekStart(scheduled(chore, timezone)) === planningWeekStart(today)) && chore.skippedReason === "outstanding") {
+        next = { ...next, skippedAt: undefined, skippedReason: undefined };
+      }
+      if (!next.completed && !next.skippedAt) {
         if (!outstanding) outstanding = next;
         else
           next = {
@@ -166,7 +179,7 @@ export function reconcileChoreObligations(
       activeMemberIds ?? definition.roundRobinParticipantIds ?? [];
     const scheduleSeed = { ...template, ...definition } as Chore;
     const roster = resolveRoundRobinParticipants(scheduleSeed, participants);
-    for (let index = 0; date && date <= today && index < 10000; index++) {
+    for (let index = 0; date && date <= (weeklyFlexible ? addPlanningDays(planningWeekStart(today),6) : today) && index < 10000; index++) {
       if (endsOn && date >= endsOn) break;
       const existing = byDate.get(date);
       if (existing && existing.skippedReason !== "schedule-replaced") {
@@ -193,6 +206,7 @@ export function reconcileChoreObligations(
               ? definition.assignedTo
               : "";
         const blocked =
+          Boolean((definition.recurring === "daily" && date < today) || (weeklyFlexible && addPlanningDays(planningWeekStart(date),6) < today)) ||
           Boolean(outstanding && scheduled(outstanding, timezone) <= date) ||
           Boolean(latestCompletionDay && date <= latestCompletionDay);
         const replacement: Chore = {

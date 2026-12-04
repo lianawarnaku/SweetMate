@@ -13,3 +13,6 @@ export async function enableNotifications() {}
 export async function openNotificationSettings() {}
 
 export function refreshNotificationRegistration() {}
+
+/** Web keeps in-app reminders; push opt-in is available on iPhone. */
+export async function requestSweetMateNotifications(): Promise<boolean> { return false; }

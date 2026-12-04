@@ -71,7 +71,7 @@ export function ShoppingEditorSheet({ visible, scheduleOnly = false, name, onNam
             </>}
             {scheduleOnly && <Text style={[styles.label, { color: colors.mutedForeground }]}>{name}</Text>}
             {scheduleOnly && <ShoppingScheduleField key={visible ? "open" : "closed"} value={schedule} onChange={onScheduleChange} onEditingChange={setEditingDate} timezone={timezone} disabled={saving} />}
-            {error && <Text accessibilityRole="alert" style={{ color: colors.destructive }}>{error}</Text>}
+            {error && <Text accessibilityRole="alert" style={{ fontFamily: "Inter_400Regular", color: colors.destructive }}>{error}</Text>}
             <GlassButton disabled={!name.trim() || editingDate || saving} accessibilityState={{ busy: saving }} onPress={() => void save()} style={styles.save}>
               <Text style={[styles.saveText, { color: colors.actionForeground }]}>{saving ? "Saving…" : scheduleOnly ? "Save" : item ? "Add to list" : "Create list"}</Text>
             </GlassButton>

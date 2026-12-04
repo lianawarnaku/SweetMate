@@ -1,3 +1,4 @@
+import type { Href } from "expo-router";
 import { NotificationPreferencesPanel, MemberNotificationBell, useMemberNotificationStatuses } from "@/components/NotificationControls";
 import { HouseholdInvitationControls } from "@/components/HouseholdInvitationControls";
 import { backWithFallback } from "@/lib/navigation";
@@ -138,14 +139,15 @@ function CollapsibleSettingsSection({
   );
 }
 
-function SettingsListRow({ label, onPress, disabled, destructive = false, accessibilityLabel }: {
-  label: string; onPress: () => void; disabled?: boolean; destructive?: boolean; accessibilityLabel?: string;
+function SettingsListRow({ label, onPress, disabled, destructive = false, accessibilityLabel, expanded }: {
+  label: string; onPress: () => void; disabled?: boolean; destructive?: boolean; accessibilityLabel?: string; expanded?: boolean;
 }) {
   const colors = useTheme();
   return <TouchableOpacity accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} disabled={disabled}
+    accessibilityState={expanded === undefined ? undefined : { expanded }} aria-expanded={expanded}
     onPress={onPress} style={[styles.listRow, { borderBottomColor: colors.border, opacity: disabled ? 0.5 : 1 }]}>
     <Text style={[styles.listRowText, { color: destructive ? colors.destructive : colors.foreground }]}>{label}</Text>
-    <Feather accessible={false} name="chevron-right" size={17} color={colors.mutedForeground} />
+    <Feather accessible={false} name={expanded ? "chevron-down" : "chevron-right"} size={17} color={colors.mutedForeground} />
   </TouchableOpacity>;
 }
 
@@ -392,8 +394,10 @@ export default function SettingsScreen() {
   const collapseHouseholdSection = Boolean(householdId) && planningStatus.setupReady && planningStatus.setupComplete;
   const householdSection = (
     <View onLayout={recordSection("household", "profile")} style={styles.householdDetails}>
-      <Text style={[styles.subheading, { color: colors.foreground }]}>Your household</Text>
-      <InviteCodeCard compact list inviteCode={inviteCode} paused={!invitationsEnabled} loading={householdLoading} onRetry={refreshHousehold} />
+      <View style={[styles.householdInviteCard, { backgroundColor: colors.inviteCardSurface }]}>
+        <Text style={[styles.subheading, { color: colors.foreground, marginTop: 0 }]}>Your household</Text>
+        <InviteCodeCard compact list inviteCode={inviteCode} paused={!invitationsEnabled} loading={householdLoading} onRetry={refreshHousehold} />
+      </View>
       {roommates.map(roommate => <View key={roommate.id} style={[styles.memberManagementRow, { borderBottomColor: colors.border }]}>
         <RoommateAvatar name={roommate.name} color={roommate.color} size={28} imageUri={roommate.avatarUri} />
         <Text style={[styles.memberManagementName, { color: colors.foreground }]}>{roommate.name}</Text>
@@ -406,7 +410,6 @@ export default function SettingsScreen() {
           <Text style={[styles.memberRemoveText, { color: colors.destructive }]}>{removingRoommateId === roommate.id ? "Removing…" : "Remove"}</Text>
         </TouchableOpacity> : null}
       </View>)}
-      {isHost && householdId ? <HouseholdInvitationControls embedded householdId={householdId} userId={currentUserId} onChanged={refreshHousehold} /> : null}
       <SettingsListRow label="Switch household" accessibilityLabel="Switch household" onPress={() => setHouseholdSwitcherOpen(true)} />
       {!isHost && activeSweetId ? <SettingsListRow label="Leave household" destructive onPress={() =>
         confirm("leave_household", `Leave ${householdName ?? "this household"}?`, "You will lose access to this household’s shared data. Your other households are not affected.", () => leaveSweet(activeSweetId), { confirmText: "Leave", destructive: true })} /> : null}
@@ -418,7 +421,10 @@ export default function SettingsScreen() {
       defaultOpen={section === "planning" || (!section && planningStatus.needsAttention)}
       headerAccessory={<HouseholdCompletionControl compact chartStatus={planningStatus.chartStatus} />}>
       <SettingsListRow label="Chore chart" accessibilityLabel="Open Chore Chart planning" onPress={() => router.push("/planning?type=chore-chart" as never)} />
+      <SettingsListRow label="Your chore preferences" accessibilityLabel="Open your chore preferences" onPress={()=>router.push("/chore-preferences" as Href)} />
       <SettingsListRow label="Sweet essentials" accessibilityLabel="Open Sweet Essentials" onPress={() => router.push("/planning?type=home-checklist" as never)} />
+      {isHost && householdId ? <HouseholdInvitationControls embedded householdId={householdId} userId={currentUserId} onChanged={refreshHousehold}
+        renderHeader={(onPress, expanded) => <SettingsListRow label="Invitation controls" expanded={expanded} onPress={onPress} />} /> : null}
       <SettingsListRow label="Task difficulty" onPress={() => router.push("/task-difficulty")} />
       <SettingsListRow label={restartingChart ? "Restarting chart…" : "Restart chart process"} disabled={restartingChart} onPress={confirmRestartChart} />
     </CollapsibleSettingsSection>
@@ -463,10 +469,9 @@ export default function SettingsScreen() {
                 {COLOR_PALETTE.map(c => <TouchableOpacity key={c} accessibilityRole="radio" accessibilityLabel={`Profile color ${c}`}
                   accessibilityState={{ checked: color === c }} hitSlop={6} onPress={() => { setColor(c); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
                   style={[styles.colorSwatch, { backgroundColor: c, borderColor: color === c ? colors.foreground : "transparent" }]}>
-                  {color === c ? <Feather accessible={false} name="check" size={16} color="#fff" /> : null}
+                  {color === c ? <Feather accessible={false} name="check" size={16} color={colors.actionForeground} /> : null}
                 </TouchableOpacity>)}
               </View>
-              {session?.user.id ? <ChangePasswordSection embedded key={`password-security:${session.user.id}`} userId={session.user.id} email={session.user.email ?? ""} /> : null}
             </View>
             {householdSection}
             <View style={styles.googleSection}>
@@ -506,6 +511,7 @@ export default function SettingsScreen() {
               <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Signed in</Text>
               <Text style={[styles.accountEmail, { color: colors.foreground }]}>{session?.user.email ?? "—"}</Text>
             </View>
+            {session?.user.id ? <ChangePasswordSection embedded key={`password-security:${session.user.id}`} userId={session.user.id} email={session.user.email ?? ""} /> : null}
             <SettingsListRow label={signingOut ? "Signing out…" : "Sign out"} disabled={signingOut} onPress={() => void handleSignOut()} />
             <SettingsListRow label={deletingAccount ? "Deleting account…" : "Delete my account"} destructive disabled={deletingAccount} onPress={confirmDeleteOwnAccount} />
           </CollapsibleSettingsSection>
@@ -710,6 +716,7 @@ const styles = StyleSheet.create({
   subheading: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 14, lineHeight: 21, marginTop: 22, marginBottom: 12 },
   secondaryText: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 13, lineHeight: 20 },
   householdDetails: {},
+  householdInviteCard: { borderRadius: 18, padding: 16, marginTop: 22, marginBottom: 12 },
   googleSection: { gap: 4 },
   saveBtn: { minHeight: 46, borderRadius: 12, marginTop: 20 },
   saveBtnText: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 14 },

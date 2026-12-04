@@ -38,6 +38,7 @@ for (const mode of ["light", "dark"] as const)
     const t = resolveThemeTokens(mode, scheme);
     const base = rgb(t.background);
     check(`${mode}/${scheme} action`, t.actionForeground, rgb(t.action));
+    check(`${mode}/${scheme} primary selection`, t.primaryForeground, rgb(t.primary));
     check(
       `${mode}/${scheme} destructive action`,
       t.destructiveForeground,

@@ -1,3 +1,4 @@
+import type { ChoreDayPreference } from "@/lib/choreDayPlanning";
 import { setupChipText, setupChipColors } from "@/lib/setupChips";
 import React, { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -23,13 +24,14 @@ function timeOfDayLabel(value: string | undefined) {
   return value === "morning" ? "Morning" : value === "night" ? "Night" : "Any time";
 }
 
-export function ChoreChartPreview({ payload, members, chores, now, householdId, timezone, embedded = false }: {
+export function ChoreChartPreview({ payload, members, chores, now, householdId, timezone, dayPreferences, embedded = false }: {
   payload: ChartPayload;
   members: Roommate[];
   chores: Chore[];
   now: Date;
   householdId: string;
   timezone: string;
+  dayPreferences?: readonly ChoreDayPreference[];
   embedded?: boolean;
 }) {
   const colors = useTheme();
@@ -47,8 +49,8 @@ export function ChoreChartPreview({ payload, members, chores, now, householdId, 
   const weeklyAverages = useMemo(() => averageWeeklyWorkloads({ payload, members, chores, now, householdId, timezone }), [payload, members, chores, now, householdId, timezone]);
   const week = useMemo(() => projection && weekOffset > 0 ? proposedChartPreviewWeek({
     anchors: projection.anchors, memberIds: members.map((member) => member.id),
-    weekOf: previewDateAfter(projection.firstWeek, (weekOffset - 1) * 7), now, timezone,
-  }) : null, [projection, weekOffset, members, now, timezone]);
+    weekOf: previewDateAfter(projection.firstWeek, (weekOffset - 1) * 7), now, timezone, dayPreferences,
+  }) : null, [projection, weekOffset, members, now, timezone, dayPreferences]);
   const atEnd = Boolean(projection && weekOffset === projection.weekCount);
   const nextWeek = () => { if (projection) setWeekOffset((current) => nextChartPreviewWeek(current, projection.weekCount)); };
 
@@ -122,7 +124,7 @@ const styles = StyleSheet.create({
   memberSection: { marginTop: 24 },
   memberHeader: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 4 },
   memberTitle: { flexGrow: 1, flexShrink: 1, flexBasis: 120, fontFamily: "Inter_600SemiBold", fontSize: 18 },
-  workloadSummary: { maxWidth: "100%", alignItems: "flex-end", gap: 2 },
+  workloadSummary: { marginLeft: "auto", maxWidth: "100%", alignItems: "flex-end", gap: 2 },
   workloadValue: { fontFamily: "Inter_600SemiBold", fontSize: 22 },
   taskTitle: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
   taskRow: { minHeight: 64, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 12, gap: 8, marginTop: 8 },

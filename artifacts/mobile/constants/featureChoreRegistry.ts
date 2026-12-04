@@ -104,11 +104,12 @@ export function buildFeatureChorePlan(
 ): GeneratedChorePlanItem[] {
   const defaultHousingType = housingType === "other" ? "apartment" : housingType;
   const bySourceKey = new Map<string, GeneratedChorePlanItem>();
+  const uniqueSelections = [...new Map(selections.map(selection => [JSON.stringify([selection.roomInstanceId, selection.featureId]), selection])).values()];
   const featureCounts = new Map<string, number>();
-  selections.forEach((selection) =>
+  uniqueSelections.forEach((selection) =>
     featureCounts.set(selection.featureId, (featureCounts.get(selection.featureId) ?? 0) + 1),
   );
-  for (const selection of selections) {
+  for (const selection of uniqueSelections) {
     for (const template of FEATURE_CHORE_RULES[selection.featureId] ?? []) {
       const sourceKey = `setup:${selection.roomInstanceId}:${selection.featureId}:${template.id}`;
       const roomSuffix =

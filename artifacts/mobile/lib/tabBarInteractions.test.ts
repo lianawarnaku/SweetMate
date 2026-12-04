@@ -85,7 +85,7 @@ function fixture({ reduceMotion = true, finishAnimations = true, deferStopCallba
     if (name === "@/constants/featureAvailability") return { isLeaderboardVisible: () => false };
     if (name === "@/constants/colors") return { useTheme: () => ({}) };
     if (name === "@/hooks/useAccessibilityPreferences") return { useAccessibilityPreferences: () => ({ reduceMotion, reduceTransparency: true }) };
-    if (name === "@/hooks/useTabBarLayout") return { useTabBarLayout: () => ({ tabBarBottom: 12 }) };
+    if (name === "@/hooks/useTabBarLayout") return { useTabBarLayout: () => ({ tabBarBottom: 34, tabBarHeight: 102 }) };
     if (name === "@/components/LiquidGlass") return { GlassTabBar: "GlassTabBar" };
     if (name === "@/components/SmoothPressable") return { SmoothPressable: "SmoothPressable" };
     if (name === "@/lib/haptics") return { tapLight() {} };

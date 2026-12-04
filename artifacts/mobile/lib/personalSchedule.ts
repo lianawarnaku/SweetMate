@@ -1,5 +1,5 @@
 export interface PersonalScheduleItem {
-  id: string; user_id: string; source: "google-event" | "google-task"; resource_id: string; provider_id: string; title: string;
+  id: string; user_id: string; source: "google-event" | "google-task" | "personal-task"; resource_id: string; provider_id: string; title: string;
   starts_at: string | null; ends_at: string | null; starts_on: string | null; ends_on: string | null;
   busy: boolean; link: string | null; app_completed_at: string | null;
   override_start: string | null; override_end: string | null; period_override: "morning" | "night" | null;
@@ -28,6 +28,7 @@ export function scheduleItemsForDay(items: PersonalScheduleItem[], day: string, 
   return items.filter((item) => {
     const { start, end } = scheduleItemTimes(item);
     if (start && end) return scheduleDateKey(new Date(start), timezone) <= day && scheduleDateKey(new Date(Date.parse(end) - 1), timezone) >= day;
+    if (item.source === "personal-task") return start ? scheduleDateKey(new Date(start),timezone) === day : item.starts_on === null || item.starts_on === day;
     if (item.source === "google-task") return item.starts_on === null || item.starts_on === day;
     return item.starts_on !== null && item.starts_on <= day && item.ends_on !== null && item.ends_on > day;
   });
@@ -43,6 +44,7 @@ export function scheduleItemPeriod(item: PersonalScheduleItem, timezone: string,
 }
 export function scheduleTimeLabel(item: PersonalScheduleItem, timezone: string) {
   const { start, end } = scheduleItemTimes(item);
+  if (item.source === "personal-task") return start ? new Date(start).toLocaleTimeString("en-US",{timeZone:timezone,hour:"numeric",minute:"2-digit"}) : "Any time";
   if (!start || !end) return item.source === "google-task" ? "Anytime" : "All day";
   const format = (stamp: string) => new Date(stamp).toLocaleTimeString("en-US", { timeZone: timezone, hour: "numeric", minute: "2-digit" });
   return `${format(start)} – ${format(end)}`;

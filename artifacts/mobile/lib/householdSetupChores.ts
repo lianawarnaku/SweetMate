@@ -1,3 +1,4 @@
+import { normalizeSetupRoomCount } from "./householdSetupValidation.ts";
 import type {
   ChoreCategory,
   CustomTask,
@@ -16,6 +17,7 @@ import {
 import { difficultyForPoints } from "./choreChart.ts";
 import {
   buildHouseholdTasks,
+  applyBathroomGroups,
   applyGeneratedTaskSettings,
   parseHouseholdAmenities,
 } from "./taskGenerator.ts";
@@ -36,6 +38,8 @@ export function buildHouseholdSetupChores({
   housingType,
   items,
   roomCounts = {},
+  bathroomUsers,
+  bathroomNames,
   itemDifficulties = [],
   customChores = [],
   customChoreSettings = {},
@@ -47,6 +51,8 @@ export function buildHouseholdSetupChores({
   housingType: HousingType;
   items: string[];
   roomCounts?: Partial<Record<ItemCategory, number>>;
+  bathroomUsers?: HomeProfile["bathroomUsers"];
+  bathroomNames?: HomeProfile["bathroomNames"];
   itemDifficulties?: readonly ItemDifficultyDefault[];
   customChores?: string[];
   customChoreSettings?: Record<string, SetupCustomChoreSettings>;
@@ -69,18 +75,14 @@ export function buildHouseholdSetupChores({
     )
     .map((amenity) => amenity.item);
   const amenities = selectedAmenities.flatMap((amenity) => {
-    const configuredCount = roomCounts[amenity.category];
-    const count =
-      configuredCount && Number.isFinite(configuredCount)
-        ? Math.max(1, Math.floor(configuredCount))
-        : 1;
+    const count = normalizeSetupRoomCount(roomCounts[amenity.category]);
     return Array.from({ length: count }, (_, index) => ({
       ...amenity,
       roomInstanceId: `${amenity.category}-${index + 1}`,
     }));
   });
   const generatedTasks = applyGeneratedTaskSettings(
-    buildHouseholdTasks(amenities, housingType, [], itemDifficulties),
+    applyBathroomGroups(buildHouseholdTasks(amenities, housingType, [], itemDifficulties), { roomCounts, bathroomUsers, bathroomNames }),
     { removedGeneratedKeys: [...removedGeneratedKeys], recurrenceOverrides, generatedTaskOverrides },
   );
   const customById = new Map<string, CustomTask>();

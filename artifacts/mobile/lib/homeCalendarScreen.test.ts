@@ -9,7 +9,7 @@ import * as chorePermissions from "./chorePermissions.ts";
 
 type Element = { type: any; key?: string; props: Record<string, any> };
 const children = (node: any): Element[] => !node || typeof node !== "object" || !node.props ? [] : [node, ...[node.props.children, node.props.ListHeaderComponent].flat(Infinity).flatMap(children)];
-function fixture(savedList = false, savedDismissal = false, reduceMotion = false) {
+function fixture(savedList = false, savedDismissal = false, reduceMotion = false, calendarEntries: any[] = []) {
   const slots: any[] = [], effects: any[] = [], pending: Array<() => void> = [];
   let cursor = 0;
   const storage = new Map<string, string>();
@@ -29,6 +29,7 @@ function fixture(savedList = false, savedDismissal = false, reduceMotion = false
   const passthrough = (items: any) => items;
   const empty = () => [];
   const modules: Record<string, any> = {
+    "expo-crypto":{randomUUID:()=>"personal-fixture-id"},
     react, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "Fragment" },
     "react-native": { View: "NativeView", Text: "Text", TouchableOpacity: "Button", Modal: "Modal", KeyboardAvoidingView: "Keyboard", Animated: { Value, View: "AnimatedView", timing: () => animation, spring: () => animation }, Dimensions: { get: () => ({ width: 390, height: 844 }) }, PanResponder: { create: () => ({ panHandlers: {} }) }, Platform: { OS: "ios" }, StyleSheet: { create: passthrough, absoluteFill: {}, hairlineWidth: 1 }, LayoutAnimation: { configureNext: () => {}, Presets: { easeInEaseOut: {} } } },
     "react-native-reanimated": { default: { View: "ReanimatedView", FlatList: "NativeFlatList" }, Easing: { out: passthrough, cubic: {} }, LinearTransition: motion, Keyframe: class { duration() { return motion; } }, FadeIn: motion, ReduceMotion: { System: "system" } },
@@ -56,7 +57,7 @@ function fixture(savedList = false, savedDismissal = false, reduceMotion = false
     "@/lib/choreOccurrences": { isChoreActiveOnDay, choreLocalDateKey, choreScheduledDate },
     "@/lib/choreTimezone": { householdDateKey },
     "@/lib/personalSchedule": { scheduleDateKey: (date: Date) => date.toISOString().slice(0, 10) },
-    "@/lib/calendarItems": { deriveCalendarItems: empty, groupCalendarItemsByDate: () => new Map(), localDateKey: (date: Date) => date.toISOString().slice(0, 10) },
+    "@/lib/calendarItems": { deriveCalendarItems: () => calendarEntries, groupCalendarItemsByDate: () => new Map([[choreLocalDateKey(new Date()), calendarEntries]]), localDateKey: (date: Date) => date.toISOString().slice(0, 10) },
     "@/lib/overdueDisplay": { compactOverdueItems: (items: any) => ({ visibleItems: items }) },
     "@/lib/externalTasks": { getExternalTaskDestination: async () => null },
     "@/lib/runtimeDiagnostics": { reportRuntimeError: () => {} },
@@ -142,3 +143,12 @@ async function settle() { for (let i = 0; i < 20; i++) await Promise.resolve(); 
   assert.equal(f.summary()!.props.totalCount, 0, "skipped occurrences are not completed work");
 }
 console.log("Full home screen passes calendar transitions, saved preferences, household switching and stable completed/undone progress totals.");
+
+{
+  const entries = Array.from({length: 9},(_,i)=>({id:`calendar-${i}`,title:`Scheduled chore ${i+1}`,type:'chore',date:choreLocalDateKey(new Date()),projected:true}));
+  const f=fixture(false,false,false,entries); f.render(); await settle();
+  f.all().find(node=>node.props.accessibilityLabel==='Show monthly calendar')!.props.onPress();
+  const displayed=f.all().filter(node=>node.type==='Text' && entries.some(entry=>entry.title===node.props.children));
+  assert.equal(displayed.length,9,'tapping a calendar day must display every chore beyond the former five-item limit');
+  assert(displayed.every(node=>node.props.numberOfLines===undefined),'full chore names must wrap instead of truncating');
+}

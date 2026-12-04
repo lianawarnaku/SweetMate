@@ -19,6 +19,13 @@ export function expenseMatchesFilter(expense: ExpenseBalanceFields, memberId: st
   return expense.paidBy === memberId && participantIds(expense).some((id) => expenseOutstandingCents(expense, id) > 0);
 }
 
+/** Resolution is immediate for expenses; no waiting period or timestamp is required. */
+export function expenseInHistory(expense: ExpenseBalanceFields): boolean {
+  if (expense.voidedAt || expense.settled) return true;
+  const participants = participantIds(expense);
+  return participants.length > 0 && participants.every((id) => expenseOutstandingCents(expense, id) === 0);
+}
+
 export function expensePersonalLabel(expense: ExpenseBalanceFields, memberId: string): string {
   if (expense.voidedAt) return "Voided";
   if (expense.paidBy === memberId) {

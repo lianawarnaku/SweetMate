@@ -91,12 +91,12 @@ export function DraggableListCompat<T>({
         {renderItem({ item, drag: () => setMovingIndex(index), isActive: false, getIndex: () => index })}
         {movingIndex === index && <View style={{ flexDirection: "row", gap: 8, paddingVertical: 8 }}>
           <GlassButton tone="neutral" disabled={index === 0} accessibilityLabel={`Move ${labelFor(item, index)} up`} onPress={() => move(index, index - 1)} style={{ flex: 1 }}>
-            <Text style={{ color: colors.foreground }}>Move up</Text>
+            <Text style={{ fontFamily: "Inter_400Regular", color: colors.foreground }}>Move up</Text>
           </GlassButton>
           <GlassButton tone="neutral" disabled={index === data.length - 1} accessibilityLabel={`Move ${labelFor(item, index)} down`} onPress={() => move(index, index + 1)} style={{ flex: 1 }}>
-            <Text style={{ color: colors.foreground }}>Move down</Text>
+            <Text style={{ fontFamily: "Inter_400Regular", color: colors.foreground }}>Move down</Text>
           </GlassButton>
-          <GlassButton tone="neutral" accessibilityLabel="Done reordering" onPress={() => setMovingIndex(null)}><Text style={{ color: colors.foreground }}>Done</Text></GlassButton>
+          <GlassButton tone="neutral" accessibilityLabel="Done reordering" onPress={() => setMovingIndex(null)}><Text style={{ fontFamily: "Inter_400Regular", color: colors.foreground }}>Done</Text></GlassButton>
         </View>}
       </div>}
     />;

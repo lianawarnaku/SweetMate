@@ -1,3 +1,4 @@
+import { canonicalDefinition } from "./choreIdentity.ts";
 import type { Chore } from "../context/AppContext";
 import {
   deriveCalendarItems,
@@ -132,3 +133,33 @@ assert(shoppingEvents.every(item=>item.date==='2026-11-25'), "choosing a time mu
 const roommateShoppingEvents = deriveCalendarItems({...scheduledShoppingSources,currentUserId:'b'}, new Date(2026,10,23), new Date(2026,10,29));
 assert(roommateShoppingEvents.length === shoppingEvents.length, "all members must see shared scheduled shopping, not just its creator");
 console.log('Shopping calendar date/time, optional dates, shared visibility, selected-week and legacy all-day tests passed.');
+
+// Future schedules use the shared recurrence/rotation engine without writing chores.
+const futureSources = {
+  chores: [{ ...recurring, completed: false, completedAt: undefined, scheduledDate: '2026-07-27',
+    assignmentMode: 'round-robin' as const, roundRobinParticipantIds: ['a', 'b'], roundRobinAllMembers: false }],
+  shoppingItems: [], shoppingLists: [], expenses: [], roommates: members,
+  currentUserId: 'a', householdId: 'home-a', timezone: 'America/New_York',
+};
+const beforeProjection = JSON.stringify(futureSources);
+const future = deriveCalendarItems(futureSources, new Date(2026,6,27), new Date(2026,7,31), new Date('2026-07-27T16:00:00Z'));
+assert(future.map(item=>item.date).join(',') === '2026-07-27,2026-08-10,2026-08-24', 'weekly rotation must show only this member’s turns, even while the first chore is incomplete');
+assert(future.slice(1).every(item=>item.projected && !item.completed), 'future entries must be planned and unchecked');
+assert(JSON.stringify(futureSources) === beforeProjection, 'calendar projections must not mutate saved household data');
+const memberB = deriveCalendarItems({...futureSources,currentUserId:'b'},new Date(2026,6,27),new Date(2026,7,31),new Date('2026-07-27T16:00:00Z'));
+assert(memberB.map(item=>item.date).join(',') === '2026-08-03,2026-08-17,2026-08-31', 'a series currently assigned to someone else must still project this member’s turns');
+for (const [recurrence, expected] of [['daily',7],['everyOtherDay',4],['everyThreeDays',3],['weekly',1],['biweekly',1]] as const) {
+ const events=deriveCalendarItems({...futureSources,chores:[{...futureSources.chores[0],recurring:recurrence,assignmentMode:'specific-person',assignedTo:'a'}]},new Date(2026,6,27),new Date(2026,7,2),new Date('2026-07-27T16:00:00Z'));
+ assert(events.length===expected,`${recurrence} must fill the visible week`);
+}
+const monthly=deriveCalendarItems({...futureSources,chores:[{...recurring,completed:false,completedAt:undefined,assignmentMode:'specific-person',scheduledDate:'2028-01-31',initialScheduledDate:'2028-01-31',monthlyAnchorDay:31,recurring:'monthly'}]},new Date(2028,0,31),new Date(2028,2,31),new Date('2028-01-31T16:00:00Z'));
+assert(monthly.map(item=>item.date).join(',')==='2028-01-31,2028-02-29,2028-03-31','monthly recurrence must preserve its month-end anchor across leap February');
+const stopped=deriveCalendarItems({...futureSources,chores:[{...futureSources.chores[0],excludedOccurrenceDates:['2026-08-10'],recurrenceEndsOn:'2026-08-24'}]},new Date(2026,6,27),new Date(2026,7,31),new Date('2026-07-27T16:00:00Z'));
+assert(stopped.length===1,'excluded dates and stopped recurrences must not reappear');
+const explicit=deriveCalendarItems({...futureSources,chores:[...futureSources.chores,{...nextRecurring,scheduledDate:'2026-08-03',assignedTo:'a'}]},new Date(2026,7,3),new Date(2026,7,3),new Date('2026-07-27T16:00:00Z'));
+assert(explicit.length===1 && !explicit[0].projected,'stored future assignments must override predictions without duplicates');
+console.log('Future calendar rotation, all recurrence intervals, month-end anchors, exclusions, stored overrides and read-only projection tests passed.');
+
+const definition=canonicalDefinition(futureSources.chores);
+const defined=deriveCalendarItems({...futureSources,chores:[{...futureSources.chores[0],choreDefinitionId:definition.id,choreDefinition:definition}]},new Date(2026,6,27),new Date(2026,7,31),new Date('2026-07-27T16:00:00Z'));
+assert(defined.map(item=>item.date).join(',')===future.map(item=>item.date).join(','),'definition-backed pending recurrences must project the full planned rotation too');

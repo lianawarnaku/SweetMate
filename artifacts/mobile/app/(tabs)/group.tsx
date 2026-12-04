@@ -1,3 +1,4 @@
+import { dueDateForScheduledDate } from "@/lib/choreSchedule";
 import { CompletionCelebration } from "@/components/CompletionCelebration";
 import { choreDueLabel } from "@/lib/choreDueLabel";
 import { useModalDismissal } from "@/hooks/useModalDismissal";
@@ -73,17 +74,13 @@ import {
   type ExternalTaskDestination,
 } from "@/lib/externalTasks";
 import { reportRuntimeError } from "@/lib/runtimeDiagnostics";
-import { choreLocalDateKey, isBeforeLocalCalendarDay } from "@/lib/choreOccurrences";
+import { choreLocalDateKey, isChoreOverdue } from "@/lib/choreOccurrences";
 import { choreDefinitionId } from "@/lib/choreIdentity";
 import { isArchivedIncomplete } from "@/lib/choreLifecycle";
 import { CHORE_RECURRENCE_LABELS } from "@/lib/choreSchedule";
 import { compactOverdueItems } from "@/lib/overdueDisplay";
 import { groupChoreChartWeeks, projectChoreChartSchedule, selectChoreChartWeek } from "@/lib/choreChartSchedule";
 import { householdDateKey } from "@/lib/choreTimezone";
-
-function isOverdue(dateStr: string) {
-  return isBeforeLocalCalendarDay(dateStr);
-}
 
 const formatDueDate = choreDueLabel;
 
@@ -157,6 +154,11 @@ export default function GroupChoresScreen() {
       isHost: context.isHost,
       deleteChore: context.deleteChore,
     }));
+  // Personal display order only; preserve everyone else's household order.
+  const viewerFirstRoommates = useMemo(() => [
+    ...roommates.filter(roommate => roommate.id === currentUserId),
+    ...roommates.filter(roommate => roommate.id !== currentUserId),
+  ], [roommates, currentUserId]);
   const lifecycleNow = useChoreLifecycleNow(chores, householdTimezone);
   const weekHouseholdChores = useMemo(
     () => currentHouseholdWeekChores(chores, householdId, lifecycleNow, householdTimezone),
@@ -457,11 +459,11 @@ export default function GroupChoresScreen() {
         {
           id: chore.id,
           title: chore.title,
-          dueDate: chore.dueDate,
-          scheduledDate: chore.scheduledDate ?? householdDateKey(new Date(chore.dueDate), householdTimezone),
+          dueDate: chore.plannedDate ? dueDateForScheduledDate(chore.plannedDate,chore.dueDate,householdTimezone) : chore.dueDate,
+          scheduledDate: chore.plannedDate ?? chore.scheduledDate ?? householdDateKey(new Date(chore.dueDate), householdTimezone),
           category: chore.category,
           description: chore.description,
-          recurrence: chore.recurring,
+          recurrence: chore.weeklyWindowEnd ? undefined : chore.recurring,
           assignedToName: assignedRoommate?.name ?? "Roommate",
           points: chore.points,
           includePoints: pointsEnabled,
@@ -557,8 +559,8 @@ export default function GroupChoresScreen() {
       else choresByRoommate.set(chore.assignedTo, [chore]);
     });
     const sectionMembers = choresByRoommate.has("")
-      ? [...roommates, { id: "", name: "Needs assignment", color: colors.primary, weeklyPoints: 0, avatarUri: undefined }]
-      : roommates;
+      ? [...viewerFirstRoommates, { id: "", name: "Needs assignment", color: colors.primary, weeklyPoints: 0, avatarUri: undefined }]
+      : viewerFirstRoommates;
     const sections = sectionMembers.map((roommate) => ({
       roommate,
       // Keep occurrence identity and position stable when completion changes;
@@ -570,7 +572,7 @@ export default function GroupChoresScreen() {
     return choreView === "archived"
       ? sections.filter((section) => section.chores.length > 0)
       : sections;
-  }, [choreView, colors.primary, displayedHouseholdChores, roommates]);
+  }, [choreView, colors.primary, displayedHouseholdChores, viewerFirstRoommates]);
 
   const handleNudge = (
     roommateId: string,
@@ -666,7 +668,7 @@ export default function GroupChoresScreen() {
             onToggle={toggleRoommates}
           />
           {roommatesExpanded && <View style={styles.roommatesGrid}>
-            {roommates.map((rm) => {
+            {viewerFirstRoommates.map((rm) => {
               const status = roommateStatuses[rm.id] ?? "home";
               const scheduleBusy = personalSchedule.activity.find((entry) => entry.member_id === rm.id);
               const emoji =
@@ -922,7 +924,7 @@ export default function GroupChoresScreen() {
               const visibleLimit = visibleChoreLimits[roommate.id] ?? 8;
               const overdueDisplay = compactOverdueItems(rc, {
                 expanded: choreView === "archived" || expandedOverdueSections.has(roommate.id),
-                isOverdue: (chore) => !chore.completed && isOverdue(chore.dueDate),
+                isOverdue: (chore) => isChoreOverdue(chore, lifecycleNow, householdTimezone),
                 keyForRepeatedItem: (chore) => chore.recurring
                   ? choreDefinitionId(chore)
                   : chore.id,
@@ -1083,7 +1085,7 @@ export default function GroupChoresScreen() {
                       ) : null}
                       {visibleChores.map((chore, index) => {
                         const overdue =
-                          !chore.completed && isOverdue(chore.dueDate);
+                          isChoreOverdue(chore, lifecycleNow, householdTimezone);
                         const isPickedUp = pickedUpChores.has(chore.id);
                         return (
                           <CompletionMotion
@@ -1149,7 +1151,7 @@ export default function GroupChoresScreen() {
                                 },
                               ]}
                             >
-                              {chore.skippedAt ? "Skipped · " : ""}{formatDueDate(chore.dueDate)}
+                              {chore.skippedAt ? "Skipped · " : ""}{chore.weeklyWindowEnd ? `Planned ${chore.plannedDate} · Complete by ${chore.weeklyWindowEnd}` : formatDueDate(chore.dueDate, lifecycleNow, householdTimezone, chore.scheduledDate)}
                               {chore.recurring ? ` · ${CHORE_RECURRENCE_LABELS[chore.recurring]}` : ""}
                               {chore.assignmentMode === "round-robin" ? " · Round Robin" : ""}
                             </Text>

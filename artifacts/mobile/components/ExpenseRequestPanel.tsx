@@ -15,6 +15,7 @@ export type ExpenseRequestItem = {
   createdAt: string;
 };
 const actionLabels: Record<string, string> = {
+  net_settle: "Net settlement", net_undo: "Net settlement correction",
   create: "New expense", update: "Expense edit", repay: "Repayment record", undo_repay: "Repayment correction",
   settle: "Entire IOU settlement", reopen: "Reopen IOU", delete: "Void expense", restore: "Restore expense",
 };

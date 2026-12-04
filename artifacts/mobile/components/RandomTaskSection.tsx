@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import * as Crypto from "expo-crypto";
@@ -19,7 +19,8 @@ const MODES: { value: RandomTaskMode; title: string; detail: string; icon: "cloc
   { value: "random", title: "Randomly assign", detail: "Choose someone from the household at random now.", icon: "shuffle" },
 ];
 
-export function RandomTaskSection({ tasks, roommates, chores, currentUserId, timezone, ready, loading, error, now, onRefresh, onCreate, onClaim, onOpenChore }: {
+export function RandomTaskSection({ tasks, roommates, chores, currentUserId, timezone, ready, loading, error, now, onRefresh, onCreate, onClaim, onOpenChore, openCreateToken, composerOnly = false }: {
+  openCreateToken?: string; composerOnly?: boolean;
   tasks: RandomTask[]; roommates: Roommate[]; chores: Chore[]; currentUserId: string; timezone: string;
   ready: boolean; loading: boolean; error: string | null; now: number;
   onRefresh: () => Promise<unknown>; onCreate: (input: RandomTaskInput) => Promise<void>;
@@ -35,6 +36,7 @@ export function RandomTaskSection({ tasks, roommates, chores, currentUserId, tim
   const [claimError, setClaimError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const busy = useRef(false);
+  useEffect(()=>{if(openCreateToken){setDraft({id:Crypto.randomUUID(),title:"",mode:"up-for-grabs"});setFormError(null);}},[openCreateToken]);
   const sorted = unclaimedRandomTasks(tasks);
   const visibleTasks = showAll ? sorted : sorted.slice(0, 6);
   const close = () => { if (!busy.current) { setDraft(null); setFormError(null); } };
@@ -57,7 +59,8 @@ export function RandomTaskSection({ tasks, roommates, chores, currentUserId, tim
     catch (failure) { setClaimError(failure && typeof failure === "object" && "message" in failure ? String(failure.message) : "This task could not be claimed. Try again."); hapticError(); }
     finally { busy.current = false; setClaiming(null); }
   };
-  return <View style={styles.section}>
+  return <View style={composerOnly ? undefined : styles.section}>
+    {!composerOnly && <>
     <View style={styles.header}>
       <Feather name="shuffle" size={17} color={colors.mutedForeground} />
       <Text accessibilityRole="header" style={[styles.heading, { color: colors.foreground }]}>Random Task</Text>
@@ -104,6 +107,7 @@ export function RandomTaskSection({ tasks, roommates, chores, currentUserId, tim
       <Text accessibilityRole="alert" style={[styles.meta, { color: colors.destructive }]}>{claimError || error}</Text>
       {error && <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={() => { void onRefresh().catch(() => {}); }} style={styles.more}><Text style={[styles.meta, { color: colors.foreground, textDecorationLine: "underline" }]}>Try again</Text></TouchableOpacity>}
     </View>}
+    </>}
     <Modal visible={draft !== null} transparent animationType={reduceMotion ? "none" : "fade"} onRequestClose={close}>
       <KeyboardAvoidingView behavior={KEYBOARD_BEHAVIOR} style={[styles.overlay, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
         <GlassModalBackdrop onPress={close} accessibilityLabel="Cancel random task" />
@@ -130,11 +134,12 @@ export function RandomTaskSection({ tasks, roommates, chores, currentUserId, tim
               })}
             </View>
             <Text style={[styles.meta, { color: colors.mutedForeground }]}>Everyone in your household, including you, can be selected. Tasks are due 24 hours after they’re claimed or assigned.</Text>
+            {!ready && <Text style={[styles.meta,{color:colors.mutedForeground}]}>Random tasks are loading. Close and try again if this continues.</Text>}
             {formError && <Text accessibilityRole="alert" style={[styles.meta, { color: colors.destructive }]}>{formError}</Text>}
           </ScrollView>
           <View style={styles.actions}>
             <GlassButton tone="neutral" disabled={saving} onPress={close} style={styles.action}><Text style={[styles.buttonText, { color: colors.foreground }]}>Cancel</Text></GlassButton>
-            <GlassButton disabled={saving || !draft?.title.trim()} onPress={() => void create()} accessibilityState={{ busy: saving }} style={styles.action}>
+            <GlassButton disabled={saving || !ready || !draft?.title.trim()} onPress={() => void create()} accessibilityState={{ busy: saving }} style={styles.action}>
               {saving ? <ActivityIndicator color={colors.actionForeground} /> : <Text style={[styles.buttonText, { color: colors.actionForeground }]}>Add task</Text>}
             </GlassButton>
           </View>

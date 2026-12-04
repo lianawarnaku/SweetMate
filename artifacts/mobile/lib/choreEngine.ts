@@ -35,7 +35,7 @@ export type ChoreEnginePayload = Pick<
 type AssignmentConstraints = Pick<
   ChoreEngineOptions,
   "pinnedAssignments" | "excludedAssignments"
->;
+> & { generatedTasks?: GeneratedTask[] };
 
 interface WorkUnit {
   key: string;
@@ -77,8 +77,11 @@ export function eligibleMemberIdsForTask(
   if (!Array.isArray(exclusions) || exclusions.some((memberId) => typeof memberId !== "string")) {
     throw new Error(`Invalid excluded members for task ${taskId}.`);
   }
+  const allowed = options.generatedTasks?.find(task => task.id === taskId)?.eligibleMemberIds;
+  if (allowed !== undefined && (!Array.isArray(allowed) || allowed.some(id => typeof id !== "string")))
+    throw new Error(`Invalid bathroom users for task ${taskId}.`);
   const eligible = members
-    .filter((member) => (!pinnedId || member.id === pinnedId) && !exclusions.includes(member.id))
+    .filter((member) => (!allowed || allowed.includes(member.id)) && (!pinnedId || member.id === pinnedId) && !exclusions.includes(member.id))
     .map((member) => member.id);
   if (!eligible.length) throw new Error(`No eligible member can be assigned task ${taskId}.`);
   return eligible;
@@ -103,7 +106,7 @@ function buildWorkUnits(
 ): WorkUnit[] {
   const grouped = new Map<string, GeneratedTask[]>();
   const eligibility = new Map(tasks.map((task) => [
-    task.id, eligibleMemberIdsForTask(task.id, members, options),
+    task.id, eligibleMemberIdsForTask(task.id, members, { ...options, generatedTasks: tasks }),
   ]));
   for (const task of tasks) {
     const key = task.keepTogetherGroup ? `group:${task.keepTogetherGroup}` : `task:${task.id}`;

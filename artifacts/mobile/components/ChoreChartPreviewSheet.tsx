@@ -1,9 +1,11 @@
+import type { ChoreDayPreference } from "@/lib/choreDayPlanning";
 import React, { useState } from "react";
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ChoreChartApprovalSuccess } from "@/components/ChoreChartApprovalSuccess";
 import { ChartApprovalStatus } from "@/components/ChartApprovalStatus";
+import { WhyThisSplit } from "@/components/WhyThisSplit";
 import { ChoreChartPreview } from "@/components/ChoreChartPreview";
 import { GlassActionBar } from "@/components/GlassActionBar";
 import { GlassButton } from "@/components/GlassButton";
@@ -12,7 +14,8 @@ import type { ChartApproval, Chore, ProposedChart, Roommate } from "@/context/Ap
 import { useTheme } from "@/constants/colors";
 import { useAccessibilityPreferences } from "@/hooks/useAccessibilityPreferences";
 
-export function ChoreChartPreviewSheet({ visible, payload, members, chores, now, householdId, timezone, chartId, approvals, currentUserId, approved, sendForApproval = false, sent = false, approvalSuccess = false, busy, blocked, notice, error, onApprove, onBack, onSuccessComplete }: {
+export function ChoreChartPreviewSheet({ visible, payload, members, chores, now, householdId, timezone, chartId, approvals, currentUserId, approved, sendForApproval = false, sent = false, approvalSuccess = false, busy, blocked, notice, error, onApprove, onBack, onSuccessComplete, onReviewPreferences, dayPreferences }: {
+  dayPreferences?: readonly ChoreDayPreference[];
   visible: boolean;
   payload: ProposedChart["payload"] | null;
   members: Roommate[];
@@ -32,6 +35,7 @@ export function ChoreChartPreviewSheet({ visible, payload, members, chores, now,
   blocked: boolean;
   notice: string;
   error: string | null;
+  onReviewPreferences?: () => void;
   onApprove: () => void;
   onBack: () => void;
 }) {
@@ -51,7 +55,8 @@ export function ChoreChartPreviewSheet({ visible, payload, members, chores, now,
           <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: actionHeight + 24 }]} showsVerticalScrollIndicator>
             <ChartApprovalStatus chartId={chartId} members={members} approvals={approvals} currentUserId={currentUserId} />
             <Text style={[styles.meta, { color: colors.mutedForeground }]}>{notice}</Text>
-            {payload && <ChoreChartPreview embedded payload={payload} members={members} chores={chores} now={now} householdId={householdId} timezone={timezone} />}
+            {payload && <WhyThisSplit payload={payload} members={members} chores={chores} now={now} householdId={householdId} timezone={timezone} dayPreferences={dayPreferences} onReviewPreferences={onReviewPreferences} />}
+            {payload && <ChoreChartPreview embedded payload={payload} members={members} chores={chores} now={now} householdId={householdId} timezone={timezone} dayPreferences={dayPreferences} />}
           </ScrollView>
           <GlassActionBar onLayout={({ nativeEvent }) => setActionHeight(nativeEvent.layout.height)} style={[styles.actionBar, { bottom: Math.max(insets.bottom, 16), left: Math.max(insets.left, 20), right: Math.max(insets.right, 20) }]} >
           {error && <Text accessibilityRole="alert" style={[styles.meta, { color: colors.destructive }]}>{error}</Text>}

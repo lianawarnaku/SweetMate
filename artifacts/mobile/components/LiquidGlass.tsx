@@ -66,12 +66,12 @@ export function GlassSurface({ children, style, variant = "regular", material = 
     return <View {...props} style={surfaceStyle}>{children}</View>;
   }
 
-  const subtleIosTabTint = navigationTint && Platform.OS === "ios" && !reduceTransparency;
+  const translucentNavigation = navigationTint && !reduceTransparency;
 
   if (nativeGlass) {
     return (
-      <GlassView {...props} colorScheme={colors.mode} glassEffectStyle="regular" isInteractive={interactive} tintColor={subtleIosTabTint
-        ? colors.mode === "dark" ? "rgba(36,36,40,0.90)" : "rgba(232,232,237,0.90)"
+      <GlassView {...props} colorScheme={colors.mode} glassEffectStyle="regular" isInteractive={interactive} tintColor={translucentNavigation
+        ? colors.mode === "dark" ? "rgba(36,36,40,0.22)" : "rgba(232,232,237,0.28)"
         : colors.mode === "dark" ? "#242428" : "#E8E8ED"} style={surfaceStyle}>
         {children}
       </GlassView>
@@ -82,8 +82,8 @@ export function GlassSurface({ children, style, variant = "regular", material = 
   const opaqueFallback = reduceTransparency || Platform.OS === "android";
   const fill = opaqueFallback
     ? isSheet ? opaqueFill : colors.controlSurfaceOpaque
-    : subtleIosTabTint
-      ? colors.mode === "dark" ? "rgba(30,30,33,0.70)" : "rgba(255,255,255,0.78)"
+    : translucentNavigation
+      ? colors.mode === "dark" ? "rgba(70,70,78,0.20)" : "rgba(255,255,255,0.28)"
       : baseColor;
   return (
     <View {...props} style={surfaceStyle}>

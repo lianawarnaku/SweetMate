@@ -1,3 +1,4 @@
+import { usePrivatePersonalTasks } from "@/hooks/usePrivatePersonalTasks";
 import { saveFeedback, saveRequest } from "@/lib/saveFeedback";
 import { fetchAllRows } from "@/lib/pagination";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -21,6 +22,7 @@ export async function googleScheduleRequest(path: string, body?: unknown) {
   return value;
 }
 export function usePersonalSchedule(userId: string | null, householdId: string | null, showActivity: boolean) {
+  const nativeTasks=usePrivatePersonalTasks(userId);
   const [state, setState] = useState<{ userId: string; householdId: string | null; prefs: SchedulePreferences | null; items: PersonalScheduleItem[]; shareBusy: boolean } | null>(null);
   const [busyState, setBusyState] = useState<{ userId: string; householdId: string; rows: BusyActivity[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -123,6 +125,7 @@ export function usePersonalSchedule(userId: string | null, householdId: string |
   }, [householdId, scope, refresh]);
   const updateTask = useCallback(async (id: string, update: TaskScheduleUpdate): Promise<void> => {
     if (current.current !== scope) throw Object.assign(new Error("The schedule account changed."), { name: "AbortError" });
+    if (id.startsWith("personal:")) { if(typeof update.completed!=="boolean")throw new Error("Edit this personal task using its time picker.");await nativeTasks.complete(id,update.completed);return; }
     if (typeof update.completed === "boolean" && Object.keys(update).every(key => key === "completed")) {
       const snapshot = stateRef.current;
       const item = snapshot?.userId === userId && snapshot.householdId === householdId ? snapshot.items.find(item => item.id === id) : null;
@@ -136,9 +139,9 @@ export function usePersonalSchedule(userId: string | null, householdId: string |
       task_period: update.period ?? null, time_start: update.start ?? null, time_end: update.end ?? null, clear_time: update.clearTime ?? false });
     if (error) throw error;
     await refresh();
-  }, [refresh, userId, householdId, scope]);
+  }, [refresh, userId, householdId, scope, nativeTasks.complete]);
   const sources = useCallback(async (): Promise<ScheduleSources> => googleScheduleRequest("sources"), []);
-  return { userId, saveScope: scope, items: inScope ? state!.items : EMPTY, prefs: inScope ? state!.prefs : null,
+  return { userId, saveScope: scope, items: [...(inScope ? state!.items : EMPTY),...nativeTasks.items], personalTasks: nativeTasks, prefs: inScope ? state!.prefs : null,
     configured: inScope && state!.prefs !== null,
     sharing: state?.userId === userId && state.householdId === householdId ? state.shareBusy : false,
     activity: showActivity && busyState?.householdId === householdId && busyState?.userId === userId ? busyState.rows : [],

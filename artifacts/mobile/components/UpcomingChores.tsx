@@ -1,3 +1,4 @@
+import { dueDateForScheduledDate } from "@/lib/choreSchedule";
 import React, { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
@@ -7,8 +8,9 @@ import { useTheme } from "@/constants/colors";
 import type { Chore, Roommate } from "@/context/AppContext";
 import { upcomingChoreDueLabel } from "@/lib/upcomingChores";
 
-export function UpcomingChores({ chores, roommates, timezone, showAssignee = true }: {
+export function UpcomingChores({ chores, roommates, timezone, onOpenChore, showAssignee = true }: {
   chores: Chore[];
+  onOpenChore?: (chore: Chore) => void;
   roommates: Roommate[];
   timezone: string;
   showAssignee?: boolean;
@@ -34,8 +36,8 @@ export function UpcomingChores({ chores, roommates, timezone, showAssignee = tru
       {chores.slice(0, visibleLimit).map((chore) => {
         const member = roommates.find((roommate) => roommate.id === chore.assignedTo);
         const owner = member?.name ?? "Needs assignment";
-        const due = upcomingChoreDueLabel(chore.dueDate, timezone);
-        return <View key={chore.id} accessible accessibilityRole="text" accessibilityLabel={`${chore.title}. Assigned to ${owner}. Due ${due.date} at ${due.time}, household time.`} style={[styles.row, { borderBottomColor: colors.border }]}>
+        const due = upcomingChoreDueLabel(chore.plannedDate ? dueDateForScheduledDate(chore.plannedDate,chore.dueDate,timezone) : chore.dueDate, timezone);
+        return <TouchableOpacity key={chore.id} onPress={()=>onOpenChore?.(chore)} accessible accessibilityRole={onOpenChore ? "button" : "text"} accessibilityLabel={`${chore.title}. Assigned to ${owner}. ${chore.weeklyWindowEnd ? "Planned" : "Due"} ${due.date} at ${due.time}, household time.${chore.weeklyWindowEnd ? ` Complete by ${chore.weeklyWindowEnd}.` : ""}`} style={[styles.row, { borderBottomColor: colors.border }]}>
           <Text style={[styles.title, { color: colors.foreground }]}>{chore.title}</Text>
           <View style={[styles.details, !showAssignee && { justifyContent: "flex-end" }]}>
             {showAssignee && <View style={styles.owner}>
@@ -44,10 +46,10 @@ export function UpcomingChores({ chores, roommates, timezone, showAssignee = tru
             </View>}
             <View style={styles.due}>
               <Text style={[styles.date, { color: colors.foreground }]}>{due.date}</Text>
-              <Text style={[styles.time, { color: colors.mutedForeground }]}>{due.time}</Text>
+              <Text style={[styles.time, { color: colors.mutedForeground }]}>{chore.weeklyWindowEnd ? `Planned · Complete by ${chore.weeklyWindowEnd}` : due.time}</Text>
             </View>
           </View>
-        </View>;
+        </TouchableOpacity>;
       })}
       {visibleLimit < chores.length && <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Show more upcoming chores, ${chores.length - visibleLimit} remaining`} onPress={() => setVisibleLimit((current) => current + 20)} style={styles.showMore}>
         <Text style={[styles.moreText, { color: colors.mutedForeground }]}>Show more ({chores.length - visibleLimit} remaining)</Text>
@@ -65,9 +67,9 @@ const styles = StyleSheet.create({
   details: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 },
   owner: { flexDirection: "row", flexShrink: 1, alignItems: "center", gap: 7, maxWidth: "100%" },
   ownerName: { flexShrink: 1, fontFamily: "Inter_500Medium", fontSize: 13 },
-  due: { alignItems: "flex-end", maxWidth: "100%", gap: 2 },
-  date: { fontFamily: "Inter_500Medium", fontSize: 13, lineHeight: 18 },
-  time: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 18 },
+  due: { marginLeft: "auto", alignItems: "flex-end", maxWidth: "100%", gap: 2 },
+  date: { textAlign: "right", fontFamily: "Inter_500Medium", fontSize: 13, lineHeight: 18 },
+  time: { textAlign: "right", fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 18 },
   showMore: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   moreText: { fontFamily: "Inter_500Medium", fontSize: 13, textDecorationLine: "underline" },
 });

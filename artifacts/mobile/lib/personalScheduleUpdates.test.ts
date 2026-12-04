@@ -39,6 +39,7 @@ function fixture() {
     return builder;
   };
   const modules: Record<string, any> = {
+    "@/hooks/usePrivatePersonalTasks":{usePrivatePersonalTasks:()=>({items:[],rows:[],complete:async()=>{},error:null,ready:true})},
     react, "react-native": { AppState: {}, Platform: { OS: "ios" } },
     "@/lib/scheduleCompletionQueue": { ScheduleCompletionQueue },
     "@/lib/pagination": { fetchAllRows },

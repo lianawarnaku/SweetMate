@@ -342,7 +342,7 @@ export function materializeApprovedChart({
         ? "specific-person"
         : "round-robin",
       roundRobinParticipantIds: participants,
-      roundRobinAllMembers: !payload.pinnedAssignments?.[task.id],
+      roundRobinAllMembers: !payload.pinnedAssignments?.[task.id] && task.eligibleMemberIds === undefined,
       roundRobinCursor: participants.indexOf(assignee),
       excludedParticipantIds: payload.excludedAssignments?.[task.id] ?? [],
       dueDate,

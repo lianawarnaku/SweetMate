@@ -216,3 +216,35 @@ console.log("Integrity rejections retain original operation IDs/payloads without
   await assert.rejects(queue.archiveRejected("archive-user:other-home", ["archive-2"]), /account changed/);
 }
 console.log("Rejected-attempt archival preserves payloads, other households, disk-failure safety and stale-review protection");
+
+// Repeated automatic snapshot/claim pairs must remain bounded when offline.
+// Distinct user actions and A -> B -> A snapshots retain their original order.
+{
+  const disk = new Map<string,string>();let sequence = 0;
+  const queue = new DurableOperations({userId:"storm",makeId:()=>`storm-${++sequence}`,
+    storage:{getItem:async k=>disk.get(k)??null,setItem:async(k,v)=>{disk.set(k,v);}},
+    changed:()=>{},send:async()=>{throw Error("offline");}});
+  const snapshot = (value: number): OperationRequest => ({...request(),name:"household_states",body:{household_id:"home",state:{value}}});
+  const claim: OperationRequest = {...request(),name:"recurring_chore_occurrence_keys",body:[{household_id:"home",recurrence_series_id:"daily",scheduled_date:"2026-12-03"}]};
+  for(let i=0;i<300;i++){await queue.prepare(snapshot(1),"storm:home");await queue.prepare(claim,"storm:home");}
+  assert.equal(queue.pending.length,2,"600 repeated renders must retain only their two original pending receipts");
+  assert.equal(queue.pending[0].id,"storm-1");
+  await queue.prepare(snapshot(2),"storm:home");await queue.prepare(snapshot(1),"storm:home");
+  assert.equal(queue.pending.length,4,"different snapshot intentions cannot be merged");
+  await queue.prepare(request(true),"storm:home");await queue.prepare(request(false),"storm:home");await queue.prepare(request(true),"storm:home");
+  assert.equal(queue.pending.length,7,"complete, undo and complete remain distinct actions");
+  await queue.prepare({...request(),name:"batch",rpc:true,body:[]},"storm:home");
+  await queue.prepare(snapshot(1),"storm:home");
+  assert.equal(queue.pending.length,9,"RPCs are ordering barriers, even for matching snapshots");
+}
+console.log("Repeated snapshot/claim storms stay bounded without dropping chore toggles or reordering changed state.");
+
+{
+ const disk=new Map<string,string>();let count=0;
+ const queue=new DurableOperations({userId:"ordered",makeId:()=>`ordered-${++count}`,storage:{getItem:async k=>disk.get(k)??null,setItem:async(k,v)=>{disk.set(k,v);}},changed:()=>{},send:async()=>{throw Error("offline");}});
+ const first={...request(),name:"household_states",body:{household_id:"home",state:{homeProfile:{a:1,b:2},roommates:[]}}};
+ const second={...first,body:{state:{roommates:[],homeProfile:{b:2,a:1}},household_id:"home"}};
+ await queue.prepare(first,"ordered:home");await queue.prepare(second,"ordered:home");
+ assert.equal(queue.pending.length,1,"equivalent JSON object order reuses the exact original operation ID and payload");
+ assert.deepEqual(queue.pending[0].request,first);queue.dispose();
+}

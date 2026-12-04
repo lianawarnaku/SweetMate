@@ -54,10 +54,18 @@ const EDGE_MUTATIONS = [
   "calendar/add-chore",
   "calendar/disconnect",
 ];
+// Day changes require current server membership/week checks and an acknowledged
+// response. They are idempotent and retried explicitly, never replayed offline
+// into a later weekly window.
+// Private task writes require an acknowledged, owner-only revision check; retries reuse the task ID.
+// Reminder preferences and snoozes require server acknowledgement; never replay stale snoozes.
 const BYPASS_RPCS = [
+  "get_outstanding_reminders", "set_outstanding_reminders", "snooze_outstanding_reminder",
+  "mutate_private_personal_task",
+  "save_chore_day_preferences", "move_chore_planned_day",
   "get_expense_guests", "ensure_expense_guest",
   "initialize_notification_preferences", "acknowledge_received_nudge", "record_notification_permission", "get_notification_preferences", "set_notification_preferences", "get_household_notification_status", "send_expense_nudge",
-  "mutate_expense",
+  "mutate_expense", "mutate_expense_net",
   "register_push_device",
   "unregister_push_device",
   "get_household_chart_review",
@@ -215,7 +223,9 @@ export function createDurableMutationFetch(options: {
       tickets.set(key, ticket);
       if (reviewable) reviewSignatures.set(key, reviewSignature);
       else reviewSignatures.delete(key);
-      if (!saving || rejected) saveFeedback.finish(ticket, true);
+      // Being queued is not a failed save. Only an observed failed attempt
+      // (or a server rejection) should display a warning.
+      if (rejected || (!saving && group.operations.some(op => op.lastAttemptFailed))) saveFeedback.finish(ticket, true);
     }
   };
   saveFeedback.subscribe(() => {
@@ -263,7 +273,10 @@ export function createDurableMutationFetch(options: {
           coldIds = new Set(next.map((op) => op.id));
         }
         const newlyConflicted = next.some(op => op.conflict && !knownConflicts.has(op.id));
-        const peerDrained = operations.some(op => !op.rejected && !next.some(entry => entry.id === op.id));
+        // Only startup-fenced writes need a full household reload after a peer
+        // confirms them. Reloading on every live acknowledgement makes multiple
+        // tabs rehydrate and enqueue snapshots back and forth indefinitely.
+        const peerDrained = operations.some(op => coldIds.has(op.id) && !op.rejected && !next.some(entry => entry.id === op.id));
         next.filter(op => op.conflict).forEach(op => knownConflicts.add(op.id));
         operations = next;
         saving = active;

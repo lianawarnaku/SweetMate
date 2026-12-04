@@ -37,7 +37,7 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
   const hiddenTabs = useAppContextSelector((context) => context.hiddenTabs);
   const setTabHidden = useAppContextSelector((context) => context.setTabHidden);
   const { showPopup } = useAppPopup();
-  const { tabBarBottom } = useTabBarLayout();
+  const { tabBarBottom, tabBarHeight } = useTabBarLayout();
   // Expo Router auto-registers every route file, even when its Tabs.Screen
   // configuration is conditionally omitted. Remove the route from the array
   // we actually render so it creates neither a button nor a flex slot.
@@ -341,7 +341,8 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
       style={[
         styles.tabBarShell,
         {
-          bottom: tabBarBottom,
+          height: tabBarHeight,
+          paddingBottom: tabBarBottom,
           borderColor: colors.glassRim,
           shadowColor: "#000000",
         },
@@ -365,7 +366,7 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
                 style={[
                   styles.selectionBubble,
                   {
-                    backgroundColor: colors.action,
+                    backgroundColor: colors.primary,
                     transform: [
                       { scaleX: bubbleActivity.interpolate({ inputRange: [0, 1], outputRange: [0.84, 1], extrapolate: "clamp" }) },
                       { scaleY: bubbleActivity.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1], extrapolate: "clamp" }) },
@@ -393,7 +394,7 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
         {visibleRoutes.map((route) => {
           const { options } = descriptors[route.key];
           const focused = focusedRouteKey === route.key;
-          const color = focused ? colors.actionForeground : colors.mutedForeground;
+          const color = focused ? colors.foreground : colors.mutedForeground;
           const label =
             typeof options.tabBarLabel === "string"
               ? options.tabBarLabel
@@ -464,6 +465,7 @@ export default function TabLayout() {
       tabBar={(props) => <ScrollableTabBar {...props} />}
       detachInactiveScreens={false}
       screenOptions={{
+        tabBarPosition: "bottom",
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.mutedForeground,
         headerShown: false,
@@ -540,11 +542,10 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   webFrost: { backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)" } as ViewStyle,
   tabBarShell: {
-    position: "absolute",
-    left: 14,
-    right: 14,
-    height: 68,
-    borderRadius: 28,
+    width: "100%",
+    borderRadius: 0,
+    borderWidth: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
     elevation: 12,
     shadowOffset: { width: 0, height: 8 },
@@ -561,17 +562,18 @@ const styles = StyleSheet.create({
   selectionFrame: {
     position: "absolute",
     left: 0,
-    top: 6,
-    height: 54,
+    bottom: 0,
+    height: 3,
+    alignItems: "center",
   },
-  selectionBubble: { flex: 1, borderRadius: 21 },
+  selectionBubble: { height: 3, width: "60%", maxWidth: 72, borderRadius: 1 },
   selectionGestureTarget: {
     position: "absolute",
     zIndex: 3,
     left: 0,
     top: 6,
     height: 54,
-    borderRadius: 21,
+    borderRadius: 0,
   },
   tabItemSlot: { flex: 1, height: 54 },
   tabItem: {
@@ -579,7 +581,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: 54,
-    borderRadius: 21,
+    borderRadius: 0,
     alignItems: "center",
     justifyContent: "center",
     gap: 2,

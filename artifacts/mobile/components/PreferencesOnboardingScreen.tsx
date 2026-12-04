@@ -131,6 +131,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
   },
-  continueText: { color: "#fff", fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 17 },
+  continueText: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 17 },
   completion: { marginTop: 16 },
 });

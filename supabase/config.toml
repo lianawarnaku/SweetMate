@@ -431,3 +431,6 @@ verify_jwt = false
 
 [functions.google-schedule]
 verify_jwt = false
+
+[functions.outstanding-reminders]
+verify_jwt = false

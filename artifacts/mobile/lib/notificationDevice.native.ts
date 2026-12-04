@@ -60,3 +60,15 @@ export async function openNotificationSettings() {
 export function refreshNotificationRegistration() {
   for (const fn of listeners) fn();
 }
+
+/** Optional automatic reminders must not enable housemate nudges as a side effect. */
+export async function requestSweetMateNotifications(): Promise<boolean> {
+ if(Platform.OS!=='ios'||!Device.isDevice)return false;
+ let permission=await Notifications.getPermissionsAsync();
+ if(!permission.granted&&permission.ios?.status!==Notifications.IosAuthorizationStatus.PROVISIONAL){
+  if(!permission.canAskAgain){await Linking.openSettings();return false;}
+  permission=await Notifications.requestPermissionsAsync({ios:{allowAlert:true,allowSound:true,allowBadge:true}});
+ }
+ await checkNotificationPermission();
+ return permission.granted||permission.ios?.status===Notifications.IosAuthorizationStatus.PROVISIONAL;
+}

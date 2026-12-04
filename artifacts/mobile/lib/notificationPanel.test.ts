@@ -27,7 +27,7 @@ const heading=nodes(tree).find(n=>n.props?.accessibilityLabel==="Notifications")
 assert.equal(writes.length,0,"opening notifications never changes existing choices");
 const toggles=nodes(tree).filter(n=>n.type==="Switch");assert.equal(toggles.length,1);assert.equal(toggles[0].props.accessibilityLabel,"Allow nudge notifications");
 assert(!/Quiet hours|Housemate nudge alerts|Chore nudges|Expense nudges/.test(text(tree)));
-assert.match(text(tree),/No automatic reminders/);
+assert.match(text(tree),/Get a phone alert when a housemate nudges you/);
 toggles[0].props.onValueChange(false);for(let i=0;i<6;i++)await Promise.resolve();assert.equal(state.preferences.housemate_nudges,false);assert.equal(state.preferences.chores,true);assert.equal(state.preferences.expenses,true);
 state.preferences.chores=false;nodes(render()).find(n=>n.type==="Switch").props.onValueChange(true);for(let i=0;i<6;i++)await Promise.resolve();assert.equal(state.preferences.housemate_nudges,true);assert.equal(state.preferences.chores,true);assert.equal(state.preferences.expenses,true);assert.equal(state.preferences.quiet_enabled,false);
 state.permission="not_requested";nodes(render()).find(n=>n.type==="Switch").props.onValueChange(true);for(let i=0;i<6;i++)await Promise.resolve();assert.equal(permissionRequests,1,"explicit enable invokes phone permission flow");

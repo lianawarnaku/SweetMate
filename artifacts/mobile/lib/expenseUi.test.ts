@@ -81,6 +81,9 @@ function fixture() {
     detailVisible: false,
     detailConfirmation: null as Confirmation | null,
     actionError: null,
+    expenseActionScope: { current: "home:debtor" },
+    paymentFeedback: null,
+    setPaymentFeedback: (value: any) => { bindings.paymentFeedback = value; },
     expenses: [original],
     detailExp: original,
     pendingEditRef: { current: null },
@@ -156,12 +159,14 @@ for (const action of ["repay", "undo", "settle", "reopen", "void", "restore"] as
   acknowledgement.resolve(true);
   await pending;
   assert.equal(f.haptics, 1);
-  assert.equal(f.bindings.detailConfirmation, null);
+  assert.equal(f.bindings.detailConfirmation?.action, action === "repay" ? "repay" : undefined, "keep the payment form until native dismissal so the ledger never flashes");
   assert.equal(f.bindings.actionError, null);
   assert.equal(f.bindings.runningExpenseIdsRef.current.size, 0);
   assert.equal(f.bindings.runningExpenseIds.size, 0);
-  assert.equal(f.bindings.detailVisible, true, "void retains Details so Restore is immediately reachable");
+  assert.equal(f.bindings.detailVisible, action !== "repay", "payments close the sheet; correction actions retain Details");
+  assert.equal(f.bindings.paymentFeedback?.message, action === "repay" ? "Payment recorded · $15.00" : undefined, "show a small confirmation only after an acknowledged payment");
   assert.equal(f.bindings.detailExpenseId, "expense", "successful writes retain their selected record");
+  if(action === "repay"){f.callbacks.finishDetailDismiss();assert.equal(f.bindings.detailConfirmation,null);assert.equal(f.bindings.detailExpenseId,null);}
 }
 
 // Failed, unavailable, loading and already-pending operations never report success.
@@ -492,4 +497,13 @@ console.log("expense UI callback and modal-handoff state tests passed (native iP
   bindings.exports.select("owed"); assert.equal(filter, "all");
   bindings.exports.select("owe"); bindings.exports.select("owe"); assert.equal(filter, "all");
   assert.equal(scrolls, 5);
+}
+
+{
+ const f=fixture(),acknowledgement=deferred<boolean>();f.write=()=>acknowledgement.promise;
+ f.callbacks.requestExpenseAction(f.original,"repay");const pending=f.callbacks.performExpenseAction();
+ f.bindings.expenseActionScope.current="another-home:another-user";
+ acknowledgement.resolve(true);await pending;
+ assert.equal(f.bindings.detailVisible,true,"old payment cannot dismiss a new account's sheet");
+ assert.equal(f.bindings.paymentFeedback,null,"old payment cannot show success in another account");
 }

@@ -1,3 +1,4 @@
+import { isFlexibleWeeklyChore, planningWeekStart, addPlanningDays } from "./choreDayPlanning.ts";
 import type { Chore } from "../context/AppContext";
 import type { RecurringChoreDeleteScope } from "../context/AppContext";
 import { ARCHIVE_INCOMPLETE_AFTER_DAYS } from "./choreArchivePolicy.ts";
@@ -32,6 +33,21 @@ export function isBeforeLocalCalendarDay(
 
 export function choreScheduledDate(chore: Chore, timezone?: string): string {
   return chore.scheduledDate ?? (timezone ? householdDateKey(new Date(chore.dueDate), timezone) : choreLocalDateKey(chore.dueDate));
+}
+
+/** Overdue begins after the occurrence's household calendar day ends. */
+export function isChoreOverdue(
+  chore: Pick<Chore, "dueDate" | "scheduledDate" | "completed" | "skippedAt" | "recurring" | "sourceKey" | "assignmentLocked">,
+  now = new Date(),
+  timezone?: string,
+): boolean {
+  if (chore.completed || chore.skippedAt || !Number.isFinite(now.getTime())) return false;
+  const due = new Date(chore.dueDate);
+  if (!chore.scheduledDate && !Number.isFinite(due.getTime())) return false;
+  const identityDay = choreScheduledDate(chore as Chore, timezone);
+  const scheduled = isFlexibleWeeklyChore(chore as Chore) ? addPlanningDays(planningWeekStart(identityDay),6) : identityDay;
+  const today = timezone ? householdDateKey(now, timezone) : choreLocalDateKey(now);
+  return Boolean(scheduled && today && scheduled < today);
 }
 
 export function recurringMaterializationFloor(throughDay: Date, timezone?: string): string {
@@ -81,7 +97,7 @@ export function choreOccurrenceIdentity(chore: Chore): string {
 }
 
 export function isChoreActiveOnDay(chore: Chore, selectedDay: Date): boolean {
-  const scheduled = choreScheduledDate(chore);
+  const scheduled = chore.plannedDate ?? choreScheduledDate(chore);
   const selected = choreLocalDateKey(selectedDay);
   return !chore.completed && !chore.skippedAt && Boolean(scheduled && selected && scheduled <= selected);
 }

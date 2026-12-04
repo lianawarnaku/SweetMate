@@ -947,7 +947,7 @@ export default function ShoppingScreen() {
                   </Text>
                   {selected && (
                     <View style={[styles.assignSelectedCheck, { backgroundColor: r.color }]}>
-                      <Feather name="check" size={9} color="#fff" />
+                      <Feather name="check" size={9} color={colors.actionForeground} />
                     </View>
                   )}
                 </TouchableOpacity>
@@ -1052,7 +1052,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  listName: { flex: 1, fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 15 },
+  listName: { flex: 1, minWidth: 0, fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 15 },
   listCount: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 12 },
   listAddBtn: {
     width: 28,
@@ -1126,6 +1126,9 @@ const styles = StyleSheet.create({
   shopMeta: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 12, marginTop: 1 },
   inlineYou: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 12 },
   assignedPill: {
+    maxWidth: "32%",
+    minWidth: 0,
+    flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
@@ -1135,7 +1138,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   pillDot: { width: 7, height: 7, borderRadius: 4 },
-  pillText: { fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 12 },
+  pillText: { flexShrink: 1, fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 12 },
   overlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.35)",

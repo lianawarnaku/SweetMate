@@ -94,8 +94,8 @@ export function SettingsDrawer({ children }: { children: React.ReactNode }) {
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.items} showsVerticalScrollIndicator={false}>
-            {SETTINGS_DRAWER_SECTIONS.map(section => <Pressable key={section.id} accessibilityRole="button" accessibilityLabel={`Open ${section.label} settings`}
-              onPress={() => select(section.id)} style={({ pressed }) => [styles.item, { backgroundColor: pressed ? colors.muted : colors.card, borderColor: colors.border }]}>
+            {SETTINGS_DRAWER_SECTIONS.map((section, index) => <Pressable key={section.id} accessibilityRole="button" accessibilityLabel={`Open ${section.label} settings`}
+              onPress={() => select(section.id)} style={({ pressed }) => [styles.item, { backgroundColor: pressed ? colors.muted : "transparent", borderBottomColor: colors.textSecondary, borderBottomWidth: index === SETTINGS_DRAWER_SECTIONS.length - 1 ? 0 : 2 }]}>
               <Text style={[styles.label, { color: colors.foreground }]}>{section.label}</Text>
             </Pressable>)}
           </ScrollView>
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24, paddingBottom: 20 },
   title: { fontFamily: "Inter_600SemiBold", fontSize: 28, includeFontPadding: false },
   close: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
-  items: { paddingHorizontal: 20, paddingBottom: 24, gap: 12 },
-  item: { minHeight: 58, justifyContent: "center", paddingHorizontal: 18, paddingVertical: 16, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
+  items: { paddingHorizontal: 20, paddingBottom: 24 },
+  item: { minHeight: 70, justifyContent: "center", paddingHorizontal: 4, paddingVertical: 18 },
   label: { fontFamily: "Inter_400Regular", fontSize: 22, lineHeight: 28, includeFontPadding: false },
 });

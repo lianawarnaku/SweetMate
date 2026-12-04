@@ -1,3 +1,5 @@
+import { useModalDismissal } from "@/hooks/useModalDismissal";
+import { compareScheduleItems } from "@/lib/privatePersonalTasks";
 import { saveFeedback } from "@/lib/saveFeedback";
 import { SaveFeedbackNotice } from "@/components/SaveFeedbackNotice";
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -47,7 +49,8 @@ function ScheduleCheck({ item, now, pending, disabled, onPress, style }: {
   </TouchableOpacity>;
 }
 
-export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUpdateItem, saveScope = "", hasCompletedChores = false }: {
+export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUpdateItem, saveScope = "", hasCompletedChores = false, onEditPersonal }: {
+  onEditPersonal?: (id:string)=>void;
   items: PersonalScheduleItem[]; chores: Chore[]; day: string; timezone: string; saveScope?: string; hasCompletedChores?: boolean;
   renderChore: (chore: Chore) => React.ReactNode; onUpdateItem: (id: string, update: TaskScheduleUpdate) => Promise<void>;
 }) {
@@ -82,7 +85,7 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
   const selectedPending = selectedId !== null && (updatingIds.has(selectedId) || retryPendingIds.has(selectedId));
   const feedback = useCompletionFeedback(`personal-agenda:${day}:${timezone}`);
   const dayItems = scheduleItemsForDay(items, day, timezone);
-  const visible = dayItems.filter((item) => !item.app_completed_at || feedback.completingIds.has(item.id) || (showCompleted && scheduleDateKey(new Date(item.app_completed_at), timezone) === day));
+  const visible = dayItems.filter((item) => !item.app_completed_at || feedback.completingIds.has(item.id) || (showCompleted && (item.source === "personal-task" || scheduleDateKey(new Date(item.app_completed_at), timezone) === day)));
   const allDone = chores.length === 0 && visible.length === 0 && (hasCompletedChores || dayItems.some(item => Boolean(item.app_completed_at)));
   const active = visible.some((item) => scheduleItemProgress(item, now));
   useEffect(() => {
@@ -127,6 +130,7 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
     setStart(clock(item.override_start)); setEnd(clock(item.override_end));
   };
   const close = () => { if (!working.current) { setSelectedId(null); setError(null); } };
+  const modalDismissal=useModalDismissal(selectedItem!==null,close);
   const save = async () => {
     if (!selectedItem || !isTask || working.current || selectedPending) return;
     const valid = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
@@ -138,17 +142,18 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
     finally { working.current = false; setSaving(false); }
   };
   return <View>
-    {!allDone && (["morning", "night"] as const).map((part) => {
-      const dayChores = chores.filter((chore) => (chore.timeOfDay === "night" ? "night" : "morning") === part);
-      const personal = visible.filter((item) => scheduleItemPeriod(item, timezone, day) === part).sort((a, b) => {
+    {!allDone && (["anytime", "morning", "night"] as const).map((part) => {
+      const dayChores = part === "anytime" ? [] : chores.filter((chore) => (chore.timeOfDay === "night" ? "night" : "morning") === part);
+      const personal = visible.filter((item) => (item.source === "personal-task" && !scheduleItemTimes(item).start ? "anytime" : scheduleItemPeriod(item, timezone, day)) === part).sort((a, b) => {
         // Finish the jiggle before moving the newly checked row.
         const aDone = Boolean(a.app_completed_at) && !feedback.completingIds.has(a.id);
         const bDone = Boolean(b.app_completed_at) && !feedback.completingIds.has(b.id);
         if (aDone !== bDone) return aDone ? 1 : -1;
-        return (scheduleItemTimes(a).start ?? "z").localeCompare(scheduleItemTimes(b).start ?? "z") || a.title.localeCompare(b.title);
+        return compareScheduleItems(a,b);
       });
+      if(part === "anytime" && !personal.length)return null;
       return <View key={part} style={styles.period}>
-        <View style={styles.periodTitle}><Feather name={part === "morning" ? "sunrise" : "moon"} size={17} color={colors.mutedForeground} /><Text accessibilityRole="header" style={[styles.heading, { color: colors.foreground }]}>{part === "morning" ? "Day" : "Night"}</Text></View>
+        <View style={styles.periodTitle}><Feather name={part === "anytime" ? "clock" : part === "morning" ? "sunrise" : "moon"} size={17} color={colors.mutedForeground} /><Text accessibilityRole="header" style={[styles.heading, { color: colors.foreground }]}>{part === "anytime" ? "Any time" : part === "morning" ? "Day" : "Night"}</Text></View>
         {dayChores.map((chore) => <React.Fragment key={chore.id}>{renderChore(chore)}</React.Fragment>)}
         {personal.map((item) => {
           const progress = scheduleItemProgress(item, now);
@@ -159,13 +164,13 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
             <ScheduleCheck item={item} now={now} pending={updatingIds.has(item.id) || retryPendingIds.has(item.id)} disabled={saving}
               onPress={() => void update(item, { completed: !item.app_completed_at })} />
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={`View details: ${item.title}`}
-              accessibilityHint={`${timeLabel}${liveLabel ? `. ${liveLabel}` : ""}. Opens item details in SweetMate`}
+              accessibilityHint={`${timeLabel}${item.source === "personal-task" ? " · Personal" : ""}${liveLabel ? `. ${liveLabel}` : ""}. Opens item details in SweetMate`}
               disabled={saving} activeOpacity={0.75} style={styles.eventButton} onPress={() => open(item)}>
               <View style={myDayRowStyles.copy}>
                 <CompletionText completed={Boolean(item.app_completed_at)} numberOfLines={1}
                   style={[myDayRowStyles.title, { color: item.app_completed_at ? colors.mutedForeground : colors.foreground }]}>{item.title}</CompletionText>
                 <View style={myDayRowStyles.meta}>
-                  <Text numberOfLines={1} style={[myDayRowStyles.metadataText, { color: colors.mutedForeground }]}>{timeLabel}{liveLabel ? ` · ${liveLabel}` : ""}</Text>
+                  <Text numberOfLines={1} style={[myDayRowStyles.metadataText, { color: colors.mutedForeground }]}>{timeLabel}{item.source === "personal-task" ? " · Personal" : ""}{liveLabel ? ` · ${liveLabel}` : ""}</Text>
                 </View>
               </View>
               <View style={myDayRowStyles.trailing}><Feather name="chevron-right" size={16} color={colors.mutedForeground} /></View>
@@ -175,17 +180,17 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
         {!dayChores.length && !personal.length && <Text style={[styles.empty, { color: colors.mutedForeground }]}>Nothing planned</Text>}
       </View>;
     })}
-    {dayItems.some(item => item.app_completed_at && scheduleDateKey(new Date(item.app_completed_at), timezone) === day) && <TouchableOpacity
+    {dayItems.some(item => item.app_completed_at && (item.source === "personal-task" || scheduleDateKey(new Date(item.app_completed_at), timezone) === day)) && <TouchableOpacity
       accessibilityRole="button" accessibilityLabel={showCompleted ? "Hide completed items" : "View completed items"}
       onPress={() => setShowCompleted(value => !value)} style={{ paddingVertical: 14, alignItems: "center" }}>
       <Text style={[styles.meta, { color: colors.mutedForeground }]}>{showCompleted ? "Hide completed items" : "View completed items"}</Text>
     </TouchableOpacity>}
     {error && !selectedItem && <Text accessibilityRole="alert" style={[styles.message, { color: colors.destructive }]}>{error}</Text>}
-    <Modal visible={selectedItem !== null} transparent animationType={reduceMotion ? "none" : "fade"} onRequestClose={close}>
+    <Modal visible={selectedItem !== null} transparent animationType={reduceMotion ? "none" : "fade"} onRequestClose={close} onDismiss={modalDismissal.onDismiss}>
       <KeyboardAvoidingView behavior={KEYBOARD_BEHAVIOR} style={[styles.overlay, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
         <GlassModalBackdrop onPress={close} accessibilityLabel="Close item details" />
         <GlassModalSurface style={styles.sheet}>
-          <Text style={[styles.meta, { color: colors.mutedForeground }]}>{isTask ? "Google Task" : "Google Calendar event"}</Text>
+          <Text style={[styles.meta, { color: colors.mutedForeground }]}>{selectedItem?.source === "personal-task" ? "Personal task · Only you" : isTask ? "Google Task" : "Google Calendar event"}</Text>
           <Text accessibilityRole="header" style={[styles.modalTitle, { color: colors.foreground }]}>{selectedItem?.title}</Text>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 16 }}>
             {selectedItem && <>
@@ -209,6 +214,7 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
               </View>
               <Text style={[styles.meta, { color: colors.mutedForeground }]}>Task checkmarks and added times are saved in SweetMate.</Text>
             </>}
+            {selectedItem?.source === "personal-task" && onEditPersonal && <GlassButton tone="neutral" onPress={()=>{const id=selectedItem.id;modalDismissal.dismiss(undefined,0,()=>onEditPersonal(id));}} accessibilityLabel="Edit personal task date and time"><Text style={{ fontFamily: "Inter_400Regular",color:colors.foreground}}>Edit personal task</Text></GlassButton>}
             {selectedItem?.link && <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Open ${selectedItem.title} in Google`} style={styles.googleLink}
               onPress={() => void Linking.openURL(selectedItem.link!).catch(() => setError("This Google item could not open."))}>
               <Text style={[styles.meta, { color: colors.mutedForeground, textDecorationLine: "underline" }]}>Open in Google</Text>

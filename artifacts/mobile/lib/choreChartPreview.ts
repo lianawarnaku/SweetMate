@@ -1,3 +1,4 @@
+import type { ChoreDayPreference } from "./choreDayPlanning.ts";
 import type { Chore, GeneratedTask } from "../context/AppContext";
 import { materializeApprovedChart, difficultyForPoints, type ChartPayload } from "./choreChart.ts";
 import { choreDefinitionId } from "./choreIdentity.ts";
@@ -43,10 +44,11 @@ export function proposedChartPreviewAnchors({ payload, members, chores, househol
 }
 
 /** Actual occurrences for a Monday–Sunday week, including within-week rotations. */
-export function proposedChartPreviewWeek({ anchors, memberIds, weekOf, now, timezone }: {
+export function proposedChartPreviewWeek({ anchors, memberIds, weekOf, now, timezone, dayPreferences }: {
   anchors: readonly Chore[];
   memberIds: string[];
   weekOf: string;
+  dayPreferences?: readonly ChoreDayPreference[];
   now: Date;
   timezone: string;
 }): PreviewWeek {
@@ -56,7 +58,7 @@ export function proposedChartPreviewWeek({ anchors, memberIds, weekOf, now, time
     JSON.stringify([chore.householdId, choreDefinitionId(chore)]), chore,
   ]));
   const rowsByMember = new Map(memberIds.map((id) => [id, new Map<string, PreviewTaskRow>()]));
-  const occurrences = projectChoreChartSchedule(anchors, memberIds, startsOn, endsOn, householdDateKey(now, timezone));
+  const occurrences = projectChoreChartSchedule(anchors, memberIds, startsOn, endsOn, householdDateKey(now, timezone), { dayPreferences, timezone });
   for (const occurrence of occurrences) {
     const anchor = taskBySeries.get(occurrence.seriesId);
     const rows = rowsByMember.get(occurrence.assignedTo);
@@ -66,7 +68,7 @@ export function proposedChartPreviewWeek({ anchors, memberIds, weekOf, now, time
       id: occurrence.seriesId, title: anchor.title, difficulty,
       frequency: anchor.recurring, timeOfDay: anchor.timeOfDay, dates: [], workload: 0,
     };
-    row.dates.push(occurrence.scheduledDate);
+    row.dates.push(occurrence.plannedDate ?? occurrence.scheduledDate);
     row.workload += difficulty;
     rows.set(row.id, row);
   }

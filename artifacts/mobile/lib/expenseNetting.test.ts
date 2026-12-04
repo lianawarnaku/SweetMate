@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { expensePairBalances } from './expenseNetting.ts';
+import type { Expense } from '../context/AppContext.ts';
+const e = (id: string, payer: string, splits: Record<string, number>, patch: Partial<Expense> = {}): Expense => ({ id, title: id, paidBy: payer, splits, sharedWith: Object.keys(splits), amount: Object.values(splits).reduce((a,b)=>a+b,0), date: '2026-12-04', category: 'other', settled: false, ...patch });
+const expenses = [e('groceries','liana',{sumi:20,roha:5}), e('supplies','sumi',{liana:10}), e('unrelated','esha',{roha:50})];
+const liana = expensePairBalances(expenses,'liana');
+assert.deepEqual(liana.find(p=>p.personId==='sumi'), { personId:'sumi',owingCents:1000,owedCents:2000,netCents:1000,obligations:[{expenseId:'groceries',debtorId:'sumi',remainingCents:2000},{expenseId:'supplies',debtorId:'liana',remainingCents:1000}] });
+assert.equal(expensePairBalances(expenses,'sumi')[0].netCents,-1000,'Sumi pays Liana, never the reverse');
+assert.equal(liana.find(p=>p.personId==='roha')?.netCents,500,'third-party debt stays separate');
+assert.equal(expensePairBalances([...expenses].reverse(),'liana')[1].netCents,1000,'sorting is stable regardless of fetch order');
+assert.equal(expensePairBalances([e('a','liana',{sumi:3.01}), e('b','sumi',{liana:3.01})],'liana')[0].netCents,0,'equal balances need explicit confirmation but no payment');
+assert.equal(expensePairBalances([e('a','liana',{sumi:20},{repaymentCents:{sumi:1250}}),e('b','sumi',{liana:10})],'liana')[0].netCents,-250,'partial payments change the net direction accurately');
+assert.deepEqual(expensePairBalances([e('void','liana',{sumi:10},{voidedAt:'2026-12-04'}),e('settled','liana',{sumi:10},{settled:true}),e('self','liana',{liana:10})],'liana'),[]);
+assert.equal(expensePairBalances([e('cent','sumi',{liana:0.01})],'liana')[0].netCents,-1,'one-cent balances remain payable');
+assert.equal(expensePairBalances([e('cent','sumi',{liana:99},{allocations:[{participantId:'liana',amountCents:1}]})],'liana')[0].netCents,-1,'cent allocations override legacy dollar fields');
+console.log('Pairwise expense netting: direction, partial payments, zero net, cents, history exclusion and third-party isolation passed');

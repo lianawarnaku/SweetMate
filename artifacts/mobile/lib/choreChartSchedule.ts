@@ -1,3 +1,4 @@
+import { isFlexibleWeeklyChore, planChoreDay, type ChoreDayPreference, type ChoreDayOverride } from "./choreDayPlanning.ts";
 import { canonicalDefinition, choreDefinitionId } from "./choreIdentity.ts";
 import type {
   Chore,
@@ -20,6 +21,8 @@ export interface ChoreChartOccurrence {
   completed: boolean;
   projected: boolean;
   recurring?: ChoreRecurrence;
+  plannedDate?: string;
+  weeklyWindowEnd?: string;
 }
 
 export interface ChoreChartWeekRow {
@@ -145,12 +148,13 @@ function legacySeriesIds(chores: readonly Chore[]): Map<string, string> {
  * history is never invented, stored assignments remain authoritative, and no
  * preview occurrence is persisted or added to completion counts.
  */
-export function projectChoreChartSchedule(
+function projectChoreChartScheduleRaw(
   chores: readonly Chore[],
   activeMemberIds: readonly string[],
   startsOn: string | Date,
   endsOn: string | Date,
   today: string | Date = new Date(),
+  options: { includePendingRecurrences?: boolean } = {},
 ): ChoreChartOccurrence[] {
   const start = dayKey(startsOn);
   const end = dayKey(endsOn);
@@ -173,7 +177,7 @@ export function projectChoreChartSchedule(
         scheduledDate: choreScheduledDate(chore), assignedTo: chore.assignedTo, completed: chore.completed,
         projected: false, recurring: definition.recurring,
       }));
-      if (!definition.recurring || current.some(chore => !chore.completed && choreScheduledDate(chore)<=todayKey)) return actual;
+      if (!definition.recurring || (!options.includePendingRecurrences && definition.recurring !== "daily" && !isFlexibleWeeklyChore({...group[0],recurring:definition.recurring}) && current.some(chore => !chore.completed && choreScheduledDate(chore)<=todayKey))) return actual;
       const saved = new Map(group.filter(chore => (chore.recurrenceSeriesId ?? chore.id)===definition.seriesId).map(chore => [choreScheduledDate(chore),chore]));
       const relevant = group.filter(chore => (chore.recurrenceSeriesId ?? chore.id)===definition.seriesId);
       const cutoff = definition.endsOn ?? relevant.flatMap(chore => chore.recurrenceEndsOn ? [chore.recurrenceEndsOn] : []).sort()[0];
@@ -327,6 +331,19 @@ export function projectChoreChartSchedule(
       a.title.localeCompare(b.title) ||
       a.id.localeCompare(b.id),
   );
+}
+
+export function projectChoreChartSchedule(
+  chores: readonly Chore[], activeMemberIds: readonly string[], startsOn: string | Date, endsOn: string | Date,
+  today: string | Date = new Date(),
+  options: { includePendingRecurrences?: boolean; dayPreferences?: readonly ChoreDayPreference[]; dayOverrides?: readonly ChoreDayOverride[]; timezone?: string } = {},
+): ChoreChartOccurrence[] {
+  return projectChoreChartScheduleRaw(chores,activeMemberIds,startsOn,endsOn,today,options).map(occurrence=>{
+    const seed=chores.find(chore=>chore.id===occurrence.id || JSON.stringify([chore.householdId,choreDefinitionId(chore)])===occurrence.seriesId || JSON.stringify([chore.householdId ?? '',chore.recurrenceSeriesId ?? chore.id])===occurrence.seriesId);
+    if(!seed)return occurrence;
+    const planned=planChoreDay({...seed,id:occurrence.id,assignedTo:occurrence.assignedTo,scheduledDate:occurrence.scheduledDate},options.dayPreferences ?? [],options.dayOverrides ?? [],options.timezone);
+    return {...occurrence,plannedDate:planned.plannedDate,weeklyWindowEnd:planned.weeklyWindowEnd};
+  });
 }
 
 export function choreChartWeekStart(value: string | Date): string {

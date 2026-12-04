@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { expenseMatchesFilter, expensePersonalLabel, projectExpenseBalances } from "./expensePresentation.ts";
+import { expenseInHistory, expenseMatchesFilter, expensePersonalLabel, projectExpenseBalances } from "./expensePresentation.ts";
 import type { ExpenseBalanceFields } from "./expensePolicy.ts";
 
 const expense: ExpenseBalanceFields = {
@@ -58,3 +58,16 @@ const outsideDebtor={paidBy:"frank",guestPeople:{"outside-sam":"Sam"},allocation
 assert.equal(projectExpenseBalances([outsideDebtor],"frank",true)!.owedCents,750);
 assert.equal(expenseMatchesFilter(outsideDebtor,"frank","owed"),true);
 console.log("Named outside payers and debtors contribute their remaining cents to the correct member totals");
+
+// History follows the whole household's remaining cents, including legacy and guest shares.
+const shared = { paidBy: "payer", allocations: [{participantId:"a",amountCents:2400},{participantId:"b",amountCents:2400}], repaymentCents:{a:2400,b:2400}, settled:false };
+assert.equal(expenseInHistory(shared),true,"fully paid shares enter history without a settled flag or resolution date");
+assert.equal(expenseInHistory({...shared,repaymentCents:{a:2400,b:2399}}),false,"one remaining cent keeps an expense active");
+assert.equal(expenseInHistory({...shared,repaymentCents:{a:2400,b:0}}),false,"paying your own share cannot hide somebody else's debt");
+assert.equal(expenseInHistory({...shared,repaymentCents:{a:0,b:0}}),false,"reversing a repayment returns an expense to the active list");
+assert.equal(expenseInHistory({paidBy:"payer",splits:{a:24,b:24},paidBack:{a:true,b:true}}),true,"legacy paid-back flags remain supported");
+assert.equal(expenseInHistory({paidBy:"payer",allocations:[{participantId:"outside-person",amountCents:2400}],repaymentCents:{"outside-person":2300}}),false,"outside people's remaining shares count");
+assert.equal(expenseInHistory({...shared,settled:true,repaymentCents:{a:0,b:0}}),true,"manual settlements also enter history immediately");
+assert.equal(expenseInHistory({paidBy:"payer",splits:{payer:24}}),true,"a payer-only expense has no repayment due");
+assert.equal(expenseInHistory({paidBy:"payer"}),false,"missing allocation data does not imply everyone paid");
+console.log("Immediate expense history: full payment, partial payment, cents, reversal, legacy, outside participants and manual settlement passed");

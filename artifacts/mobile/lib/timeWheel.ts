@@ -1,0 +1,2 @@
+export function clockToWheel(clock:string){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(clock))throw new Error('Invalid time');const hour=Number(clock.slice(0,2));return {hour:(hour%12||12)-1,minute:Number(clock.slice(3)),period:hour>=12?1:0};}
+export function wheelToClock(hour:number,minute:number,period:number){if(!Number.isInteger(hour)||hour<0||hour>11||!Number.isInteger(minute)||minute<0||minute>59||![0,1].includes(period))throw new Error('Invalid time');return `${String(((hour+1)%12)+period*12).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;}
