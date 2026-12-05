@@ -4,6 +4,8 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { isChoreActiveOnDay, choreLocalDateKey, choreScheduledDate } from "./choreOccurrences.ts";
 import { householdDateKey } from "./choreTimezone.ts";
+import { localDateKey } from "./calendarItems.ts";
+import { scheduleDateKey } from "./personalSchedule.ts";
 import * as choreLifecycle from "./choreLifecycle.ts";
 import * as chorePermissions from "./chorePermissions.ts";
 
@@ -56,8 +58,8 @@ function fixture(savedList = false, savedDismissal = false, reduceMotion = false
     "@/lib/chorePermissions": chorePermissions,
     "@/lib/choreOccurrences": { isChoreActiveOnDay, choreLocalDateKey, choreScheduledDate },
     "@/lib/choreTimezone": { householdDateKey },
-    "@/lib/personalSchedule": { scheduleDateKey: (date: Date) => date.toISOString().slice(0, 10) },
-    "@/lib/calendarItems": { deriveCalendarItems: () => calendarEntries, groupCalendarItemsByDate: () => new Map([[choreLocalDateKey(new Date()), calendarEntries]]), localDateKey: (date: Date) => date.toISOString().slice(0, 10) },
+    "@/lib/personalSchedule": { scheduleDateKey },
+    "@/lib/calendarItems": { deriveCalendarItems: () => calendarEntries, groupCalendarItemsByDate: () => new Map([[choreLocalDateKey(new Date()), calendarEntries]]), localDateKey },
     "@/lib/overdueDisplay": { compactOverdueItems: (items: any) => ({ visibleItems: items }) },
     "@/lib/externalTasks": { getExternalTaskDestination: async () => null },
     "@/lib/runtimeDiagnostics": { reportRuntimeError: () => {} },

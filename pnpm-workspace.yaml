@@ -81,6 +81,11 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
+  "yaml@>=2.0.0 <2.8.3": "2.8.3"
+  "qs@>=6.0.0 <6.16.1": "6.16.1"
+  "terser@>=5.0.0 <5.51.3": "5.51.3"
+  # Patched Windows command escaping in Node-only build tooling.
+  "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
   # Security patches. The URI decoder keeps its callable API; verify router exports.
   "decode-uri-component@<0.5.1": "workspace:@workspace/uri-decoder-compat@*"
   # Retain each other installed major API.
