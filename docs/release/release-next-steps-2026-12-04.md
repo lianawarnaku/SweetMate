@@ -1,5 +1,11 @@
 # SweetMate: remaining steps to public release
 
+December 5 refresh: see [fresh preflight results](launch-preflight-2026-12-05.md)
+and [the exact owner handoff](owner-launch-handoff-2026-12-05.md). The evidence
+below remains the December 4 execution record; the new report includes fresh
+service, binary, Apple, Google, website and vendor checks plus the inactive-guard
+and account-recovery prerequisites.
+
 Status checked December 4, 2026 (New York). This is the current checklist; earlier dated release notes are historical. The app has **not** been submitted for App Review or publicly released.
 
 ## Completed on our end
