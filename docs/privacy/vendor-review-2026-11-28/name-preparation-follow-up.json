@@ -1,0 +1,16 @@
+{
+  "date": "2026-11-28",
+  "project": 719267,
+  "operation": "read-only count of previously approved synthetic erasure target",
+  "targetReference": "erasure-test-result.json",
+  "timestampWindowUtc": { "fromInclusive": "2026-11-28 00:00:00", "toExclusive": "2026-11-30 00:00:00" },
+  "remainingSyntheticEvents": 2,
+  "repeatDeletionIssued": false,
+  "realUserContentRetrieved": false,
+  "physicalEventOrBackupPurgeVerified": false,
+  "nameCollectionEnabled": false,
+  "vendorConfigurationChanged": false,
+  "buildOrReleaseStarted": false,
+  "publicPageReadback": { "normalTls": true, "privacyNameDisclosure": true, "supportNameErasureDisclosure": true, "deletionOptOutDisclosure": true },
+  "limitation": "A bounded live-query count for one synthetic ID; not verification of other IDs, storage copies or backup erasure."
+}

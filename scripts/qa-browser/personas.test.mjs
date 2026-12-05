@@ -37,16 +37,16 @@ function setup() {
   return { ...options, options, users, members, calls };
 }
 
-test('four named sessions retain the original identities, credentials and roles; retries add nothing', async () => {
+test('six named sessions retain the original identities, credentials and roles; retries add nothing', async () => {
   const f = setup();
   await ensureAdditionalPersonas(f.options);
   await ensurePersonaNames(f.options);
-  assert.deepEqual(QA_PERSONAS.map(p => f.members.get(f.fixtures[p.key].id).display_name), ['Nikita', 'Sumi', 'Roha', 'Esha']);
+  assert.deepEqual(QA_PERSONAS.map(p => f.members.get(f.fixtures[p.key].id).display_name), ['Liana', 'Sumi', 'Roha', 'Esha', 'Shay', 'Safa']);
   assert.equal(f.fixtures.a.id, 'original-a'); assert.equal(f.fixtures.b.id, 'original-b');
   assert.equal(f.fixtures.a.password, 'retain-a'); assert.equal(f.fixtures.b.password, 'retain-b');
   assert.equal(f.members.get('original-a').role, 'owner');
   assert.equal(f.users.get('original-a').user_metadata.keep, 'metadata');
-  assert.equal(f.users.size, 4); assert.equal(f.members.size, 4);
+  assert.equal(f.users.size, 6); assert.equal(f.members.size, 6);
   const mutations = f.calls.filter(c => c.method).length;
   await ensureAdditionalPersonas(f.options); await ensurePersonaNames(f.options);
   assert.equal(f.calls.filter(c => c.method).length, mutations);
@@ -56,7 +56,7 @@ test('lost account-creation response recovers existing identity and never duplic
   const f = setup(); await ensureAdditionalPersonas(f.options);
   const id = f.fixtures.c.id; delete f.fixtures.c.id;
   await ensureAdditionalPersonas(f.options);
-  assert.equal(f.fixtures.c.id, id); assert.equal(f.users.size, 4);
+  assert.equal(f.fixtures.c.id, id); assert.equal(f.users.size, 6);
 });
 
 test('removed roommates cannot bypass fresh invitation requirements', async () => {

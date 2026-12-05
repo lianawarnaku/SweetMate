@@ -50,3 +50,16 @@ Thumbs.db
 
 # Isolated local browser QA data and dependency caches
 .sweetmate-qa/
+
+# Local release evidence and console captures stay private. Existing tracked
+# reference images are unaffected; these rules prevent new raw captures entering Git.
+/docs/qa/**/*.jpg
+/docs/qa/**/*.jpeg
+/docs/qa/**/*.png
+/docs/privacy/**/*.jpg
+/docs/privacy/**/*.jpeg
+/docs/privacy/**/*.png
+/docs/qa/website-publication-2026-11-27/dns-*.json
+
+# Empty root config left by CLI inspection; the app config is artifacts/mobile/app.json.
+/app.json

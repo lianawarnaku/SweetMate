@@ -16,15 +16,15 @@ begin
   insert into public.chores(id,household_id,title,creator_id,assigned_to,source_key,due_date,scheduled_date,recurrence_series_id,recurring,assignment_mode,assignment_locked,created_at,completed,completed_at,completed_by_user_id,completion_revision)
   values
     ('old-future-'||home_id,home_id,'Future work',host_id,host_id,'future',today+7,today+7,'old-future-series-'||home_id,'weekly','specific-person',false,now()-interval '1 day',false,null,null,0),
-    ('old-debt-'||home_id,home_id,'Retained work',host_id,member_id,'debt',today-1,today-1,'old-debt-series-'||home_id,'daily','specific-person',false,now()-interval '1 day',false,null,null,0),
+    ('old-debt-'||home_id,home_id,'Retained work',host_id,member_id,'debt',today-1,today-1,'old-debt-series-'||home_id,'weekly','specific-person',false,now()-interval '1 day',false,null,null,0),
     (manual_id,home_id,'Manual work',host_id,host_id,'manual',today+4,today+4,'manual-series-'||home_id,'weekly','specific-person',true,now()-interval '1 day',false,null,null,0),
     ('completed-'||home_id,home_id,'Future work',host_id,host_id,'future',today-2,today-2,'history-series-'||home_id,'weekly','specific-person',false,now()-interval '2 days',true,now()-interval '2 days',host_id,1);
   select jsonb_build_object('assigned',assigned_to,'due',due_date,'completed',completed,'completedAt',completed_at,'completedBy',completed_by_user_id) into history_facts from public.chores where id='completed-'||home_id;
   payload := jsonb_build_object('version',2,'rotation','round-robin','generatedTasks',jsonb_build_array(
     jsonb_build_object('id','future','title','Future work','itemCategory','kitchen','difficulty',2,'frequency','weekly','timeOfDay','any'),
-    jsonb_build_object('id','debt','title','Retained work','itemCategory','kitchen','difficulty',2,'frequency','daily','timeOfDay','any'),
+    jsonb_build_object('id','debt','title','Retained work','itemCategory','kitchen','difficulty',2,'frequency','weekly','timeOfDay','any'),
     jsonb_build_object('id','manual','title','Manual work','itemCategory','kitchen','difficulty',2,'frequency','weekly','timeOfDay','any')),
-    'assignments',jsonb_build_array(jsonb_build_object('memberId',host_id,'taskIds',jsonb_build_array('debt','manual'),'totalLoad',16),jsonb_build_object('memberId',member_id,'taskIds',jsonb_build_array('future'),'totalLoad',2)),
+    'assignments',jsonb_build_array(jsonb_build_object('memberId',host_id,'taskIds',jsonb_build_array('debt','manual'),'totalLoad',4),jsonb_build_object('memberId',member_id,'taskIds',jsonb_build_array('future'),'totalLoad',2)),
     'pinnedAssignments',jsonb_build_object('future',member_id,'debt',host_id,'manual',host_id),'excludedAssignments','{}'::jsonb);
   insert into public.proposed_charts(id,household_id,created_by,status,payload) values(chart_id,home_id,host_id,'approved',payload);
   insert into public.proposed_chart_approvals(household_id,proposed_chart_id,member_id,approved) values(home_id,chart_id,host_id,true),(home_id,chart_id,member_id,true);

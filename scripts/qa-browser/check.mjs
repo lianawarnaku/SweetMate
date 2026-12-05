@@ -56,10 +56,10 @@ try {
  assert.equal((await fetch('http://127.0.0.1:4173/missing.js')).status,404);
  assert.equal((await fetch('http://127.0.0.1:4172/walkthrough')).status,200);
  const sessions=[a,b];
- for(const [port,name] of [[4175,'Roha'],[4176,'Esha']]){assert(launcher.includes(`${port}/qa-login`));const session=await fetch(`http://127.0.0.1:${port}/qa/session`).then(r=>r.json());assert.equal(session.session.user.user_metadata.name,name);assert.equal(session.householdId,a.householdId);sessions.push(session);}
- assert.equal(new Set(sessions.map(s=>s.session.user.id)).size,4);
- assert.equal(users.length,4);assert.equal(calls.filter(c=>c.path==='/rest/v1/rpc/create_household').length,1);
- console.log('PASS: local fixture requests, four separate persona sessions, shared QA household, five servers, public-key-only assets, login page, checklist and origin restriction.');
+ for(const [port,name] of [[4175,'Roha'],[4176,'Esha'],[4177,'Shay'],[4178,'Safa']]){assert(launcher.includes(`${port}/qa-login`));const session=await fetch(`http://127.0.0.1:${port}/qa/session`).then(r=>r.json());assert.equal(session.session.user.user_metadata.name,name);assert.equal(session.householdId,a.householdId);sessions.push(session);}
+ assert.equal(new Set(sessions.map(s=>s.session.user.id)).size,6);
+ assert.equal(users.length,6);assert.equal(calls.filter(c=>c.path==='/rest/v1/rpc/create_household').length,1);
+ console.log('PASS: local fixture requests, six separate persona sessions, shared QA household, seven servers, public-key-only assets, login page, checklist and origin restriction.');
 } finally {
  if(app && app.exitCode===null){app.kill('SIGTERM');await new Promise(done=>app.once('exit',done));}
  if(backend)await new Promise(done=>backend.close(done));

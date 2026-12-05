@@ -6,6 +6,7 @@ import { dirname, resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, createHash } from 'node:crypto';
 import { QA_PERSONAS, ensureAdditionalPersonas, ensurePersonaNames } from './personas.mjs';
+import { personaSessionCache } from './sessions.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const stateDir = process.env.SWEETMATE_QA_STATE_DIR ? resolve(process.env.SWEETMATE_QA_STATE_DIR) : resolve(root, '.sweetmate-qa');
@@ -241,10 +242,11 @@ const wrap = (title, content) => `<!doctype html><html lang="en"><meta charset="
 const personaLinks = personaEntries.map(({name,port}) => `<a href="http://127.0.0.1:${port}/qa-login" target="_blank" rel="noopener">Open ${escape(name)} separately</a>`).join(' · ');
 const personaPanes = personaEntries.map(({name,role,port}) => `<section><h2>${escape(name)} · ${role}</h2><iframe title="${escape(name)}’s SweetMate session" src="http://127.0.0.1:${port}/qa-login"></iframe></section>`).join('');
 const sourceDescription = process.env.SWEETMATE_QA_WEB_DIR ? 'This preview uses the supplied local working-tree build.' : 'Main is checked every 30 seconds; all sessions refresh after a successful build.';
-const launcher = wrap('SweetMate QA — four personas', `<header><h1>SweetMate QA</h1><span>${escape(fixtures.householdName || 'QA Sweet 1')} · local database</span><span id="qa-sync-status">${escape(syncMessage)} · ${escape(currentSha.slice(0,18))}</span></header><p>Four actual app sessions with separate browser storage. Nikita is the owner; Sumi, Roha and Esha are members of the same household. Existing saved records are retained. Production records are not connected. ${sourceDescription}</p><p>${personaLinks} · <a href="/walkthrough" target="_blank" rel="noopener">Testing checklist</a></p><div class="panes">${personaPanes}</div><p><small>Local preview: Google/Apple OAuth, real email delivery, push notifications and account-deletion Edge Functions require separate configured/native testing. Sign out to test signup/onboarding separately. Stop this terminal with Ctrl+C; local data remains for the next run.</small></p>`);
-const loginPage = wrap('Open QA persona', '<p id="status">Signing into the local QA account…</p><script>(async()=>{try{const r=await fetch("/qa/session",{cache:"no-store"});if(!r.ok)throw Error(await r.text());const data=await r.json();const s=data.session;localStorage.setItem("sb-127-auth-token",JSON.stringify(s));localStorage.setItem(`sweetmate:user-preferences:v1:${s.user.id}`,JSON.stringify({onboardingPending:false,householdSetupStep:null,householdSetupVersion:3}));localStorage.setItem(`sweetmate:user:${s.user.id}:active-sweet`,data.householdId);location.replace("/");}catch(e){document.getElementById("status").textContent=e.message;}})();</script>');
+const launcher = wrap('SweetMate QA — six personas', `<header><h1>SweetMate QA</h1><span>${escape(fixtures.householdName || 'QA Sweet 1')} · local database</span><span id="qa-sync-status">${escape(syncMessage)} · ${escape(currentSha.slice(0,18))}</span></header><p>Six actual app sessions with separate browser storage. Liana is the owner; Sumi, Esha, Roha, Shay and Safa are members of the same household. Existing saved records are retained. Production records are not connected. ${sourceDescription}</p><p>${personaLinks} · <a href="/walkthrough" target="_blank" rel="noopener">Testing checklist</a></p><div class="panes">${personaPanes}</div><p><small>Local preview: Google/Apple OAuth, real email delivery, push notifications and account-deletion Edge Functions require separate configured/native testing. Sign out to test signup/onboarding separately. Stop this terminal with Ctrl+C; local data remains for the next run.</small></p>`);
+const loginPage = wrap('Open QA persona', '<p id="status">Signing into the local QA account…</p><script>(async()=>{try{const r=await fetch(localStorage.getItem("sb-127-auth-token") ? "/qa/session" : "/qa/session?fresh=1",{cache:"no-store"});if(!r.ok)throw Error(await r.text());const data=await r.json();const s=data.session;localStorage.setItem("sb-127-auth-token",JSON.stringify(s));localStorage.setItem(`sweetmate:user-preferences:v1:${s.user.id}`,JSON.stringify({onboardingPending:false,householdSetupStep:null,householdSetupVersion:3}));localStorage.setItem(`sweetmate:user:${s.user.id}:active-sweet`,data.householdId);location.replace("/");}catch(e){document.getElementById("status").textContent=e.message;}})();</script>');
 const mime = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.json':'application/json', '.css':'text/css', '.png':'image/png', '.svg':'image/svg+xml', '.jpg':'image/jpeg', '.ttf':'font/ttf', '.woff':'font/woff', '.woff2':'font/woff2', '.ico':'image/x-icon' };
 const servers = [];
+const cachedPersonaSession = personaSessionCache(persona => request('/auth/v1/token?grant_type=password', { token: anon, method: 'POST', body: { email: persona.email, password: persona.password } }));
 for (const [port, persona] of [[4172, null], ...personaEntries.map(({port,persona}) => [port,persona])]) {
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -261,7 +263,7 @@ for (const [port, persona] of [[4172, null], ...personaEntries.map(({port,person
       if (persona && path === '/qa/session') {
         const origin=req.headers.origin;
         if(origin && origin!==`http://127.0.0.1:${port}`){res.writeHead(403);res.end();return;}
-        const session=await request('/auth/v1/token?grant_type=password',{token:anon,method:'POST',body:{email:persona.email,password:persona.password}});
+        const session=await cachedPersonaSession(persona,new URL(req.url,`http://127.0.0.1:${port}`).searchParams.get('fresh')==='1');
         res.setHeader('Content-Type','application/json');res.end(JSON.stringify({session,householdId:fixtures.householdId}));return;
       }
       let file = resolve(web, '.' + path);

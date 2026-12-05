@@ -1,0 +1,28 @@
+{
+  "checkedAtUtc": "2026-11-28T16:38:29Z",
+  "project": 719267,
+  "scope": "Previously approved disposable synthetic audit profile and its two events only",
+  "personUuid": "2c45dc87-71d7-5c74-989d-781a7419c509",
+  "personReadStatus": 404,
+  "deletionStatusSource": "Authenticated browser GET /api/projects/719267/persons/deletion_status/",
+  "deletionQueueRecord": {
+    "created_at": "2026-11-28T15:42:27.220120Z",
+    "status": "pending",
+    "delete_verified_at": null
+  },
+  "remainingEvents": [
+    { "event": "$identify", "timestamp": "2026-11-28T06:02:47.052000Z", "created_at": "2026-11-28T06:02:48.817000Z", "matchesDeletedPerson": true, "count": 1 },
+    { "event": "sweetmate_privacy_erasure_audit", "timestamp": "2026-11-28T06:02:47.052000Z", "created_at": "2026-11-28T06:02:48.831000Z", "matchesDeletedPerson": true, "count": 1 }
+  ],
+  "queryWindowUtc": { "fromInclusive": "2026-11-28T00:00:00Z", "toExclusive": "2026-11-30T00:00:00Z" },
+  "providerDocumentation": "https://posthog.com/docs/privacy/data-storage#asynchronous-data-deletion",
+  "documentedBehavior": "Cloud event deletions run asynchronously during non-peak usage times (weekends); batch request cutoff is two days before a run; requests missing the cutoff are included in the batch after next.",
+  "assessment": "Profile removal completed earlier; no event purge progress is visible yet. Original pre-request events remain attached to the correct synthetic person. Request was approximately 56 minutes old at check, on Saturday; timing is consistent with batch/cutoff delay. No per-job execution time or internal worker diagnostics were exposed, so an exact completion date or proof of worker health cannot be inferred.",
+  "newDeletionIssued": false,
+  "syntheticIdentityReused": false,
+  "realHistoryChanged": false,
+  "vendorSettingsChanged": false,
+  "externalMessageSent": false,
+  "buildOrReleaseStarted": false,
+  "physicalEventOrBackupPurgeVerified": false
+}

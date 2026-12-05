@@ -1,9 +1,15 @@
+const portOffset = Number(process.env.SWEETMATE_QA_PERSONA_PORT_OFFSET ?? 0);
+if (!Number.isInteger(portOffset) || portOffset < 0 || portOffset > 60000)
+  throw new Error("SWEETMATE_QA_PERSONA_PORT_OFFSET must be an integer from 0 to 60000.");
+
 export const QA_PERSONAS = [
-  { key: 'a', name: 'Nikita', email: 'avery@sweetmate.test', color: '#5793d6', port: 4173, role: 'owner' },
+  { key: 'a', name: 'Liana', email: 'avery@sweetmate.test', color: '#5793d6', port: 4173, role: 'owner' },
   { key: 'b', name: 'Sumi', email: 'blake@sweetmate.test', color: '#b58ad0', port: 4174, role: 'member' },
   { key: 'c', name: 'Roha', email: 'roha@sweetmate.test', color: '#89ad8a', port: 4175, role: 'member' },
   { key: 'd', name: 'Esha', email: 'esha@sweetmate.test', color: '#d2a36f', port: 4176, role: 'member' },
-];
+  { key: 'e', name: 'Shay', email: 'shay@sweetmate.test', color: '#d98ca5', port: 4177, role: 'member' },
+  { key: 'f', name: 'Safa', email: 'safa@sweetmate.test', color: '#64b9b0', port: 4178, role: 'member' },
+].map(persona => ({ ...persona, port: persona.port + portOffset }));
 
 /** Add only the new local accounts. Never reset the original household/data. */
 export async function ensureAdditionalPersonas({ fixtures, request, login, save, makePassword }) {
