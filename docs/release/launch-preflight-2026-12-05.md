@@ -1,5 +1,9 @@
 # SweetMate launch preflight — December 5, 2026
 
+Subsequent authorized release: [build 64](testflight-64-2026-12-05.md) is verified
+available to both TestFlight groups. The observations below retain their original
+build-63 identity; execute the current owner checklist against build 64.
+
 Canonical main, reviewed head `6df4eb1`. Existing uncommitted changes preserved.
 Candidate **1.0.0 (63)**, source `e5bac10627af97bff10efe4994ba5cb0d7717432`.
 This is the current evidence-based handoff, superseding historical remaining-work

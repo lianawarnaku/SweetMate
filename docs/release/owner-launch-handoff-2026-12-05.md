@@ -1,7 +1,8 @@
 # SweetMate: owner actions before launch
 
-December 5, 2026, America/New_York. Candidate **1.0.0 (63)**, source
-`e5bac10627af97bff10efe4994ba5cb0d7717432`. Latest reviewed main: `6df4eb1`.
+December 5, 2026, America/New_York. Candidate **1.0.0 (64)**, source
+`f52c6fd5f4b379db24af50ab2d31781116217131`, approved and available to both existing
+TestFlight groups. See [verified build 64](testflight-64-2026-12-05.md).
 See [fresh preflight results](launch-preflight-2026-12-05.md).
 Every device case below is **NOT RUN** until the owner records its observation.
 
@@ -24,7 +25,7 @@ tokens, MFA codes or real household screenshots.
 
 | ID | Owner action | Passing observation |
 | --- | --- | --- |
-| P01 | Update the existing signed-in app to 63; reopen and switch households | Session, settings, records and pending actions survive; correct household is shown |
+| P01 | Update the existing signed-in app to 64; reopen and switch households | Session, settings, records and pending actions survive; correct household is shown |
 | P02 | On disposable accounts test signup/confirmation, password reset, email/Apple/Google sign-in and invite-link opening | Actual email/link handoff returns to the intended account and household |
 | P03 | On two devices complete/undo the same and different test chores concurrently | Correct points, one accepted conflicting transition, retained actionable conflict; both devices converge |
 | P04 | Save a test change in airplane mode, force-close after local storage, reopen, reconnect and retry | Stored work survives; one effect or a visible reviewable conflict; no silent loss/duplicate payment |
@@ -108,9 +109,8 @@ guard activation under the coordinated plan; it has **not** been activated early
 
 If a code fix requires another native candidate, explicitly request that build.
 The checkout's AGENTS.md still requires a release-specific TestFlight request;
-this general preparation request is not such a request. Build 63 predates the
-latest tooling dependency patches; no known runtime acceptance failure was
-invented to force a new release.
+this general preparation request is not such a request. Build 64 includes the latest tooling dependency patches. Its successful native
+build and TestFlight approval do not substitute for the owner phone checks.
 
 Once all gates pass, approve submission of the accepted build. After Apple
 approves it, choose the public release time. Manual release remains selected.
