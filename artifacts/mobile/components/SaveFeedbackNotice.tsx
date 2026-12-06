@@ -1,3 +1,5 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useNotificationPreferences, notificationPreferences } from "@/lib/notificationPreferences";
 import { useAppPopup } from "@/components/AppPopupProvider";
 import React, { useEffect, useSyncExternalStore } from "react";
 import { AppState, StyleSheet, Text, View } from "react-native";
@@ -6,16 +8,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassButton } from "@/components/GlassButton";
 import { useTheme } from "@/constants/colors";
 import { useAppContextSelector } from "@/context/AppContext";
+import { SwipeAwayNotice } from "@/components/SwipeAwayNotice";
 import { saveFeedback } from "@/lib/saveFeedback";
 
 export function SaveFeedbackNotice({
   scope,
   onlyKey,
   inline = false,
+  inbox = false,
 }: {
   scope: string;
   onlyKey?: string;
   inline?: boolean;
+  inbox?: boolean;
 }) {
   const colors = useTheme();
   const { showPopup } = useAppPopup();
@@ -29,7 +34,7 @@ export function SaveFeedbackNotice({
       ? snapshot.issues.filter((issue) =>
           onlyKey
             ? issue.key === onlyKey
-            : !snapshot.inlineKeys.includes(issue.key),
+            : (inbox || !snapshot.inlineKeys.includes(issue.key)),
         )
       : [];
   useEffect(() => {
@@ -37,20 +42,21 @@ export function SaveFeedbackNotice({
     saveFeedback.showInline(scope, onlyKey, true);
     return () => saveFeedback.showInline(scope, onlyKey, false);
   }, [scope, onlyKey, inline]);
-  const failed = issues.filter((issue) => issue.phase === "failed");
+  const failed = issues.filter((issue) => (inbox || !issue.bannerDismissed) && (inbox || issue.phase === "failed"));
   const reviewable = failed.find(issue => issue.resolution);
   if (!failed.length) return null;
+  const actionLabel = reviewable ? "Review" : failed.length === 1 ? failed[0].actionLabel ?? "Retry" : "Retry";
   const labels = [...new Set(failed.map((issue) => issue.label))];
   const message =
     failed.length === 1 && failed[0].failureMessage
       ? failed[0].failureMessage
       : `Save not confirmed · ${labels.join(", ")}`;
-  return (
+  const notice = (
     <View
       testID="save-feedback-notice"
       style={[
         styles.notice,
-        { backgroundColor: colors.card, borderColor: colors.border },
+        { backgroundColor: colors.card, borderColor: colors.border, borderWidth: inbox ? 1 : 0 },
         inline && styles.inline,
       ]}
     >
@@ -67,16 +73,16 @@ export function SaveFeedbackNotice({
             },
           ]}
         >
-          {message}
+          {inbox && failed.every(issue => issue.phase === "pending") ? `Retrying · ${labels.join(", ")}` : message}
         </Text>
 
       </View>
-      {failed.length > 0 && (
+      {failed.some(issue => issue.phase === "failed") && (
         <GlassButton
           tone="neutral"
-          accessibilityLabel={reviewable ? "Review rejected saved change" : "Retry failed saves"}
+          accessibilityLabel={reviewable ? "Review rejected saved change" : failed.every(issue => issue.key.startsWith("status:")) ? `${actionLabel} ${labels.join(", ")}` : "Retry failed saves"}
           onPress={() => {
-            if (!reviewable?.resolution) { void saveFeedback.retry(scope, onlyKey); return; }
+            if (!reviewable?.resolution) { void Promise.all(failed.map(issue => saveFeedback.retry(scope, issue.key))); return; }
             const resolution = reviewable.resolution;
             showPopup({ title: `Review ${reviewable.label.toLowerCase()} save`, message: resolution.message, actions: [
               { label: "Cancel" },
@@ -88,19 +94,36 @@ export function SaveFeedbackNotice({
           style={styles.retry}
         >
           <Text style={[styles.retryText, { color: colors.foreground }]}>
-            {reviewable ? "Review" : "Retry"}
+            {actionLabel}
           </Text>
         </GlassButton>
       )}
     </View>
   );
+  if (inbox) return notice;
+  return <SwipeAwayNotice onDismiss={() => saveFeedback.dismiss(scope, failed.map(issue => issue.key))}>{notice}</SwipeAwayNotice>;
 }
 export function AppSaveFeedback() {
+  const notificationState = useNotificationPreferences();
+  useEffect(() => {
+    saveFeedback.connectDismissalStorage({
+      load: async scope => {
+        const value = JSON.parse(await AsyncStorage.getItem(`sweetmate.notice-dismissals.v1:${scope}`) ?? "[]");
+        return Array.isArray(value) ? value.filter((key): key is string => typeof key === "string") : [];
+      },
+      save: (scope, keys) => AsyncStorage.setItem(`sweetmate.notice-dismissals.v1:${scope}`, JSON.stringify(keys)),
+    });
+  }, []);
   const { userId, householdId } = useAppContextSelector((context) => ({
     userId: context.currentUserId,
     householdId: context.householdId,
   }));
   const scope = userId && householdId ? `${userId}:${householdId}` : "";
+  const feedback = useSyncExternalStore(saveFeedback.subscribe, saveFeedback.getSnapshot, saveFeedback.getSnapshot);
+  useEffect(() => {
+    if (feedback.scope !== scope || notificationState.userId !== userId || !notificationState.ready) return;
+    saveFeedback.reportStatus(scope, "status:phone-notifications", "Phone notifications", notificationState.deviceError || notificationState.error || null, async () => { await notificationPreferences.refresh(); });
+  }, [scope, feedback.scope, userId, notificationState.userId, notificationState.ready, notificationState.deviceError, notificationState.error]);
   const insets = useSafeAreaInsets(),
     path = usePathname();
   useEffect(() => {
@@ -109,6 +132,7 @@ export function AppSaveFeedback() {
     });
     return () => listener.remove();
   }, [scope]);
+  if (path === "/alerts") return null;
   const tab = [
     "/",
     "/group",

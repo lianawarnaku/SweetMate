@@ -3,7 +3,7 @@ import { ARCHIVE_INCOMPLETE_AFTER_DAYS } from "./choreArchivePolicy.ts";
 import { householdDateKey } from "./choreTimezone.ts";
 import { choreLocalDateKey, choreScheduledDate, isChoreActiveOnDay } from "./choreOccurrences.ts";
 
-export const COMPLETED_CHORE_RETENTION_DAYS = 7;
+export const COMPLETED_CHORE_RETENTION_DAYS = 1;
 export { ARCHIVE_INCOMPLETE_AFTER_DAYS } from "./choreArchivePolicy.ts";
 
 function validDate(value: string | undefined): Date | null {
@@ -15,13 +15,11 @@ function validDate(value: string | undefined): Date | null {
 export function completedRetentionBoundary(chore: Chore): Date | null {
   const completedAt = validDate(chore.completedAt);
   if (!chore.completed || !completedAt) return null;
-  const boundary = new Date(completedAt);
-  boundary.setDate(boundary.getDate() + COMPLETED_CHORE_RETENTION_DAYS);
-  return boundary;
+  return new Date(completedAt.getTime() + COMPLETED_CHORE_RETENTION_DAYS * 24 * 60 * 60 * 1000);
 }
 
 export function incompleteArchiveBoundary(chore: Chore): Date | null {
-  if (chore.completed || chore.skippedAt || chore.choreDefinitionId) return null;
+  if (chore.completed || chore.skippedAt) return null;
   const due = validDate(chore.dueDate);
   if (!due) return null;
   const boundary = new Date(due);
@@ -37,11 +35,7 @@ export function isRecentlyCompleted(chore: Chore, now: Date): boolean {
   return boundary === null || now.getTime() < boundary.getTime();
 }
 
-/**
- * Legacy records archive after two weeks. Identity-based obligations retain
- * their owner until completion or explicit reassignment; age cannot release
- * an obligation or reveal another member’s skipped turn.
- */
+/** Hide overdue work after seven days without changing saved obligations. */
 export function isArchivedIncomplete(chore: Chore, now: Date): boolean {
   const boundary = incompleteArchiveBoundary(chore);
   return boundary !== null && now.getTime() >= boundary.getTime();

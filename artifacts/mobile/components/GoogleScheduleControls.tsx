@@ -1,3 +1,5 @@
+import { OperationalNotice } from "@/components/OperationalNotice";
+import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import { ActivityIndicator, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
@@ -84,8 +86,7 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
   const launcherLabel = placement === "settings"
     ? schedule.configured ? "Manage Google Calendar" : "Connect Google Calendar"
     : "Connect your Google schedule";
-  const connectionError = placement === "home" && !visible ? connection.error : null;
-  if (!showLauncher && !visible && !connectionError && !schedule.error) return null;
+
 
   return <View style={[styles.controls, placement === "settings" && styles.settingsControls]}>
     {showLauncher && <View style={styles.header}>
@@ -96,8 +97,8 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
         {schedule.loading ? <ActivityIndicator size="small" color={colors.mutedForeground} /> : <Feather name="refresh-cw" size={15} color={colors.mutedForeground} />}
       </TouchableOpacity>}
     </View>}
-    {connectionError && <Text accessibilityRole="alert" style={[styles.meta, { color: colors.destructive }]}>{connectionError}</Text>}
-    {schedule.error && <Text accessibilityRole="alert" style={[styles.meta, { color: colors.destructive }]}>{schedule.error}</Text>}
+    <OperationalNotice noticeKey="google-connection" label="Google Calendar connection" message={connection.error} pending={connection.connected === null || connection.checking || connection.busy} retry={connection.refresh} />
+    <OperationalNotice noticeKey="google-sync" label="Google schedule" message={schedule.ready ? schedule.error : null} pending={!schedule.ready || schedule.loading} retry={() => schedule.sync(day)} />
     <Modal visible={visible} transparent animationType={reduceMotion ? "none" : "fade"} onRequestClose={close} onDismiss={() => { const done = dismissed.current; dismissed.current = null; done?.(); }}>
       <View style={[styles.overlay, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
         <GlassModalBackdrop onPress={close} accessibilityLabel="Close Google schedule settings" />
@@ -116,7 +117,7 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
                 <AppSwitch value={shareBusy} onValueChange={setShareBusy} disabled={busy} accessibilityLabel="Share my calendar busy status with this household" />
               </View>}
             </>}
-            {error && <Text accessibilityRole="alert" style={[styles.meta, { color: colors.destructive }]}>{error}</Text>}
+            <OperationalNotice noticeKey="google-setup" label="Google schedule setup" message={error} pending={busy} actionLabel="Review" retry={async () => { router.push("/settings"); }} />
             {!sources && <GlassButton tone="neutral" disabled={busy} onPress={() => void connect()} style={{ borderRadius: 12 }}><Text style={[styles.name, { color: colors.foreground }]}>{connection.connected === true ? "Try loading again" : "Connect or reconnect Google"}</Text></GlassButton>}
             {schedule.prefs?.enabled && <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void save(false)} style={styles.link}><Text style={[styles.linkText, { color: colors.mutedForeground }]}>Stop importing</Text></TouchableOpacity>}
           </ScrollView>

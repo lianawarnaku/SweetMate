@@ -49,8 +49,8 @@ assert.deepEqual(
 );
 assert.equal(
   activeChores(rows, now("2026-11-15")).length,
-  1,
-  "oldest obligation must not disappear into archive",
+  0,
+  "oldest obligation leaves active lists after seven days while remaining saved",
 );
 assert.equal(
   run(rows, "2026-11-15"),

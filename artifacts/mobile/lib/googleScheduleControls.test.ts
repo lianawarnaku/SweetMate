@@ -29,8 +29,12 @@ function fixture(connected: boolean | null, enabled = false, configured = true) 
     configure: async (...args: any[]) => { configurations.push(args); schedule.configured = true; schedule.prefs = { ...schedule.prefs, enabled: args[3], calendar_ids: args[0], task_list_ids: args[1] }; },
     sync: async () => {}, shareBusy: async () => {},
   };
-  const jsx = (type: string, props: Record<string, any>) => ({ type, props });
+  const jsx = (type: string, props: Record<string, any>) => type === "OperationalNotice"
+    ? props.message ? { type: "OperationalNotice", props: { ...props, accessibilityRole: "alert", children: props.message } } : null
+    : ({ type, props });
   const modules: Record<string, any> = {
+    "expo-router": { router: { push: () => {} } },
+    "@/components/OperationalNotice": { OperationalNotice: "OperationalNotice" },
     react: { useState: (initial: any) => { const slot = cursor++; if (!(slot in state)) state[slot] = initial; return [state[slot], (value: any) => { state[slot] = typeof value === "function" ? value(state[slot]) : value; }]; }, useRef: (initial: any) => { const slot = cursor++; if (!(slot in state)) state[slot] = { current: initial }; return state[slot]; } },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": { Platform: { OS: "ios" }, ActivityIndicator: "ActivityIndicator", Modal: "Modal", ScrollView: "ScrollView", Text: "Text", TouchableOpacity: "TouchableOpacity", View: "View", StyleSheet: { create: (value: any) => value } },
@@ -67,9 +71,9 @@ function action(tree: Element | null, label: string): Element {
 }
 async function settle() { for (let step = 0; step < 12; step++) await Promise.resolve(); }
 
-assert.equal(fixture(null).render(), null, "checking an existing connection must not flash a Connect link");
+assert.equal(visibleNodes(fixture(null).render()).filter(node => node.type !== "View").length, 0, "checking an existing connection must not flash a Connect link");
 for (const importing of [false, true]) {
-  assert.equal(fixture(true, importing).render(), null, "connected My Sweet must have no management link, refresh control, or empty control space");
+  assert.equal(visibleNodes(fixture(true, importing).render()).filter(node => node.type !== "View").length, 0, "connected My Sweet must have no management link, refresh control, or empty control space");
   action(fixture(true, importing).render("settings"), "Manage Google Calendar");
 }
 action(fixture(false, true).render(), "Connect your Google schedule");
@@ -88,7 +92,7 @@ action(first.render(), "My tasks").props.onPress();
 action(first.render(), "Save").props.onPress();
 await settle();
 assert.deepEqual(JSON.parse(JSON.stringify(first.configurations)), [[["personal"], ["tasks"], "America/New_York", true]], "the first connection must retain and save both selected source types");
-assert.equal(first.render(), null, "saving first-time selections removes the My Sweet link");
+assert.equal(visibleNodes(first.render()).filter(node => node.type !== "View").length, 0, "saving first-time selections removes the My Sweet link");
 
 const settings = fixture(true, true);
 action(settings.render("settings"), "Manage Google Calendar").props.onPress();
@@ -100,7 +104,7 @@ action(settings.render("settings"), "Stop importing").props.onPress();
 await settle();
 assert.equal(settings.schedule.prefs.enabled, false);
 action(settings.render("settings"), "Manage Google Calendar");
-assert.equal(settings.render(), null, "stopping imports does not expose a manager on My Sweet while Google remains connected");
+assert.equal(visibleNodes(settings.render()).filter(node => node.type !== "View").length, 0, "stopping imports does not expose a manager on My Sweet while Google remains connected");
 settings.connection.connected = false;
 action(settings.render(), "Connect your Google schedule");
 console.log("Google schedule controls passed: connected Home stays clear, first-time selection survives OAuth, Settings manages sources, and disconnect restores connection entry.");
@@ -113,9 +117,9 @@ assert.equal(anotherHome.connects(), 0, "a new household reuses valid personal O
 assert.equal(action(anotherHome.render(), "Personal calendar").props.accessibilityState.checked, false, "new household choices start empty");
 action(anotherHome.render(), "Personal calendar").props.onPress();
 action(anotherHome.render(), "Save").props.onPress(); await settle();
-assert.equal(anotherHome.render(), null, "only saving this household's setup hides its Home connection link");
+assert.equal(visibleNodes(anotherHome.render()).filter(node => node.type !== "View").length, 0, "only saving this household's setup hides its Home connection link");
 const loadingHousehold = fixture(true, false, false); loadingHousehold.schedule.ready = false;
-assert.equal(loadingHousehold.render(), null, "loading an existing household must not flash a first-time setup link");
+assert.equal(visibleNodes(loadingHousehold.render()).filter(node => node.type !== "View").length, 0, "loading an existing household must not flash a first-time setup link");
 console.log("New households expose Connect in My Sweet and Settings independently of another home's Google authorization");
 
 // Loading Google must not lock the sheet's only escape. Closing it should

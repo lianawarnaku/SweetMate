@@ -9,6 +9,7 @@ const useState=(initial:any)=>{const i=cursor++;if(!(i in hooks))hooks[i]=initia
 const react={useState,useEffect:(fn:any,deps:any[])=>{const i=cursor++;if(!effects[i]||deps.some((v,j)=>v!==effects[i][j])){effects[i]=deps;fn();}}};
 const jsx=(type:any,props:any)=>({type,props});const exports:any={};
 runInNewContext(ts.transpileModule(readFileSync("components/NotificationControls.tsx","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:false}}).outputText,{exports,require:(name:string)=>{
+ if(name==="@/components/OperationalNotice")return{OperationalNotice:"OperationalNotice"};
  if(name==="react")return{...react,default:react};if(name==="react/jsx-runtime")return{jsx,jsxs:jsx,Fragment:"Fragment"};
  if(name==="react-native")return{View:"View",Text:"Text",Switch:"Switch",Pressable:"Pressable",Platform:{OS:"ios"}};
  if(name==="@expo/vector-icons")return{Feather:"Feather"};

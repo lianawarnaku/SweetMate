@@ -1,10 +1,12 @@
+import { SaveFeedbackNotice } from "@/components/SaveFeedbackNotice";
+import { saveFeedback } from "@/lib/saveFeedback";
 import { backWithFallback } from "@/lib/navigation";
 import { useChoreChartReview } from "@/hooks/useChoreChartReview";
 import { ChoreChartApprovalSuccessModal } from "@/components/ChoreChartApprovalSuccess";
 import { ChartApprovalStatus } from "@/components/ChartApprovalStatus";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -36,6 +38,9 @@ export default function AlertsScreen() {
     isHost, acknowledgeNudge, chores, householdTimezone, householdId,
     appAlerts, markAlertRead, markAllAlertsRead,
   } = useAppContext();
+  const statusSnapshot = useSyncExternalStore(saveFeedback.subscribe, saveFeedback.getSnapshot, saveFeedback.getSnapshot);
+  const statusScope = currentUserId && householdId ? `${currentUserId}:${householdId}` : "";
+  const statusIssues = statusSnapshot.scope === statusScope ? statusSnapshot.issues.filter(issue => issue.attentionRequired) : [];
   const sharedReview = useChoreChartReview(householdId);
   const currentProposedChart = sharedReview.review?.chart ?? null;
   const chartApprovals = sharedReview.review?.approvals ?? [];
@@ -113,7 +118,8 @@ export default function AlertsScreen() {
         ) : <View style={styles.icon} />}
       </View>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 30 }]}>
-        {feedItems.length === 0 ? (
+        {statusIssues.map(issue => <SaveFeedbackNotice key={issue.key} scope={statusScope} onlyKey={issue.key} inbox inline />)}
+        {feedItems.length === 0 && statusIssues.length === 0 ? (
           <View style={[styles.empty, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Feather name="check-circle" size={28} color={colors.success} />
             <Text style={[styles.emptyTitle, { color: colors.foreground }]}>You’re all caught up</Text>

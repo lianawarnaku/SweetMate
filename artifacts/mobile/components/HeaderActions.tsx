@@ -1,7 +1,8 @@
 import { useOpenSettingsDrawer } from "@/components/SettingsDrawer";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React from "react";
+import React, { useSyncExternalStore } from "react";
+import { saveFeedback } from "@/lib/saveFeedback";
 import { StyleSheet, View } from "react-native";
 
 import { GlassControlSurface } from "@/components/GlassControlSurface";
@@ -12,14 +13,17 @@ import { useAppContextSelector } from "@/context/AppContext";
 export function HeaderActions() {
   const colors = useTheme();
   const openSettingsDrawer = useOpenSettingsDrawer();
-  const { currentProposedChart, currentUserId, nudges, appAlerts } =
+  const { currentProposedChart, currentUserId, householdId, nudges, appAlerts } =
     useAppContextSelector((context) => ({
       currentProposedChart: context.currentProposedChart,
       currentUserId: context.currentUserId,
+      householdId: context.householdId,
       nudges: context.nudges,
       appAlerts: context.appAlerts,
     }));
-  const hasPendingAlert =
+  const status = useSyncExternalStore(saveFeedback.subscribe, saveFeedback.getSnapshot, saveFeedback.getSnapshot);
+  const hasStatusIssue = status.scope === `${currentUserId}:${householdId}` && status.issues.some(issue => issue.attentionRequired);
+  const hasPendingAlert = hasStatusIssue ||
     currentProposedChart?.status === "pending" ||
     nudges.some(
       (nudge) => nudge.toRoommateId === currentUserId && !nudge.seen,

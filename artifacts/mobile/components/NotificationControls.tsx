@@ -1,3 +1,4 @@
+import { OperationalNotice } from "@/components/OperationalNotice";
 import { OutstandingReminderPreferences } from "./OutstandingReminderPreferences";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Feather } from "@expo/vector-icons";
@@ -115,14 +116,7 @@ export function NotificationPrompt({ eligible }: { eligible: boolean }) {
               reminders. Your household sees your last checked alert status. You
               can change this anytime in Settings.
             </Text>
-            {error || state.error ? (
-              <Text
-                accessibilityRole="alert"
-                style={{ fontFamily: "Inter_400Regular", color: colors.destructive }}
-              >
-                {error || state.error}
-              </Text>
-            ) : null}
+            <OperationalNotice noticeKey="notification-settings-action" label="Notification settings" message={error} pending={state.busy || !state.ready} retry={() => notificationPreferences.refresh()} />
             <GlassButton
               disabled={state.busy}
               onPress={() => {
@@ -183,7 +177,7 @@ export function NotificationPreferencesPanel({ defaultOpen = false, embedded = f
       </GlassButton>}
       <Text style={{ fontFamily: "Inter_400Regular",color:colors.mutedForeground}}>Nudges stay in your in-app inbox. Your household sees your last checked notification status. iPhone Focus, Silent mode and notification settings can affect banners and sounds.</Text>
       {state.deviceError && <><Text accessibilityRole="alert" style={{ fontFamily: "Inter_400Regular",color:colors.destructive}}>{state.deviceError}</Text><GlassButton tone="neutral" onPress={refreshNotificationRegistration}><Text style={{ fontFamily: "Inter_400Regular",color:colors.foreground}}>Retry phone registration</Text></GlassButton></>}
-      {Boolean(state.error || error) && <Text accessibilityRole="alert" style={{ fontFamily: "Inter_400Regular",color:colors.destructive}}>{state.error || error}</Text>}
+      <OperationalNotice noticeKey="notification-settings-action" label="Notification settings" message={error} pending={state.busy || !state.ready} retry={() => notificationPreferences.refresh()} />
       {!state.ready && <GlassButton tone="neutral" onPress={()=>void notificationPreferences.refresh()}><Text style={{ fontFamily: "Inter_400Regular",color:colors.foreground}}>Retry notification settings</Text></GlassButton>}
     </View>}
   </Panel>;

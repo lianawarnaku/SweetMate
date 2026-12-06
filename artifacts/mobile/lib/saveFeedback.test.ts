@@ -117,3 +117,46 @@ console.log(
   await store.retry(scope);
   assert.equal(retries, 0, "foreground auto-retry must not resend an already rejected reviewable edit");
 }
+
+// Dismissing presentation never discards an operation or acknowledges success.
+{
+  const feedback = new SaveFeedbackStore();
+  feedback.setScope("member:home");
+  let succeed = false, attempts = 0;
+  const work = async () => { attempts++; if (!succeed) throw new Error("offline"); };
+  feedback.reportStatus("member:home", "status:google", "Google Calendar", "Connection unavailable", work);
+  feedback.dismiss("member:home", ["status:google"]);
+  assert.equal(feedback.getSnapshot().issues[0].bannerDismissed, true);
+  feedback.reportStatus("member:home", "status:google", "Google Calendar", "Connection unavailable", work);
+  feedback.reportStatus("member:home", "status:google", "Google Calendar", "Still unavailable; retry later", work);
+  assert.equal(feedback.getSnapshot().issues[0].bannerDismissed, true, "updated copy for an unresolved incident stays dismissed");
+  await feedback.retry("member:home");
+  assert.equal(attempts, 0, "foreground retry never launches status actions such as Google consent");
+  await feedback.retry("member:home", "status:google");
+  assert.equal(feedback.getSnapshot().issues[0].bannerDismissed, true, "failed retry cannot reshow a dismissed banner");
+  assert.equal(feedback.getSnapshot().issues[0].attentionRequired, true, "retry preserves the unresolved inbox entry");
+  succeed = true;
+  await feedback.retry("member:home", "status:google");
+  assert.equal(feedback.getSnapshot().issues.length, 1, "a returned request alone cannot resolve a live issue");
+  feedback.reportStatus("member:home", "status:google", "Google Calendar", null, work);
+  assert.equal(feedback.getSnapshot().issues.length, 0, "confirmed healthy source resolves the retained alert");
+  feedback.reportStatus("member:home", "status:google", "Google Calendar", "Connection unavailable", work);
+  assert.equal(feedback.getSnapshot().issues[0].bannerDismissed, false, "a later new incident may show a banner");
+  feedback.dismiss("member:home", ["status:google"]);
+  feedback.setScope("other:home");
+  assert.equal(feedback.getSnapshot().issues.length, 0, "issues do not cross account scopes");
+}
+{
+  const feedback = new SaveFeedbackStore();
+  let load!: (keys: string[]) => void;
+  const writes: [string, string[]][] = [];
+  feedback.connectDismissalStorage({ load: () => new Promise(resolve => { load = resolve; }), save: async (scope, keys) => { writes.push([scope, keys]); } });
+  feedback.setScope("member:home");
+  feedback.reportStatus("member:home", "status:google", "Google Calendar", "Connection unavailable", async () => {});
+  load(["status:google"]);
+  for (let i=0; i<10; i++) await Promise.resolve();
+  assert.equal(feedback.getSnapshot().issues[0].bannerDismissed, true, "dismissal is restored after app restart");
+  feedback.reportStatus("member:home", "status:google", "Google Calendar", null, async () => {});
+  for (let i=0; i<10; i++) await Promise.resolve();
+  assert.deepEqual(writes.at(-1), ["member:home", []], "resolution removes the persisted dismissal");
+}

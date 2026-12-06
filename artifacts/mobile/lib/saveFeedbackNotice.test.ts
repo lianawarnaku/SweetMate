@@ -35,6 +35,9 @@ const react = {
 };
 const popups: any[] = [];
 const modules: any = {
+  "@react-native-async-storage/async-storage": { default: {} },
+  "@/lib/notificationPreferences": {},
+  "@/components/SwipeAwayNotice": { SwipeAwayNotice: "SwipeAwayNotice" },
   "@/components/AppPopupProvider": { useAppPopup: () => ({ showPopup: (popup: any) => { popups.push(popup); } }) },
   react,
   "react/jsx-runtime": {
@@ -156,3 +159,16 @@ assert.match(popups.at(-1).message, /Milk/);
 popups.at(-1).actions[1].onPress();
 for (let i=0;i<10;i++) await Promise.resolve();
 assert.equal(resolved, 1);assert.equal(render(), null, "confirmed resolution removes the notice");
+
+store.setScope("actor:home");
+const dismissedTicket = store.begin("actor:home", "calendar", "Google Calendar", async () => {});
+store.finish(dismissedTicket, true);
+const dismissTree = render();
+nodes(dismissTree).find(node => node.type === "SwipeAwayNotice").props.onDismiss();
+assert.equal(render(), null, "swiping hides the banner");
+assert.equal(store.getSnapshot().issues.length, 1, "swiping preserves the unresolved issue");
+const inbox = exports.SaveFeedbackNotice({ scope: "actor:home", onlyKey: "calendar", inbox: true });
+assert.match(text(inbox), /Google Calendar/, "dismissed issues remain visible in Alerts");
+assert(!nodes(inbox).some(node => node.type === "SwipeAwayNotice"), "Alerts cannot swipe away unresolved issues");
+store.finish(dismissedTicket);
+assert.equal(store.getSnapshot().issues.length, 0, "successful save resolves the retained issue");

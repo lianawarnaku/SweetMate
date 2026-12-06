@@ -1,12 +1,13 @@
 import { isFlexibleWeeklyChore, planningWeekStart, addPlanningDays } from "./choreDayPlanning.ts";
 import type { Chore } from "../context/AppContext";
 import type { RecurringChoreDeleteScope } from "../context/AppContext";
-import { ARCHIVE_INCOMPLETE_AFTER_DAYS } from "./choreArchivePolicy.ts";
 import { canonicalDefinition, sameChore } from "./choreIdentity.ts";
 import { reconcileChoreObligations } from "./choreObligations.ts";
 import { householdDateKey } from "./choreTimezone.ts";
 export { dueDateForScheduledDate } from "./choreSchedule.ts";
 
+// Keep recurrence catch-up history independent of active-list visibility.
+const RECURRING_HISTORY_DAYS = 14;
 export const MAX_RECURRING_OCCURRENCES_PER_PASS = 366;
 
 export function choreLocalDateKey(value: string | Date): string {
@@ -53,11 +54,11 @@ export function isChoreOverdue(
 export function recurringMaterializationFloor(throughDay: Date, timezone?: string): string {
   if (timezone) {
     const floor = new Date(`${householdDateKey(throughDay, timezone)}T12:00:00.000Z`);
-    floor.setUTCDate(floor.getUTCDate() - ARCHIVE_INCOMPLETE_AFTER_DAYS);
+    floor.setUTCDate(floor.getUTCDate() - RECURRING_HISTORY_DAYS);
     return floor.toISOString().slice(0, 10);
   }
   const floor = new Date(throughDay);
-  floor.setDate(floor.getDate() - ARCHIVE_INCOMPLETE_AFTER_DAYS);
+  floor.setDate(floor.getDate() - RECURRING_HISTORY_DAYS);
   return choreLocalDateKey(floor);
 }
 

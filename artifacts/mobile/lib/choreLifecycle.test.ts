@@ -40,24 +40,24 @@ assert(
   "an overdue chore must appear only once in Today",
 );
 
-const completedAt = new Date(2026, 6, 22, 12);
+const completedAt = new Date(2026, 6, 28, 12);
 const recentDone = { ...base, id: "recent", completed: true, completedAt: completedAt.toISOString() };
 const justBeforeBoundary = new Date(2026, 6, 29, 11, 59, 59, 999);
-assert(isRecentlyCompleted(recentDone, justBeforeBoundary), "completion must remain active before seven calendar days");
+assert(isRecentlyCompleted(recentDone, justBeforeBoundary), "completion must remain active before 24 hours");
 const boundary = completedRetentionBoundary(recentDone)!;
-assert(boundary.getTime() === now.getTime(), "retention must add seven local calendar days");
+assert(boundary.getTime() === now.getTime(), "retention must add exactly 24 hours");
 assert(!isRecentlyCompleted(recentDone, boundary), "completion must become historical at the exact boundary");
 assert(!isActiveChore(recentDone, boundary), "historical completion must leave active lists");
 
 // Regression for #9 (a long-neglected recurring series materializing a wall
 // of overdue occurrences at once): an incomplete chore now archives out of
-// the active lists after two weeks, distinct from isChoreActiveOnDay (the
+// the active lists after seven days, distinct from isChoreActiveOnDay (the
 // calendar day view above), which intentionally still shows it.
 const justInsideArchiveWindow = new Date(base.dueDate);
 justInsideArchiveWindow.setDate(justInsideArchiveWindow.getDate() + ARCHIVE_INCOMPLETE_AFTER_DAYS - 1);
 assert(
   !isArchivedIncomplete(base, justInsideArchiveWindow) && isActiveChore(base, justInsideArchiveWindow),
-  "an incomplete chore must remain active for the first two weeks it's overdue",
+  "an incomplete chore must remain active for the first seven days it's overdue",
 );
 const archiveBoundary = new Date(base.dueDate);
 archiveBoundary.setDate(archiveBoundary.getDate() + ARCHIVE_INCOMPLETE_AFTER_DAYS);
@@ -67,7 +67,7 @@ assert(
 );
 assert(
   isArchivedIncomplete(base, archiveBoundary) && !isActiveChore(base, archiveBoundary),
-  "an incomplete chore must archive out of active lists at exactly two weeks overdue",
+  "an incomplete chore must archive out of active lists at exactly seven days overdue",
 );
 assert(
   isArchivedIncomplete(oldIncomplete, boundary) && !isActiveChore(oldIncomplete, boundary),
@@ -173,3 +173,24 @@ const zoneWeekNow = new Date("2026-11-23T02:00:00Z");
 assert(currentHouseholdWeekChores([zoneWeekChore], "home-a", zoneWeekNow, "America/New_York").length === 0, "New York's Sunday must not include next Monday's chore");
 assert(currentHouseholdWeekChores([zoneWeekChore], "home-a", zoneWeekNow, "Asia/Tokyo").length === 1, "Tokyo's Monday must already include its new household week");
 console.log("Group household-week filtering and personal Upcoming visibility tests passed");
+
+// Both personal Done and Group use the same elapsed-time retention window.
+const retainedDone = { ...recentDone, dueDate: "2026-07-28T13:00:00Z", scheduledDate: "2026-07-28" };
+assert(activeChores([retainedDone], justBeforeBoundary).length === 1, "My Sweet retains completion until 24 hours elapse");
+assert(activeChores([retainedDone], boundary).length === 0, "My Sweet hides completion at 24 hours");
+assert(currentHouseholdWeekChores([retainedDone], "home-a", justBeforeBoundary, "America/New_York").length === 1, "Group retains completion until 24 hours elapse");
+assert(currentHouseholdWeekChores([retainedDone], "home-a", boundary, "America/New_York").length === 0, "Group hides completion at 24 hours");
+for (const completedAt of ["2026-03-07T17:00:00Z", "2026-10-31T16:00:00Z"]) {
+  const chore = { ...retainedDone, completedAt };
+  assert(completedRetentionBoundary(chore)!.getTime() - Date.parse(completedAt) === 86_400_000, "retention stays 24 elapsed hours across daylight saving changes");
+}
+assert(retainedDone.completed && retainedDone.completedAt === recentDone.completedAt, "hiding completed chores preserves their saved history");
+
+const identityOverdue = { ...base, choreDefinitionId: "saved-definition", dueDate: "2026-07-20T12:00:00Z", scheduledDate: "2026-07-20" };
+const overdueBoundary = new Date("2026-07-27T12:00:00Z");
+const beforeOverdueBoundary = new Date(overdueBoundary.getTime() - 1);
+assert(!isArchivedIncomplete(identityOverdue, beforeOverdueBoundary), "unfinished saved obligations remain visible before seven days overdue");
+assert(isArchivedIncomplete(identityOverdue, overdueBoundary), "unfinished saved obligations archive at seven days overdue");
+assert(activeChores([identityOverdue], overdueBoundary).length === 0, "My Sweet hides unfinished saved obligations after seven days");
+assert(currentHouseholdWeekChores([identityOverdue], "home-a", overdueBoundary, "America/New_York").length === 0, "Group excludes archived unfinished obligations");
+assert(identityOverdue.assignedTo === base.assignedTo && !identityOverdue.completed && !identityOverdue.skippedAt, "archiving never completes, skips or reassigns an unfinished obligation");

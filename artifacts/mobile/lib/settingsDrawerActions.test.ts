@@ -47,7 +47,8 @@ console.log("All drawer destinations, duplicate taps, close/outside/back/escape,
 for (const drawerAvailable of [true,false]) {
  const routed:string[]=[],opens:string[]=[],exports:any={};const jsx=(type:any,props:any)=>({type,props});
  runInNewContext(compile("components/HeaderActions.tsx"),{exports,require:(name:string)=>{
-  if(name==="react")return{default:{}};if(name==="react/jsx-runtime")return{jsx,jsxs:jsx};
+  if(name==="react")return{default:{},useSyncExternalStore:(_:any,get:any)=>get()};
+  if(name==="@/lib/saveFeedback")return{saveFeedback:{subscribe:()=>()=>{},getSnapshot:()=>({scope:"",issues:[]})}};if(name==="react/jsx-runtime")return{jsx,jsxs:jsx};
   if(name==="@/components/SettingsDrawer")return{useOpenSettingsDrawer:()=>drawerAvailable?()=>opens.push("drawer"):null};
   if(name==="expo-router")return{router:{push:(route:string)=>routed.push(route)}};
   if(name==="react-native")return{StyleSheet:{create:(v:any)=>v,absoluteFill:{}},View:"View"};

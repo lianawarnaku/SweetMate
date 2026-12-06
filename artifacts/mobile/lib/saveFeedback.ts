@@ -3,6 +3,9 @@ export type SaveIssue = {
   label: string;
   phase: "pending" | "failed";
   failureMessage?: string;
+  bannerDismissed?: boolean;
+  attentionRequired?: boolean;
+  actionLabel?: "Retry" | "Review";
   resolution?: { message: string; token: number };
 };
 type Entry = Omit<SaveIssue, "resolution"> & { token: number; retry: () => Promise<unknown>; resolution?: { message: string; run: () => Promise<unknown> } };
@@ -21,6 +24,31 @@ export class SaveFeedbackStore {
   };
   private entries = new Map<string, Entry>();
   private inlineKeys = new Set<string>();
+  private dismissed = new Set<string>();
+  private touchedDismissals = new Set<string>();
+  private dismissalStorage?: { load: (scope: string) => Promise<string[]>; save: (scope: string, keys: string[]) => Promise<void> };
+  private dismissalsLoaded = true;
+  private storageQueue = Promise.resolve();
+  private lastDismissalWrite = "";
+  connectDismissalStorage(storage: NonNullable<SaveFeedbackStore["dismissalStorage"]>) {
+    if (this.dismissalStorage) return;
+    this.dismissalStorage = storage;
+    this.loadDismissals();
+  }
+  private loadDismissals() {
+    const scope = this.snapshot.scope;
+    if (!scope || !this.dismissalStorage) return;
+    this.dismissalsLoaded = false;
+    const touched = this.touchedDismissals;
+    void this.dismissalStorage.load(scope).then(keys => {
+      if (this.snapshot.scope !== scope || touched !== this.touchedDismissals) return;
+      keys.forEach(key => { if (!touched.has(key)) this.dismissed.add(key); });
+    }).catch(() => {}).finally(() => {
+      if (this.snapshot.scope !== scope || touched !== this.touchedDismissals) return;
+      this.dismissalsLoaded = true;
+      this.publish();
+    });
+  }
   private listeners = new Set<() => void>();
   private revision = 0;
   subscribe = (listener: () => void) => {
@@ -33,28 +61,62 @@ export class SaveFeedbackStore {
   setScope(scope: string) {
     if (scope === this.snapshot.scope) return;
     this.entries.clear();
+    this.dismissed.clear();
+    this.touchedDismissals = new Set();
     this.inlineKeys.clear();
     this.snapshot = { scope, issues: [], inlineKeys: [] };
+    this.loadDismissals();
     this.emit();
   }
   private emit() {
     for (const listener of this.listeners) listener();
   }
   private publish() {
+    if (this.dismissalStorage && this.dismissalsLoaded && this.snapshot.scope) {
+      const storage = this.dismissalStorage, scope = this.snapshot.scope, keys = [...this.dismissed];
+      const fingerprint = JSON.stringify([scope, keys]);
+      if (fingerprint !== this.lastDismissalWrite) {
+        this.lastDismissalWrite = fingerprint;
+        this.storageQueue = this.storageQueue.then(() => storage.save(scope, keys)).catch(() => { this.lastDismissalWrite = ""; });
+      }
+    }
     this.snapshot = {
       scope: this.snapshot.scope,
       inlineKeys: [...this.inlineKeys],
       issues: [...this.entries.values()].map(
-        ({ key, label, phase, failureMessage, resolution, token }) => ({
+        ({ key, label, phase, failureMessage, resolution, token, actionLabel, attentionRequired }) => ({
           key,
           label,
           phase,
           failureMessage,
+          actionLabel,
+          attentionRequired,
+          bannerDismissed: this.dismissed.has(key),
           ...(resolution ? { resolution: { message: resolution.message, token } } : {}),
         }),
       ),
     };
     this.emit();
+  }
+  dismiss(scope: string, keys: readonly string[]) {
+    if (scope !== this.snapshot.scope) return;
+    keys.forEach(key => { if (this.entries.has(key)) { this.dismissed.add(key); this.touchedDismissals.add(key); } });
+    this.publish();
+  }
+  reportStatus(scope: string, key: string, label: string, message: string | null, retry: () => Promise<unknown>, actionLabel: "Retry" | "Review" = "Retry") {
+    if (!scope || scope !== this.snapshot.scope) return;
+    const prior = this.entries.get(key);
+    if (!message) { this.discard(scope, key); return; }
+    if (prior?.failureMessage === message) return;
+    const retryStatus = async () => {
+      const ticket = this.begin(scope, key, label, retryStatus, message, undefined, actionLabel);
+      // A successful request alone is not a healthy service check. The live
+      // source resolves this issue with reportStatus(null) after verification.
+      try { await retry(); this.finish(ticket, true); }
+      catch (error) { this.finish(ticket, true); throw error; }
+    };
+    const ticket = this.begin(scope, key, label, retryStatus, message, undefined, actionLabel);
+    this.finish(ticket, true);
   }
   showInline(scope: string, key: string, visible: boolean) {
     if (scope !== this.snapshot.scope || this.inlineKeys.has(key) === visible)
@@ -70,6 +132,7 @@ export class SaveFeedbackStore {
     retry: () => Promise<unknown>,
     failureMessage?: string,
     resolution?: { message: string; run: () => Promise<unknown> },
+    actionLabel?: "Retry" | "Review",
   ) {
     if (!scope || this.snapshot.scope !== scope) return null;
     const token = ++this.revision;
@@ -77,10 +140,12 @@ export class SaveFeedbackStore {
       key,
       label,
       phase: "pending",
+      attentionRequired: this.entries.get(key)?.attentionRequired ?? false,
       token,
       retry,
       failureMessage,
       resolution,
+      actionLabel,
     });
     this.publish();
     return { scope, key, token };
@@ -89,12 +154,16 @@ export class SaveFeedbackStore {
     if (!ticket || ticket.scope !== this.snapshot.scope) return;
     const entry = this.entries.get(ticket.key);
     if (!entry || entry.token !== ticket.token) return;
-    if (failed) entry.phase = "failed";
-    else this.entries.delete(ticket.key);
+    if (failed) { entry.phase = "failed"; entry.attentionRequired = true; }
+    else { this.entries.delete(ticket.key); this.dismissed.delete(ticket.key); this.touchedDismissals.add(ticket.key); }
     this.publish();
   }
   discard(scope: string, key: string) {
-    if (scope !== this.snapshot.scope || !this.entries.delete(key)) return;
+    if (scope !== this.snapshot.scope) return;
+    const changed = this.entries.delete(key) || this.dismissed.has(key);
+    this.dismissed.delete(key);
+    this.touchedDismissals.add(key);
+    if (!changed) return;
     this.publish();
   }
   async run<T>(
@@ -131,7 +200,7 @@ export class SaveFeedbackStore {
   async retry(scope: string, key?: string) {
     if (!scope || scope !== this.snapshot.scope) return;
     const failed = [...this.entries.values()].filter(
-      (entry) => entry.phase === "failed" && !entry.resolution && (!key || entry.key === key),
+      (entry) => entry.phase === "failed" && !entry.resolution && (key ? entry.key === key : !entry.key.startsWith("status:")),
     );
     await Promise.allSettled(
       failed.map((entry) => {
