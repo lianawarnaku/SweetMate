@@ -4,6 +4,11 @@ December 7, 2026. Owner requested imported Google events in SweetMate without
 creating SweetMate events in Google Calendar. This supersedes earlier export
 feature and Google verification recording instructions.
 
+December 8 follow-up: the owner explicitly requested the native release.
+[TestFlight 68](../release/testflight-68-2026-12-08.md) is available to both existing
+tester groups. Its signed JS bundle includes readonly event scope and excludes
+the owned/write scope. Phone imports and fresh consent still need owner testing.
+
 ## Changes
 
 - New native OAuth requests contain Calendar events readonly, calendar-list

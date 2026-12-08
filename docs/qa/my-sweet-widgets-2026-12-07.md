@@ -3,6 +3,11 @@
 Implemented December 7, 2026 in the canonical checkout on main. No TestFlight
 build or submission was started.
 
+December 8 follow-up: [TestFlight 68](../release/testflight-68-2026-12-08.md)
+compiled and passed signed-artifact checks, including both app-group provisioning
+profiles and the embedded WidgetKit extension. It is available to both existing
+tester groups. Physical-device rendering and interaction acceptance remain pending.
+
 ## Behavior
 
 - Small Home Screen widget plus circular and rectangular Lock Screen variants.
