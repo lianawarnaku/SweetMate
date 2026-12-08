@@ -5,6 +5,8 @@ Deno.serve(async request => {
   if (request.method === "OPTIONS") return new Response(null, { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization,apikey,content-type,x-client-info", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" } });
   const action = new URL(request.url).pathname.split("/").at(-1);
   if (!((request.method === "GET" && action === "connection") || (request.method === "POST" && ["connect","disconnect","add-chore"].includes(action ?? "")))) return json({ error: "Not found." }, 404);
+  // Reject old native export requests without token refresh or Google writes.
+  if (action === "add-chore") return json({code: "GOOGLE_IMPORT_ONLY", error: "Google Calendar is import-only. SweetMate does not add or change Google events."}, 410);
   const bearer = request.headers.get("Authorization")?.replace(/^Bearer /, "");
   if (!bearer) return json({ error: "Sign in to use Google Calendar." }, 401);
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });

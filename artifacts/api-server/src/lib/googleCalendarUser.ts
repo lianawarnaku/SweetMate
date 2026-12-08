@@ -197,6 +197,7 @@ export async function userCalendarRequest(
   path: string,
   init: RequestInit,
 ): Promise<Response> {
+  if ((init.method ?? "GET").toUpperCase() !== "GET") throw new GoogleCalendarError("GOOGLE_IMPORT_ONLY", 410, "Google Calendar is import-only.", "Google writes are disabled");
   const token = await getUserAccessToken(userId);
   let response: Response;
   try {

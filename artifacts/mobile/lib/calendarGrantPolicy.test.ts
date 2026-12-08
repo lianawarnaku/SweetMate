@@ -7,8 +7,8 @@ runInNewContext(ts.transpileModule(readFileSync("../../supabase/functions/_share
   { exports, Set, Error, Response, Request, URLSearchParams, AbortSignal, Date, fetch: () => { throw Error("No real Google calls"); } });
 const prefix = "https://www.googleapis.com/auth/";
 const scopes = (values: string[]) => values.map(s => prefix + s).join(" ");
-for (const values of [["calendar"], ["calendar.events"], ["calendar.events.readonly", "calendar.events.owned"]]) assert(exports.permitsCalendarConnection(scopes(values)));
-for (const values of [[], ["calendar.events.readonly"], ["calendar.events.owned"], ["tasks.readonly"], ["calendar.events.evil"]]) assert(!exports.permitsCalendarConnection(scopes(values)));
+for (const values of [["calendar"], ["calendar.events"], ["calendar.readonly"], ["calendar.events.readonly"]]) assert(exports.permitsCalendarConnection(scopes(values)));
+for (const values of [[], ["calendar.events.owned"], ["tasks.readonly"], ["calendar.events.evil"]]) assert(!exports.permitsCalendarConnection(scopes(values)));
 assert(!exports.permitsCalendarConnection(undefined));
 const expected = { id: "app-user", identities: [{ provider: "google", identity_data: { sub: "google-user" } }] };
 async function attempt(scope: string | undefined, identity = "google-user", body: any = {}) {
@@ -24,7 +24,7 @@ async function attempt(scope: string | undefined, identity = "google-user", body
   try { result = await service.connect(expected, { refreshToken: "fixture-refresh", ...body }); } catch (e) { failure = e; }
   return { result, failure, writes, calls };
 }
-for (const values of [["calendar.events"], ["calendar"], ["calendar.events.readonly", "calendar.events.owned", "calendar.calendarlist.readonly", "tasks.readonly"]]) {
+for (const values of [["calendar.events"], ["calendar"], ["calendar.events.readonly", "calendar.calendarlist.readonly", "tasks.readonly"]]) {
   const f = await attempt(scopes(values)); assert.equal(f.result.success, true); assert.equal(f.writes.length, 1);
   assert.equal(f.writes[0].row.user_id, "app-user"); assert.equal(f.writes[0].row.scope, scopes(values));
 }
@@ -38,6 +38,10 @@ for (const values of [["calendar.events"], ["calendar"], ["calendar.events.reado
 }
 const client = readFileSync("lib/googleCalendarConnection.ts", "utf8");
 assert(client.includes('"https://www.googleapis.com/auth/calendar.events.readonly"'));
-assert(client.includes('"https://www.googleapis.com/auth/calendar.events.owned"'));
+assert(!client.includes('"https://www.googleapis.com/auth/calendar.events.owned"'));
 assert(!client.includes('"https://www.googleapis.com/auth/calendar.events",'), "new clients do not request all-calendar writes");
 console.log("Google grants: narrow/legacy acceptance, partial/forged scopes, identity isolation and trusted token-response storage passed.");
+
+const noCalls = exports.createCalendarService({}, {}, async () => { throw Error('Google must not be called for export'); });
+await assert.rejects(() => noCalls.add('me', {}), (e: any) => e.code === 'GOOGLE_IMPORT_ONLY');
+await assert.rejects(() => noCalls.authorizedRequest('me', 'https://www.googleapis.com/calendar/v3/calendars/primary/events', {method: 'POST'}), (e: any) => e.code === 'GOOGLE_IMPORT_ONLY');

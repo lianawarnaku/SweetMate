@@ -2,6 +2,7 @@ const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_CALENDAR_API = "https://www.googleapis.com/calendar/v3";
 
 type GoogleErrorCode =
+  | "GOOGLE_IMPORT_ONLY"
   | "GOOGLE_NOT_CONFIGURED"
   | "GOOGLE_RECONNECT_REQUIRED"
   | "GOOGLE_PERMISSION_DENIED"

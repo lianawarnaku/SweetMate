@@ -40,8 +40,8 @@ assert(
 
 assert(
   calendarRoute.includes('router.post("/calendar/add-chore", requireUser') &&
-    calendarRoute.includes("userCalendarRequest("),
-  "add-chore must run behind requireUser and act on the caller's own calendar",
+    calendarRoute.includes("GOOGLE_IMPORT_ONLY") && !calendarRoute.includes("userCalendarRequest("),
+  "legacy add-chore must reject without calling Google",
 );
 assert(
   connectionRoute.includes('router.post("/calendar/connect", requireUser') &&
@@ -126,7 +126,7 @@ const exportImports: Record<string, any> = {
   "expo-crypto": {}, "./durableOperations": {}, "./saveFeedback": {}, "expo-calendar/legacy": {}, "react-native": {}, "./supabase": {},
 };
 runInNewContext(exportJs, { exports: exportModule, require: (name: string) => { strict(name in exportImports); return exportImports[name]; } });
-await exportModule.addChoreToGoogleCalendar({ id: "new", title: "Dishes", dueDate: "2026-11-13T04:59:00.000Z", scheduledDate: "2026-11-12" });
-strict.equal(exportPosts[0].body.dueDate, "2026-11-12", "New York chore must appear as all-day on Nov 12, not Nov 13");
-strict.equal(exportPosts[0].path, "/calendar/add-chore");
-console.log("Google Calendar household-date export test passed");
+await strict.rejects(() => exportModule.addChoreToGoogleCalendar({ id: "new", title: "Dishes", dueDate: "2026-11-13T04:59:00.000Z", scheduledDate: "2026-11-12" }), /import-only/);
+await strict.rejects(() => exportModule.exportChoreToDestinations('me', {}, 'both'), /import-only/);
+strict.equal(exportPosts.length, 0, "stale export callers must never send a Google request");
+console.log("Google Calendar import-only legacy caller checks passed");

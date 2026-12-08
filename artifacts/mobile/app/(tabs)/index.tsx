@@ -1,3 +1,4 @@
+import { choreDefinitionId } from "@/lib/choreIdentity";
 import { GlassButton } from "@/components/GlassButton";
 import * as Crypto from "expo-crypto";
 import { PersonalTaskSheet } from "@/components/PersonalTaskSheet";
@@ -32,6 +33,7 @@ import { KEYBOARD_BEHAVIOR } from "@/lib/keyboard";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
+import * as Linking from "expo-linking";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -78,14 +80,11 @@ import { motion, radii, spacing, typography } from "@/constants/designTokens";
 import { success as hapticSuccess, tapLight } from "@/lib/haptics";
 import { clampTabIndicatorX, resolveDraggedTabIndex } from "@/lib/tabBarGesture";
 import { useDraggableSheet } from "@/hooks/useDraggableSheet";
-import { useChoreLifecycleNow } from "@/hooks/useChoreLifecycleNow";
+import { useScreenChoreLifecycleNow as useChoreLifecycleNow } from "@/hooks/useScreenChoreLifecycleNow";
 import { useAccessibilityPreferences } from "@/hooks/useAccessibilityPreferences";
 import {
   exportChoreToDestinations,
-  getExternalTaskDestination,
   removeMappedReminderIfPresent,
-  setExternalTaskDestination,
-  type ExternalTaskDestination,
 } from "@/lib/externalTasks";
 import { reportRuntimeError } from "@/lib/runtimeDiagnostics";
 import { isActiveSweetMember, resolveChorePermissions } from "@/lib/chorePermissions";
@@ -109,6 +108,9 @@ import {
   activeChores,
   choresActiveOnSelectedDay,
   isArchivedIncomplete,
+  isArchivedChore,
+  reopenedChoreDestination,
+  visibleChoreCalendarItems,
   isRecentlyCompleted,
 } from "@/lib/choreLifecycle";
 
@@ -261,7 +263,7 @@ function TodayFocusCard({
                 {chore.title}
               </Text>
               <Text style={[styles.upNextMeta, { color: colors.mutedForeground }]}>
-                {chore.weeklyWindowEnd ? `Planned ${chore.plannedDate} · Complete by ${chore.weeklyWindowEnd}` : formatDueDate(chore.dueDate, new Date(), timezone, chore.scheduledDate)}
+                {chore.skippedAt ? "Skipped turn · Saved in history" : chore.weeklyWindowEnd ? `Planned ${chore.plannedDate} · Complete by ${chore.weeklyWindowEnd}` : formatDueDate(chore.dueDate, new Date(), timezone, chore.scheduledDate)}
               </Text>
             </View>
             <View style={[styles.upNextAction, { borderColor: colors.border }]}>
@@ -281,7 +283,6 @@ function TodayFocusCard({
     </Reanimated.View>
   );
 }
-
 
 function isToday(dateStr: string) {
   const d = new Date(dateStr);
@@ -351,16 +352,16 @@ function ChoreRow({
     ? colors.primary
     : colors.mutedForeground;
 
-
   return (
     <MyDayRow completed={chore.completed} departing={departing}>
       <TouchableOpacity
         style={styles.checkBox}
         onPress={handleCheckPress}
         accessibilityRole="checkbox"
-        accessibilityState={{ checked: chore.completed }}
+        disabled={Boolean(chore.skippedAt)}
+        accessibilityState={{ checked: chore.completed, disabled: Boolean(chore.skippedAt) }}
         aria-checked={chore.completed}
-        accessibilityLabel={`${chore.completed ? "Mark incomplete" : "Mark complete"}: ${chore.title}`}
+        accessibilityLabel={`${chore.skippedAt ? "Skipped turn" : chore.completed ? "Mark incomplete" : "Mark complete"}: ${chore.title}`}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
         <GlassCheckCircle state={chore.completed ? "checked" : overdue ? "overdue" : "idle"} />
@@ -462,12 +463,26 @@ export default function MyChoresScreen() {
   const { reduceMotion } = useAccessibilityPreferences();
   const { listView, pinchGesture } =
     usePinchListView(currentUserId, "home");
-  const lifecycleNow = useChoreLifecycleNow(chores);
+  const lifecycleNow = useChoreLifecycleNow(chores, householdTimezone);
   const [filter, setFilter] = useState<Filter>("today");
   const [showEarlierChores, setShowEarlierChores] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [weekOffset, setWeekOffset] = useState(0);
   const [calendarExpanded, setCalendarExpanded] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    const openWidgetDay = (url: string | null) => {
+      if (!mounted || !url || Linking.parse(url).queryParams?.widget !== 'my-sweet') return;
+      setFilter('today');
+      setSelectedDate(new Date());
+      setWeekOffset(0);
+      setShowEarlierChores(true);
+      setCalendarExpanded(false);
+    };
+    void Linking.getInitialURL().then(openWidgetDay);
+    const subscription = Linking.addEventListener('url', event => openWidgetDay(event.url));
+    return () => { mounted = false; subscription.remove(); };
+  }, []);
   const { expandedHomeSections, toggleSection } = useHomeSections(currentUserId);
   const choreFeedback = useCompletionFeedback(
     `home-chores:${householdId ?? ""}:${currentUserId}:${filter}:${selectedDate.toDateString()}:${Boolean(expandedHomeSections["my-chores"])}`,
@@ -515,22 +530,6 @@ export default function MyChoresScreen() {
     setShowModal(false);
     setEditingChoreId(null);
   }, showModal, () => Keyboard.dismiss());
-  const [calendarDestination, setCalendarDestinationState] =
-    useState<ExternalTaskDestination | null | undefined>(undefined);
-
-  useEffect(() => {
-    let active = true;
-    getExternalTaskDestination(currentUserId)
-      .then((destination) => {
-        if (active) setCalendarDestinationState(destination);
-      })
-      .catch((error) =>
-        reportRuntimeError("Load calendar destination preference", error),
-      );
-    return () => {
-      active = false;
-    };
-  }, [currentUserId]);
 
   const shoppingListsById = useMemo(
     () => new Map(shoppingLists.map((list) => [list.id, list])),
@@ -578,6 +577,23 @@ export default function MyChoresScreen() {
     },
     [chores, currentUserId, householdId],
   );
+  const completionViewScope = `${householdId}:${currentUserId}`;
+  const previousPersonalCompletion = useRef({ scope: completionViewScope, ids: new Set<string>() });
+  useEffect(() => {
+    const previous = previousPersonalCompletion.current;
+    previousPersonalCompletion.current = { scope: completionViewScope, ids: new Set(myChores.filter(chore => chore.completed).map(chore => chore.id)) };
+    if (previous.scope !== completionViewScope) return;
+    const reopened = myChores.filter(chore => !chore.completed && previous.ids.has(chore.id))
+      .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))[0];
+    if (!reopened) return;
+    const destination = reopenedChoreDestination(reopened, new Date(), householdTimezone);
+    choreFeedback.cancelCompletion(reopened.id);
+    if (destination.day) setSelectedDate(new Date(`${destination.day}T12:00:00`));
+    setFilter(destination.filter);
+    setShowEarlierChores(true);
+    if (!expandedHomeSections["my-chores"]) toggleSection("my-chores");
+  }, [myChores, completionViewScope, householdTimezone, choreFeedback.cancelCompletion, expandedHomeSections, toggleSection]);
+
   const activePersonalChores = useMemo(
     () => activeChores(myChores, lifecycleNow, householdTimezone),
     [householdTimezone, lifecycleNow, myChores],
@@ -594,7 +610,7 @@ export default function MyChoresScreen() {
     () =>
       activePersonalChores.filter((chore) => {
         if (chore.skippedAt) return false;
-        if (isChoreActiveOnDay(chore, lifecycleNow)) return true;
+        if (isChoreActiveOnDay(chore, lifecycleNow, householdTimezone)) return true;
         // The active-day selector intentionally excludes completed chores. Keep
         // work finished today in the progress denominator after checking it off.
         const today = householdDateKey(lifecycleNow, householdTimezone);
@@ -607,51 +623,10 @@ export default function MyChoresScreen() {
   const todayIncompleteChores = todayChores.filter((chore) => !chore.completed);
   const upNextChore = selectUpNextChore(todayIncompleteChores);
   const archivedPersonalChoreCount = useMemo(
-    () => myChores.filter((chore) => isArchivedIncomplete(chore, lifecycleNow)).length,
+    () => myChores.filter((chore) => isArchivedChore(chore, lifecycleNow)).length,
     [lifecycleNow, myChores],
   );
-  const chooseCalendarDestination = (
-    showSavedConfirmation = false,
-  ): Promise<ExternalTaskDestination | null> =>
-    new Promise((resolve) => {
-      const save = (destination: ExternalTaskDestination) => {
-        setExternalTaskDestination(currentUserId, destination)
-          .then(() => {
-            setCalendarDestinationState(destination);
-            if (showSavedConfirmation) {
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            }
-            resolve(destination);
-          })
-          .catch((error) => {
-            reportRuntimeError("Save calendar destination preference", error);
-            resolve(null);
-          });
-      };
-
-      const ios = Platform.OS === "ios";
-      showPopup({
-        title: "Where should this chore go?",
-        message: ios ? "Choose Google Calendar, Apple Reminders, or both. Your choice is saved." : "SweetMate can open this chore in Google Calendar.",
-        dismissible: false,
-        actions: [
-          { label: "Cancel", onPress: () => resolve(null) },
-          { label: "Google Calendar", primary: true, onPress: () => save("googleCalendar") },
-          ...(ios ? [
-            { label: "Reminders", onPress: () => save("reminders") },
-            { label: "Both", onPress: () => save("both") },
-          ] : []),
-        ],
-      });
-    });
-
-  const calendarDestinationLabel =
-    calendarDestination === "both"
-      ? "Google Calendar and Apple Reminders"
-      : calendarDestination === "reminders"
-        ? "Apple Reminders"
-        : "Google Calendar";
-  const addChoreToCalendar = async (choreId: string) => {
+  const addChoreToReminders = async (choreId: string) => {
     if (calendarExportsInFlight.current.has(choreId)) return;
     calendarExportsInFlight.current.add(choreId);
     try {
@@ -659,17 +634,7 @@ export default function MyChoresScreen() {
       if (!chore) {
         throw new Error("This chore is no longer available.");
       }
-      const savedDestination =
-        calendarDestination === undefined
-          ? await getExternalTaskDestination(currentUserId)
-          : calendarDestination;
-      if (calendarDestination === undefined) {
-        setCalendarDestinationState(savedDestination);
-      }
-      const destination =
-        savedDestination ?? (await chooseCalendarDestination());
-      if (!destination) return;
-      const result = await exportChoreToDestinations(
+      await exportChoreToDestinations(
         currentUserId,
         {
           id: chore.id,
@@ -683,25 +648,13 @@ export default function MyChoresScreen() {
           points: chore.points,
           includePoints: pointsEnabled,
         },
-        destination,
+        "reminders",
       );
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      if (result.googleAlreadyAdded) {
-        throw new Error("Already added to Google Calendar.");
-      }
     } catch (error) {
-      reportRuntimeError(`Add chore to ${calendarDestinationLabel}`, error, {
+      reportRuntimeError("Add chore to Apple Reminders", error, {
         choreId,
       });
-      if (calendarDestination == null) {
-        showPopup({
-          title: "Couldn't add to calendar",
-          message: error instanceof Error
-            ? error.message
-            : "Google Calendar could not create the event. Please try again.",
-          actions: [{ label: "Got it", primary: true }],
-        });
-      }
       throw error;
     } finally {
       calendarExportsInFlight.current.delete(choreId);
@@ -736,12 +689,12 @@ export default function MyChoresScreen() {
   }, [monthDays, weekDays]);
   const calendarItems = useMemo(
     () =>
-      deriveCalendarItems(
+      visibleChoreCalendarItems(deriveCalendarItems(
         { chores, shoppingItems, shoppingLists, expenses, roommates, currentUserId, householdId, timezone: householdTimezone, dayPreferences: choreDayPreferences, dayOverrides: choreDayOverrides, personalItems: personalSchedule.items },
         calendarRange.start,
         calendarRange.end,
         lifecycleNow,
-      ),
+      ), chores, lifecycleNow, item => item.type === "chore" ? item.sourceId : null),
     [calendarRange, chores, currentUserId, expenses, householdId, householdTimezone, lifecycleNow, roommates, shoppingItems, shoppingLists, choreDayPreferences, choreDayOverrides, personalSchedule.items],
   );
   const calendarItemsByDate = useMemo(
@@ -882,14 +835,14 @@ export default function MyChoresScreen() {
   const filtered = useMemo(
     () => {
       const now = lifecycleNow;
-      const candidates = filter === "archived" ? myChores : filter === "day" ? selectedDayChores : activePersonalChores;
+      const candidates = filter === "archived" || filter === "done" ? myChores : filter === "day" ? selectedDayChores : activePersonalChores;
       return candidates
         .filter((chore) => {
           if (filter === "archived") {
-            return isArchivedIncomplete(chore, now) || choreFeedback.completingIds.has(chore.id);
+            return isArchivedChore(chore, now) || choreFeedback.completingIds.has(chore.id);
           }
           if (filter === "today") {
-            return isChoreActiveOnDay(chore, now) || choreFeedback.completingIds.has(chore.id);
+            return isChoreActiveOnDay(chore, now, householdTimezone) || choreFeedback.completingIds.has(chore.id);
           }
           if (filter === "done") return isRecentlyCompleted(chore, now);
           if (filter === "day") {
@@ -904,7 +857,7 @@ export default function MyChoresScreen() {
           return aCompleted === bCompleted ? 0 : aCompleted ? 1 : -1;
         });
     },
-    [activePersonalChores, choreFeedback.completingIds, filter, lifecycleNow, myChores, selectedDate, selectedDayChores],
+    [activePersonalChores, choreFeedback.completingIds, filter, lifecycleNow, householdTimezone, myChores, selectedDate, selectedDayChores],
   );
   const displayedChores = useMemo(() => {
     if (filter !== "today") return filtered;
@@ -912,7 +865,7 @@ export default function MyChoresScreen() {
       expanded: showEarlierChores,
       isOverdue: (chore) => isChoreOverdue({ ...chore, completed: chore.completed && !choreFeedback.completingIds.has(chore.id) }, lifecycleNow, householdTimezone),
       keyForRepeatedItem: (chore) => chore.recurring
-        ? chore.title.trim().toLocaleLowerCase()
+        ? choreDefinitionId(chore)
         : chore.id,
     }).visibleItems;
   }, [choreFeedback.completingIds, filter, filtered, showEarlierChores, lifecycleNow, householdTimezone]);
@@ -926,7 +879,6 @@ export default function MyChoresScreen() {
     requestedAgendaDay.current = `${householdId}:${currentUserId}:${agendaDay}`;
     void personalSchedule.sync(agendaDay).catch(() => {});
   }, [showPersonalAgenda, personalSchedule.loading, personalSchedule.sync, agendaDay, currentUserId, householdId]);
-
 
   const focusKey = JSON.stringify([householdId, currentUserId, choreLocalDateKey(lifecycleNow)]);
   const todayFocusDay = householdDateKey(lifecycleNow, householdTimezone);
@@ -1313,7 +1265,7 @@ export default function MyChoresScreen() {
                     f === "today"
                       ? "Show today's chores"
                       : f === "done"
-                        ? "Show chores completed in the last 7 days"
+                        ? "Show chores completed in the last 24 hours"
                         : `Show ${archivedPersonalChoreCount} archived chores`
                   }
                   label={f === "today" ? "Today" : f === "done" ? "Completed" : ""}
@@ -1323,7 +1275,7 @@ export default function MyChoresScreen() {
             {expandedHomeSections["my-chores"] && showPersonalAgenda && <PersonalAgenda
               key={`personal-agenda:${householdId}:${currentUserId}`} items={personalSchedule.items} chores={displayedChores}
               day={agendaDay} timezone={agendaTimezone}
-              hasCompletedChores={myChores.some(chore => chore.completed && Boolean(chore.completedAt) && householdDateKey(new Date(chore.completedAt!), agendaTimezone) === agendaDay)}
+              hasCompletedChores={myChores.some(chore => isRecentlyCompleted(chore, lifecycleNow) && Boolean(chore.completedAt) && householdDateKey(new Date(chore.completedAt!), agendaTimezone) === agendaDay)}
               onUpdateItem={personalSchedule.updateTask}
                 onEditPersonal={id=>{const row=personalSchedule.personalTasks.rows.find(row=>`personal:${row.id}`===id);if(row)setPersonalDraft({id:row.id,title:row.title,date:row.task_date,time:row.task_time?.slice(0,5)??null,timezone:row.timezone,revision:row.revision});}} saveScope={personalSchedule.saveScope}
               renderChore={(chore) => <ChoreRow chore={chore} onSetCompleted={updateHomeChoreCompletion}
@@ -1331,7 +1283,7 @@ export default function MyChoresScreen() {
             />}
             {expandedHomeSections["my-chores"] && filter === "done" ? (
               <Text style={[styles.doneRetentionHint, { color: colors.mutedForeground }]}>
-                Completed chores stay here for 7 days. Older activity is available in Calendar.
+                Completed chores stay here for 24 hours. Older records stay saved for undo and review.
               </Text>
             ) : null}
             {expandedHomeSections["my-chores"] && hiddenEarlierChoreCount > 0 ? (
@@ -1373,9 +1325,9 @@ export default function MyChoresScreen() {
             }
             subtitle={
               filter === "done"
-                ? "Completed chores from the last seven days will appear here."
+                ? "Completed chores from the last 24 hours will appear here."
                 : filter === "archived"
-                  ? "Older incomplete chores will appear here when they need review."
+                  ? "Older incomplete chores and skipped turns appear here for review."
                   : undefined
             }
           />
@@ -1544,25 +1496,17 @@ export default function MyChoresScreen() {
             icon: actionChore.completed ? "rotate-ccw" as const : "check-circle" as const,
             onPress: () => updateHomeChoreCompletion(actionChore.id, !actionChore.completed),
           }] : []),
-          {
+          ...(Platform.OS === "ios" ? [{
             key: "calendar",
-            label: `Add to ${calendarDestinationLabel}`,
+            label: "Add to Apple Reminders",
             icon: "calendar" as const,
-            successMessage: "Added to Google Calendar",
+            successMessage: "Added to Apple Reminders",
             runAfterDismiss: true,
             onPress: () => {
-              return addChoreToCalendar(actionChore.id);
+              return addChoreToReminders(actionChore.id);
             },
-          },
-          {
-            key: "calendar-destination",
-            label: "Change calendar destination",
-            icon: "settings" as const,
-            runAfterDismiss: true,
-            onPress: () => {
-              return chooseCalendarDestination(true).then(() => undefined);
-            },
-          },
+          }] : []),
+
           ...(permissionsForChore(actionChore).canEdit ? [
           {
             key: "edit",

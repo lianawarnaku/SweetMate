@@ -83,6 +83,26 @@
             "enableSceneSupport": true
           }
         }
+      ],
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.com.homieapplication.homie",
+          "widgets": [
+            {
+              "name": "MySweetProgress",
+              "displayName": "My Sweet",
+              "description": "Your chores, calendar and personal items completed today.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "accessoryRectangular",
+                  "accessoryCircular"
+                ]
+              }
+            }
+          ]
+        }
       ]
     ],
     "experiments": {

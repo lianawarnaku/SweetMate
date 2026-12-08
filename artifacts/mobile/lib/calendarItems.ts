@@ -163,8 +163,10 @@ export function deriveCalendarItems(
   for (const occurrence of entries) {
     if (occurrence.assignedTo !== sources.currentUserId) continue;
     const saved = savedById.get(occurrence.id);
-    const date = localCalendarDate(occurrence.completed && saved?.completedAt
-      ? (sources.timezone ? householdDateKey(new Date(saved.completedAt), sources.timezone) : saved.completedAt)
+    const completion = saved?.completedAt ? new Date(saved.completedAt) : null;
+    const validCompletion = completion && Number.isFinite(completion.getTime());
+    const date = localCalendarDate(occurrence.completed && validCompletion
+      ? (sources.timezone ? householdDateKey(completion, sources.timezone) : saved!.completedAt!)
       : occurrence.plannedDate ?? occurrence.scheduledDate);
     if (!date || date < rangeStart || date > rangeEnd) continue;
     const key = occurrenceKey("chore", occurrence.id, date);

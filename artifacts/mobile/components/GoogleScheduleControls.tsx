@@ -111,7 +111,7 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
               {sources.calendars.map((item) => row(item.id, item.name, calendarIds, setCalendarIds))}
               <Text style={[styles.label, { color: colors.mutedForeground }]}>GOOGLE TASKS</Text>
               {sources.taskLists.map((item) => row(item.id, item.name, taskIds, setTaskIds))}
-              <Text style={[styles.meta, { color: colors.mutedForeground }]}>Selected calendars and task lists sync automatically. Day is before 6 PM; Night starts at 6 PM.</Text>
+              <Text style={[styles.meta, { color: colors.mutedForeground }]}>Import only. Selected calendars and task lists appear in My Sweet. SweetMate never adds or changes Google events. Day is before 6 PM; Night starts at 6 PM.</Text>
               {householdId && <View style={styles.sharing}>
                 <View style={{ flex: 1, gap: 5 }}><Text style={[styles.name, { color: colors.foreground }]}>Share my busy status</Text><Text style={[styles.meta, { color: colors.mutedForeground }]}>Roommates see only “Busy” and the end time while an event is happening.</Text></View>
                 <AppSwitch value={shareBusy} onValueChange={setShareBusy} disabled={busy} accessibilityLabel="Share my calendar busy status with this household" />

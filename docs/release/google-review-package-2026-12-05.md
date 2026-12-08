@@ -18,13 +18,36 @@ justify deleting working credentials during release preparation.
 
 ## Scope explanation — paste after real video is available
 
-SweetMate combines a private schedule with household chores. calendar.calendarlist.readonly lets users choose calendars. calendar.events.readonly imports selected calendar titles/times; free-busy lacks those details. calendar.events.owned exports a chore to the user's primary calendar only on explicit action; readonly cannot write and app.created cannot target that existing calendar. tasks.readonly imports selected Tasks lists/items; SweetMate completion/time changes do not write back. Identity scopes match the connected account. Older installed builds requested calendar.events; build 63 requests readonly+owned. Legacy scope retirement awaits accepted client migration; no shared-calendar writes are offered. Google content is excluded from analytics/ads. Disconnect and deletion are explained at https://sweetmate.info/privacy.
+December 7: the owner requested Google Calendar import-only behavior. New app
+code requests calendar.events.readonly, calendar.calendarlist.readonly and
+ tasks.readonly, plus identity/offline access. It no longer requests write scopes.
+Server exports are disabled, including for old installed apps. Before final
+submission, reconcile the console's remaining legacy calendar.events and
+calendar.events.owned declarations with the accepted read-only native build.
+Do not claim old grants were automatically narrowed or delete active clients.
 
-This explanation is conditional on keeping the legacy declaration. After verified
-retirement, remove its sentence and the obsolete console declaration together.
-Do not say that broad access is necessary for the narrowed candidate.
+SweetMate displays a private schedule alongside household chores.
+calendar.calendarlist.readonly allows users to select calendars;
+calendar.events.readonly imports selected event titles and times; free-busy lacks
+these details. tasks.readonly imports selected task lists and tasks. SweetMate's
+completion/time changes stay local and do not modify Google originals. No
+Google Calendar events are created, edited or deleted. Identity scopes match the
+connected account. Google content is excluded from analytics and ads. Disconnect
+and deletion are described at https://sweetmate.info/privacy.
+
+Video: demonstrate consent, calendar/task-list selection, imports and local-only
+completion. **Do not record chore export**; that feature has been removed at the
+owner's request. The earlier owner handoff's export steps are historical.
 
 ## Branding explanation — truthful manual-review draft
+
+December 7 follow-up: the owner explicitly requested submission. In the live
+console, View issues → I believe the issues found are incorrect → Proceed opens
+the combined Prepare for verification form. Reason "The finding is incorrect"
+and the explanation below were entered. Confirm remains disabled because scope
+justification and the real demo video are missing. No appeal has been submitted;
+the prepared form was left open as a handoff. Do not remove working scopes or
+invent a video to bypass this blocker.
 
 Please manually review the logo-identity finding for SweetMate. The house mark is
 the product's existing shared-home identity, used for its iOS app and public

@@ -10,7 +10,6 @@ const CALENDAR_SCOPE = [
   "email",
   "profile",
   "https://www.googleapis.com/auth/calendar.events.readonly",
-  "https://www.googleapis.com/auth/calendar.events.owned",
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
   "https://www.googleapis.com/auth/tasks.readonly",
 ].join(" ");

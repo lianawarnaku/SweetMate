@@ -1,3 +1,4 @@
+import { MySweetWidgetSync } from "@/components/MySweetWidgetSync";
 import { AppSaveFeedback } from "@/components/SaveFeedbackNotice";
 import { PasswordRecoveryBoundary } from "@/components/PasswordRecoveryScreen";
 import { PushNotificationManager } from "@/components/PushNotificationManager";
@@ -123,6 +124,7 @@ export default function RootLayout() {
             style={{ flex: 1, backgroundColor: BRAND_BASE_DARK }}
           >
             <AppProvider session={session}>
+              <MySweetWidgetSync userId={session?.user.id ?? null} />
               <ThemedAppSurface launching={launching}>
                 <NavigationThemeProvider>
                   <WebThemeFocusStyles />

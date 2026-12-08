@@ -88,7 +88,7 @@ assert(
 );
 
 const legacyDone = { ...base, id: "legacy", completed: true, completedAt: undefined };
-assert(isActiveChore(legacyDone, now), "legacy completion without a trustworthy timestamp must not be silently archived");
+assert(!isActiveChore(legacyDone, now), "legacy completion without a trustworthy timestamp stays in history rather than lingering as active checked work");
 
 const sunday = startOfLocalWeek(now);
 assert(sunday.getDay() === 0, "the app's local calendar week must begin Sunday");

@@ -96,3 +96,11 @@ assert(recovered.find(chore => chore.id === base.id)?.title === pendingEdit.titl
 assert(!recovered.some(chore => chore.id === unrelated.id), "refresh must preserve a pending local deletion");
 assert(mergeChoreSnapshot([base], new Map([[base.id, baseRow]]), [choreToRow(freshChart)!]).length === 1, "retired chart rows must leave the local snapshot");
 console.log("Missed chart event recovery preserves local edits, deletions and retired rows");
+
+const undoneVersioned = [{ ...base, completed: false, completionRevision: 4, updatedAt: "2026-08-27T12:00:00Z" }];
+const legacyChecked = choreToRow({ ...base, completed: true, completedAt: "2026-08-27T11:00:00Z", updatedAt: "2026-08-30T12:00:00Z" })!;
+assert(applyChoreRowEvent(undoneVersioned, "UPDATE", legacyChecked) === undoneVersioned, "an unversioned old-client response cannot re-check a newer undo even with a later device clock");
+assert(mergeChoreSnapshot(undoneVersioned, new Map([[base.id, legacyChecked]]), [legacyChecked])[0].completed === false, "snapshot recovery preserves the newer undo against legacy checked state");
+
+assert(mergeChoreSnapshot(undoneVersioned, new Map([[base.id, choreToRow(undoneVersioned[0])!]]), [legacyChecked])[0].completed === false, "a late stale read cannot re-check an already acknowledged undo");
+assert(mergeChoreSnapshot(undoneVersioned, new Map([[base.id, choreToRow(undoneVersioned[0])!]]), []).length === 0, "revision protection still respects a confirmed deletion");

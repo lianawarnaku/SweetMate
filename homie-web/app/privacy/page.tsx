@@ -71,23 +71,19 @@ export default function PrivacyPage() {
 
         <h2>Optional Google Calendar and Tasks connection</h2>
         <p>
-          When you connect Google Calendar in Settings, updated app versions
-          request calendar.events.readonly and calendar.events.owned; older
-          versions request calendar.events. Both also request
-          calendar.calendarlist.readonly and tasks.readonly, plus offline access.
-          Read access imports the calendars and Google Tasks lists you choose.
-          Write access exports selected chores to your primary calendar; SweetMate
-          does not use it to edit shared-calendar events. The Google connection
-          belongs to your account; importing and Busy sharing are configured
-          separately for each household. Basic Google sign-in remains separate
-          from these permissions.
+          Google Calendar is an optional, import-only connection. New app versions
+          request calendar.events.readonly, calendar.calendarlist.readonly and
+          tasks.readonly, plus offline access. Selected calendars and Google Tasks
+          lists appear privately in SweetMate. SweetMate does not add, edit or
+          delete Google Calendar events or Google Tasks. Older installed versions
+          may still request calendar.events or calendar.events.owned; these legacy
+          write permissions are not used, and server-side exports are disabled.
+          Reconnecting with an updated app after revoking the old connection
+          replaces the old grant with read-only permissions.
         </p>
         <p>
-          Exported events contain chore titles, due dates, and any provided
-          descriptions, assignees, household names, and categories. They are
-          all-day events with a popup reminder. People with access to your Google
-          calendar may see them under your Google sharing settings. Exporting
-          creates a copy; later SweetMate changes do not update that copy.
+          Previously exported events stay in Google Calendar until you remove them
+          there. SweetMate does not delete those existing copies.
         </p>
         <p>
           Imported events and tasks are stored privately in SweetMate, including
@@ -105,7 +101,7 @@ export default function PrivacyPage() {
           tokens, cached access tokens and expiry, granted permissions, and
           connection timestamps in a per-user Supabase table that ordinary app
           database clients cannot read. The backend uses these credentials to
-          renew access, synchronize your selected resources, and perform exports.
+          renew access and import your selected resources.
           Imported entries and schedule preferences are accessible only to their
           owner, apart from the optional Busy indicator described above.
         </p>
@@ -271,7 +267,7 @@ export default function PrivacyPage() {
         <h2>Service providers and website requests</h2>
         <p>
           Supabase provides authentication, database, and realtime services.
-          Google processes sign-in, requested Calendar exports, and selected schedule imports. Expo/EAS
+          Google processes sign-in and selected schedule imports. Expo/EAS
           supports app delivery, updates, and optional push notifications, with
           Apple or Google providing device notification delivery. Device push
           tokens are used for notification delivery; nudge push content does not

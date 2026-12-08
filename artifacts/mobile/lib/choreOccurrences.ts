@@ -97,9 +97,9 @@ export function choreOccurrenceIdentity(chore: Chore): string {
   return `${chore.householdId ?? "unknown"}:${chore.recurrenceSeriesId ?? chore.id}:${choreScheduledDate(chore)}`;
 }
 
-export function isChoreActiveOnDay(chore: Chore, selectedDay: Date): boolean {
-  const scheduled = chore.plannedDate ?? choreScheduledDate(chore);
-  const selected = choreLocalDateKey(selectedDay);
+export function isChoreActiveOnDay(chore: Chore, selectedDay: Date, timezone?: string): boolean {
+  const scheduled = chore.plannedDate ?? choreScheduledDate(chore, timezone);
+  const selected = timezone ? householdDateKey(selectedDay, timezone) : choreLocalDateKey(selectedDay);
   return !chore.completed && !chore.skippedAt && Boolean(scheduled && selected && scheduled <= selected);
 }
 

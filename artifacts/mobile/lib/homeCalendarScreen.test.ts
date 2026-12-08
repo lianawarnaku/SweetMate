@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
-import { isChoreActiveOnDay, choreLocalDateKey, choreScheduledDate } from "./choreOccurrences.ts";
+import { compactOverdueItems } from "./overdueDisplay.ts";
+import { choreDefinitionId } from "./choreIdentity.ts";
+import { isChoreActiveOnDay, choreLocalDateKey, choreScheduledDate, isChoreOverdue } from "./choreOccurrences.ts";
 import { householdDateKey } from "./choreTimezone.ts";
 import { localDateKey } from "./calendarItems.ts";
 import { scheduleDateKey } from "./personalSchedule.ts";
@@ -31,6 +33,7 @@ function fixture(savedList = false, savedDismissal = false, reduceMotion = false
   const passthrough = (items: any) => items;
   const empty = () => [];
   const modules: Record<string, any> = {
+    "expo-linking": { getInitialURL: async () => null, addEventListener: () => ({remove() {}}), parse: () => ({queryParams: {}}) },
     "expo-crypto":{randomUUID:()=>"personal-fixture-id"},
     react, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "Fragment" },
     "react-native": { View: "NativeView", Text: "Text", TouchableOpacity: "Button", Modal: "Modal", KeyboardAvoidingView: "Keyboard", Animated: { Value, View: "AnimatedView", timing: () => animation, spring: () => animation }, Dimensions: { get: () => ({ width: 390, height: 844 }) }, PanResponder: { create: () => ({ panHandlers: {} }) }, Platform: { OS: "ios" }, StyleSheet: { create: passthrough, absoluteFill: {}, hairlineWidth: 1 }, LayoutAnimation: { configureNext: () => {}, Presets: { easeInEaseOut: {} } } },
@@ -46,8 +49,8 @@ function fixture(savedList = false, savedDismissal = false, reduceMotion = false
     "@/constants/designTokens": { spacing: { md: 12, lg: 16 }, motion: { standard: 220 }, radii: { card: 22 }, typography: {} },
     "@/constants/featureAvailability": { isPointsVisible: () => false },
     "@/hooks/useAccessibilityPreferences": { useAccessibilityPreferences: () => ({ reduceMotion }) },
-    "@/hooks/useChoreLifecycleNow": { useChoreLifecycleNow: () => new Date() },
-    "@/hooks/useCompletionFeedback": { useCompletionFeedback: () => ({ completingIds: new Set() }) },
+    "@/hooks/useScreenChoreLifecycleNow": { useScreenChoreLifecycleNow: () => new Date() },
+    "@/hooks/useCompletionFeedback": { useCompletionFeedback: () => ({ completingIds: new Set(), cancelCompletion: () => {}, holdCompletion: () => {} }) },
     "@/hooks/useHomeSections": { useHomeSections: () => ({ expandedHomeSections: { schedule: true, "my-chores": true, shopping: true }, toggleSection: () => {} }) },
     "@/hooks/useFloatingWeekCalendar": { useFloatingWeekCalendar: () => ({ height: 170, onScroll: () => {}, onCalendarLayout: () => {}, spacerStyle: {}, floatingStyle: {} }) },
     "@/hooks/useModalDismissal": { useModalDismissal: () => ({ dismiss: () => {} }) },
@@ -56,14 +59,15 @@ function fixture(savedList = false, savedDismissal = false, reduceMotion = false
     "@/lib/upcomingChores": { upcomingHouseholdChores: empty },
     "@/lib/choreLifecycle": choreLifecycle,
     "@/lib/chorePermissions": chorePermissions,
-    "@/lib/choreOccurrences": { isChoreActiveOnDay, choreLocalDateKey, choreScheduledDate },
+    "@/lib/choreOccurrences": { isChoreActiveOnDay, choreLocalDateKey, choreScheduledDate, isChoreOverdue },
     "@/lib/choreTimezone": { householdDateKey },
     "@/lib/personalSchedule": { scheduleDateKey },
-    "@/lib/calendarItems": { deriveCalendarItems: () => calendarEntries, groupCalendarItemsByDate: () => new Map([[choreLocalDateKey(new Date()), calendarEntries]]), localDateKey },
-    "@/lib/overdueDisplay": { compactOverdueItems: (items: any) => ({ visibleItems: items }) },
+    "@/lib/calendarItems": { deriveCalendarItems: () => calendarEntries, groupCalendarItemsByDate: (items: any[]) => new Map([[choreLocalDateKey(new Date()), items]]), localDateKey },
+    "@/lib/overdueDisplay": { compactOverdueItems },
+    "@/lib/choreIdentity": { choreDefinitionId },
     "@/lib/externalTasks": { getExternalTaskDestination: async () => null },
     "@/lib/runtimeDiagnostics": { reportRuntimeError: () => {} },
-    "@/lib/haptics": { tapLight: () => {} },
+    "@/lib/haptics": { tapLight: () => {}, success: () => {} },
   };
   const load = (file: string) => {
     const code = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: false, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
@@ -153,4 +157,61 @@ console.log("Full home screen passes calendar transitions, saved preferences, ho
   const displayed=f.all().filter(node=>node.type==='Text' && entries.some(entry=>entry.title===node.props.children));
   assert.equal(displayed.length,9,'tapping a calendar day must display every chore beyond the former five-item limit');
   assert(displayed.every(node=>node.props.numberOfLines===undefined),'full chore names must wrap instead of truncating');
+}
+
+// A retained Home tab must reveal work undone in Group, even if Home was left
+// on Completed or a different calendar date. The shared snapshot is the input.
+const selectHomeFilter = (f: ReturnType<typeof fixture>, label: string) => {
+  const action = f.all().find(node => node.props.accessibilityLabel === label);
+  assert(action, label); action.props.onPress(); f.render();
+};
+for (const destination of ["today", "future", "archived", "skipped"] as const) {
+  const f = fixture();
+  const now = new Date(), due = new Date(now);
+  if (destination === "future") due.setDate(due.getDate() + 2);
+  if (destination === "archived") due.setDate(due.getDate() - 9);
+  const completed = { id: "undone-in-group", title: "Undo me", householdId: "home", assignedTo: "avery", completed: true, completedAt: now.toISOString(), dueDate: due.toISOString(), scheduledDate: choreLocalDateKey(due), updatedAt: now.toISOString() };
+  f.context.chores = [completed]; f.render(); await settle();
+  selectHomeFilter(f, "Show chores completed in the last 24 hours");
+  f.context.chores = [{ ...completed, completed: false, completedAt: undefined, ...(destination === "skipped" ? { skippedAt: now.toISOString() } : {}) }];
+  f.render(); f.render();
+  assert.equal(f.list().props.data.length, 1, `${destination}: undo in Group restores a visible My Sweet row instead of leaving Home on Completed`);
+  assert.equal(f.list().props.data[0].id, completed.id);
+  assert.equal(f.list().props.data[0].completed, false);
+}
+{
+  const f = fixture(), now = new Date();
+  const own = { id: "own", title: "Own", householdId: "home", assignedTo: "avery", dueDate: now.toISOString(), completed: false };
+  const peer = { ...own, id: "peer", assignedTo: "blake", completed: true, completedAt: now.toISOString() };
+  f.context.chores = [own, peer]; f.render(); await settle();
+  selectHomeFilter(f, "Show chores completed in the last 24 hours");
+  f.context.chores = [own, { ...peer, completed: false, completedAt: undefined }];
+  f.render(); f.render();
+  assert.equal(f.list().props.data.length, 0, "undoing another person's chore never inserts it in your personal list or switches your filter");
+}
+console.log("Home reveals own undone work in Today, its future date or Archive, without leaking another member's chores.");
+
+{
+ const f = fixture(), now = new Date(), future = new Date(now); future.setDate(future.getDate() + 2);
+ f.context.chores = [{ id: "finished-early", householdId: "home", assignedTo: "avery", title: "Finished early", completed: true, completedAt: now.toISOString(), dueDate: future.toISOString(), scheduledDate: choreLocalDateKey(future) }];
+ f.render(); await settle(); selectHomeFilter(f, "Show chores completed in the last 24 hours");
+ assert.equal(f.list().props.data.length, 1, "a future chore completed early in Group is still in My Sweet Completed for its actual 24-hour window");
+}
+{
+ const f = fixture(), now = new Date(), due = new Date(now); due.setDate(due.getDate() - 2);
+ const rows = Array.from({length: 5}, (_, i) => ({ id: `late-${i}`, householdId: "home", assignedTo: "avery", title: `Late ${i}`, completed: i === 4, completedAt: i === 4 ? now.toISOString() : undefined, dueDate: due.toISOString(), scheduledDate: choreLocalDateKey(due) }));
+ f.context.chores = rows; f.render(); await settle();
+ assert.equal(f.list().props.data.length, 3, "ordinary overdue compaction is active in the real screen fixture");
+ f.context.chores = rows.map(row => row.id === "late-4" ? {...row, completed: false, completedAt: undefined} : row);
+ f.render(); f.render();
+ assert(f.list().props.data.some((row: any) => row.id === "late-4"), "the reopened chore is not tucked behind Show all or a repeated-title cap");
+}
+
+{
+ const now = new Date(), expired = new Date(now.getTime() - 86400000 - 1);
+ const entries = ["expired", "recent"].map(id => ({ id: `calendar:${id}`, sourceId: id, occurrenceId: id, type: "chore", title: id, date: choreLocalDateKey(now), completed: true }));
+ const f = fixture(false, false, false, entries);
+ f.context.chores = entries.map(item => ({ id: item.sourceId, title: item.title, householdId: "home", assignedTo: "avery", dueDate: now.toISOString(), completed: true, completedAt: (item.sourceId === "expired" ? expired : now).toISOString() }));
+ const calendarRows = f.all().filter(node => node.props.accessibilityLabel?.startsWith("Open "));
+ assert(!calendarRows.some(node => node.props.accessibilityLabel.includes("expired")), "expired completed chore cannot leak through the personal calendar's date markers or selected-day rows");
 }

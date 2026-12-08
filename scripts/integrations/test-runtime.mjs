@@ -46,7 +46,7 @@ const network=async(url,init)=>{
 };
 const db=calendarDb(row);
 const service=createCalendarService(db,{clientId:'client',clientSecret:'secret'},network);
-assert.equal((await service.add('me',input)).alreadyAdded,true);
+await assert.rejects(()=>service.add('me',input),e=>e.code==='GOOGLE_IMPORT_ONLY');
 assert.equal(refreshes,0);
 await service.connect({id:'me',identities:[{provider:'google',identity_data:{sub:'google-me'}}]},{refreshToken:'fresh-refresh'});
 assert.equal(db.writes.length,1);assert.equal(db.writes[0].user_id,'me');
@@ -58,7 +58,7 @@ const expired=createCalendarService(calendarDb({...row,access_token_expires_at:'
 assert.equal((await expired.status('me')).reconnectRequired,true);
 const disconnected=createCalendarService(calendarDb(null),{},network);
 assert.equal((await disconnected.status('me')).connected,false);
-await assert.rejects(()=>disconnected.add('me',input),e=>e.code==='GOOGLE_RECONNECT_REQUIRED');
+await assert.rejects(()=>disconnected.authorizedRequest('me','https://www.googleapis.com/calendar/v3/users/me/calendarList'),e=>e.code==='GOOGLE_RECONNECT_REQUIRED');
 console.log('Integration runtime tests passed: push retries/receipts, recipient payload, leases, Calendar identity/scope, expiry and duplicate events.');
 
 const rejected = createCalendarService(calendarDb(null),{clientId:'c',clientSecret:'s'},async()=>({ok:false,status:400,json:async()=>({error:'invalid_grant',error_description:'sensitive provider response'})}));

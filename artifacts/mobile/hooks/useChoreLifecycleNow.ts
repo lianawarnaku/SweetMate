@@ -10,8 +10,12 @@ import {
 } from "@/lib/choreLifecycle";
 import { choreNow } from "@/lib/choreClock";
 
-export function useChoreLifecycleNow(chores: Chore[], timezone?: string): Date {
+export function useChoreLifecycleNow(chores: Chore[], timezone?: string, refreshKey?: number): Date {
   const [now, setNow] = useState(choreNow);
+
+  // Tabs stay mounted. Recompute on focus and changed snapshots as well as
+  // timers, including a deadline passed while backgrounded or reconciling.
+  useEffect(() => { setNow(choreNow()); }, [chores, timezone, refreshKey]);
 
   useEffect(() => {
     const current = choreNow();

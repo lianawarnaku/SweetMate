@@ -9,6 +9,8 @@ import {
   sameChoreWrite,
 } from "./choreSync.ts";
 import { choreToRow, rowToChore } from "./choreRow.ts";
+import { activeChores, isRecentlyCompleted } from "./choreLifecycle.ts";
+import { currentHouseholdWeekChores } from "./groupChores.ts";
 import { choreCompletionTransition } from "./choreCompletion.ts";
 import { materializeRecurringOccurrences } from "./choreOccurrences.ts";
 import { sharedSnapshotFingerprint, withoutNormalizedCollections } from "./householdStatePayload.ts";
@@ -387,4 +389,27 @@ console.log("Household snapshot storms coalesce, journal waits do not falsely ti
  f.mode("pass");f.release();await Promise.all([first,second]);
  assert.equal(f.server.get("chore")?.title,"Newest edit","the newest chore edit is saved after acknowledgement");
  assert.equal(f.feedback.getSnapshot().issues.length,0);
+}
+
+// Execute Group's actual checkbox callback against the actual shared completion
+// callback, then inspect the selectors used by both tabs.
+{
+ const groupSource = ts.createSourceFile("group.tsx", readFileSync("app/(tabs)/group.tsx", "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+ let groupCallback = "";
+ const find = (node: ts.Node) => { if (ts.isVariableDeclaration(node) && node.name.getText(groupSource) === "handleChorePress") groupCallback = node.initializer!.getText(groupSource); ts.forEachChild(node, find); };
+ find(groupSource); assert(groupCallback);
+ const f = fixture(); f.bindings.cloudReady = false;
+ f.setChoreCompleted(base.id, true);
+ assert(isRecentlyCompleted(f.choresRef.current[0], new Date("2026-11-27T16:00:00Z")));
+ const bindings: any = { exports: {}, chores: f.choresRef.current, currentUserId: "actor", householdId: "home", activeSweet: {}, isHost: true, permissionsForChore: () => ({ canComplete: true }), logChorePermissionCheck: () => {}, isActiveSweetMember: () => true, setChoreCompleted: f.setChoreCompleted, Haptics: { impactAsync: async () => {}, ImpactFeedbackStyle: { Light: "light" } } };
+ runInNewContext(ts.transpileModule(`exports.press = ${groupCallback}`, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, bindings);
+ bindings.exports.press(base.id);
+ const restored = f.choresRef.current.find((row: Chore) => row.id === base.id)!;
+ assert.equal(restored.completed, false); assert.equal(restored.completedAt, undefined); assert.equal(restored.completedByUserId, undefined);
+ assert.equal(restored.completionRevision, 2);
+ const now = new Date("2026-11-27T16:00:00Z");
+ assert.equal(activeChores(f.choresRef.current, now, "UTC").filter(row => !row.completed).length, 1, "Group undo restores the same personal active chore");
+ assert.equal(currentHouseholdWeekChores(f.choresRef.current, "home", now, "UTC").filter(row => !row.completed).length, 1, "both tabs agree on the unchecked occurrence");
+ assert.equal(f.roommatesRef.current[0].points, 10, "undo reverses the original reward once");
+ await tick();
 }

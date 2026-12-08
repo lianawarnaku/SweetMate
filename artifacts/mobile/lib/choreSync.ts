@@ -46,8 +46,10 @@ export function applyChoreRowEvent(chores: readonly Chore[], eventType: ChoreRow
   const incoming = rowToChore(row);
   if (index < 0) return [...chores, incoming];
   const existing = chores[index];
-  if (incoming.completionRevision !== undefined && existing.completionRevision !== undefined && incoming.completionRevision !== existing.completionRevision) {
-    if (incoming.completionRevision < existing.completionRevision) return chores;
+  const incomingRevision = incoming.completionRevision ?? 0;
+  const existingRevision = existing.completionRevision ?? 0;
+  if (incomingRevision !== existingRevision) {
+    if (incomingRevision < existingRevision) return chores;
     const next = [...chores]; next[index] = incoming;
     return next;
   }
@@ -71,7 +73,12 @@ export function choreParity(chores: readonly Chore[], rows: readonly ChoreRow[])
 /** Recover missed live events without dropping edits made during the read. */
 export function mergeChoreSnapshot(local: readonly Chore[], baseline: ReadonlyMap<string, ChoreRow>, remote: readonly ChoreRow[], uncertainIds: ReadonlySet<string> = new Set()): Chore[] {
   const pending = planChoreSync(local, baseline, uncertainIds);
-  let merged = remote.map(rowToChore);
+  const localById = new Map(local.map(chore => [chore.id, chore]));
+  let merged = remote.map(row => {
+    const incoming = rowToChore(row), existing = localById.get(row.id);
+    // Even an acknowledged local undo must survive an older in-flight read.
+    return existing && (existing.completionRevision ?? 0) > (incoming.completionRevision ?? 0) ? existing : incoming;
+  });
   for (const row of pending.upserts) merged = applyChoreRowEvent(merged, "UPDATE", row);
   const deleted = new Set(pending.deleteIds);
   return merged.filter(chore => !deleted.has(chore.id));

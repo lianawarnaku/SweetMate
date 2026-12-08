@@ -24,8 +24,7 @@ router.get("/calendar/connection", requireUser, async (req, res) => {
 // POST /api/calendar/connect
 // Body: { refreshToken, scope? } — the Google refresh token the mobile app
 // already obtained from Supabase's own OAuth flow (session.provider_refresh_token
-// after requesting the calendar.events scope). Stored per-user so
-// add-chore can act on this specific person's calendar.
+// after requesting read-only Calendar scopes). Stored per-user for importing.
 router.post("/calendar/connect", requireUser, async (req, res) => {
   const { refreshToken, scope } = req.body as { refreshToken?: string; scope?: string };
   if (typeof refreshToken !== "string" || !refreshToken.trim()) {

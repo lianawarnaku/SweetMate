@@ -28,11 +28,12 @@ export function incompleteArchiveBoundary(chore: Chore): Date | null {
 }
 
 export function isRecentlyCompleted(chore: Chore, now: Date): boolean {
-  if (!chore.completed) return false;
+  if (!chore.completed || chore.skippedAt) return false;
   const boundary = completedRetentionBoundary(chore);
-  // Legacy completed chores without a trustworthy timestamp remain active.
-  // This avoids silently assigning an invented completion time.
-  return boundary === null || now.getTime() < boundary.getTime();
+  // Unknown or corrupt completion times belong to history, never an endlessly
+  // checked active row. Do not invent a new completion time from updatedAt.
+  const completedAt = validDate(chore.completedAt);
+  return Boolean(boundary && completedAt && Number.isFinite(now.getTime()) && completedAt <= now && now < boundary);
 }
 
 /** Hide overdue work after seven days without changing saved obligations. */
@@ -41,8 +42,20 @@ export function isArchivedIncomplete(chore: Chore, now: Date): boolean {
   return boundary !== null && now.getTime() >= boundary.getTime();
 }
 
+/** The review archive contains unfinished/missed work, never checked history. */
+export function isArchivedChore(chore: Chore, now: Date): boolean {
+  return !chore.completed && Boolean(chore.skippedAt || isArchivedIncomplete(chore, now));
+}
+
+/** Where an explicitly undone occurrence can be found without changing its dates. */
+export function reopenedChoreDestination(chore: Chore, now: Date, timezone: string): { filter: "today" | "day" | "archived"; day?: string } {
+  if (isArchivedChore(chore, now)) return { filter: "archived" };
+  const day = chore.plannedDate ?? choreScheduledDate(chore, timezone);
+  return day > householdDateKey(now, timezone) ? { filter: "day", day } : { filter: "today" };
+}
+
 export function isActiveChore(chore: Chore, now: Date, timezone?: string): boolean {
-  const dueDay = chore.weeklyWindowStart ?? (timezone ? householdDateKey(new Date(chore.dueDate),timezone) : choreLocalDateKey(chore.dueDate));
+  const dueDay = chore.weeklyWindowStart ?? (timezone ? householdDateKey(new Date(chore.dueDate),timezone) : choreScheduledDate(chore));
   const today = timezone ? householdDateKey(now,timezone) : choreLocalDateKey(now);
   if (chore.skippedAt || dueDay > today) return false;
   if (isArchivedIncomplete(chore, now)) return false;
@@ -83,4 +96,15 @@ export function isChoreInCurrentWeek(chore: Chore, now: Date): boolean {
 
 export function activeChores(chores: Chore[], now: Date, timezone?: string): Chore[] {
   return chores.filter((chore) => isActiveChore(chore, now, timezone));
+}
+
+/** Apply display retention after projecting the full saved recurrence history. */
+export function visibleChoreCalendarItems<T extends { completed?: boolean }>(items: readonly T[], chores: readonly Chore[], now: Date, choreId: (item: T) => string | null): T[] {
+  const saved = new Map(chores.map(chore => [chore.id, chore]));
+  return items.filter(item => {
+    const id = choreId(item);
+    if (id === null || !item.completed) return true;
+    const chore = saved.get(id);
+    return Boolean(chore && isRecentlyCompleted(chore, now));
+  });
 }

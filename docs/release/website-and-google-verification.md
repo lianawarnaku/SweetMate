@@ -4,7 +4,17 @@ Current execution status: see [the November 28 readiness record](public-release-
 
 Prepared November 12, 2026 against canonical `homiev2/main`. GitHub redirects `lianawarnaku/homiev2` to the renamed `lianawarnaku/SweetMate` repository (same repository ID).
 
-## December 2 branded authentication reminder
+## December 6 custom authentication domain — active
+
+The owner requested setup and explicitly approved the additional $10/month plus
+tax custom-domain add-on. `auth.sweetmate.info` is active in Supabase. Google and
+Apple retain their original callbacks and now also allow the custom callback.
+Both old and custom hosts passed TLS and redirect checks. See the
+[setup and verification record](custom-auth-domain-2026-12-06.md). This supersedes
+the December 2 deferral below. Google branding and scope approval remain pending;
+no native release was needed or started for this change.
+
+## December 2 branded authentication reminder — historical
 
 The owner deferred `auth.sweetmate.info` again and requested a reminder only when
 serious public-launch preparation resumes. Keep the existing Supabase domain and

@@ -44,3 +44,13 @@ bindings.activeSetupHouseholdRef.current = "other";
 apply({ chorePointsRevision: 0, roommates: [{ id: "a", points: 4, weeklyPoints: 4 }] });
 assert.equal(members[0].points, 4, "revision comparisons are scoped to the account/household");
 console.log("Canonical score projection passes pending-save delivery, out-of-order responses, legacy cache, undo, scope and membership guards.");
+
+// Before normalized hydration, old household caches need the same version guard.
+bindings.choresTableReadyRef.current = false;
+bindings.setChores = (rows: any[]) => { bindings.choresRef.current = rows; };
+const undone = { id: "one", completed: false, completionRevision: 4, updatedAt: "2026-12-05T12:00:00Z" };
+bindings.choresRef.current = [undone];
+apply({ chores: [{ ...undone, completed: true, completionRevision: undefined, updatedAt: "2026-12-07T12:00:00Z" }] });
+assert.equal(bindings.choresRef.current[0].completed, false, "an old whole-household cache cannot re-check a newer undo");
+apply({ chores: [{ ...undone, completed: true, completionRevision: 5, updatedAt: "2026-12-04T12:00:00Z" }] });
+assert.equal(bindings.choresRef.current[0].completed, true, "a genuine newer completion wins despite an older device clock");

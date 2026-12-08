@@ -163,3 +163,7 @@ console.log('Future calendar rotation, all recurrence intervals, month-end ancho
 const definition=canonicalDefinition(futureSources.chores);
 const defined=deriveCalendarItems({...futureSources,chores:[{...futureSources.chores[0],choreDefinitionId:definition.id,choreDefinition:definition}]},new Date(2026,6,27),new Date(2026,7,31),new Date('2026-07-27T16:00:00Z'));
 assert(defined.map(item=>item.date).join(',')===future.map(item=>item.date).join(','),'definition-backed pending recurrences must project the full planned rotation too');
+
+const corruptCompletion = { ...oneOff, completedAt: "invalid-cache-timestamp" };
+const safeLegacyCalendar = deriveCalendarItems({ chores: [corruptCompletion], expenses: [], shoppingItems: [], shoppingLists: [], roommates: members, currentUserId: "a", householdId: "home-a", timezone: "America/New_York" }, new Date(2026, 6, 1), new Date(2026, 6, 31), new Date(2026, 6, 29));
+assert(Array.isArray(safeLegacyCalendar), "an invalid cached completion timestamp cannot crash calendar derivation before display retention is applied");

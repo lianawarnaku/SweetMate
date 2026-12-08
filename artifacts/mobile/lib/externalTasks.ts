@@ -1,7 +1,6 @@
 import * as Crypto from "expo-crypto";
 import { DurableOperations } from "./durableOperations";
 import { saveFeedback } from "./saveFeedback";
-import { calendarFetch } from "./calendarTransport";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Calendar from "expo-calendar/legacy";
 import { Platform } from "react-native";
@@ -497,53 +496,9 @@ export function apiBaseUrl() {
   return value.replace(/\/$/, "");
 }
 
-export async function addChoreToGoogleCalendar(chore: ExternalTaskChore) {
-  if (!/^\d{4}-\d{2}-\d{2}/.test(chore.dueDate)) {
-    throw new ExternalTaskError(
-      "EXPORT_FAILED",
-      "This chore has an invalid due date.",
-    );
-  }
-  let response: Response;
-  try {
-    response = await calendarFetch("/calendar/add-chore", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        choreId: chore.id,
-        title: chore.title,
-        dueDate: chore.scheduledDate ?? chore.dueDate,
-        category: chore.category,
-        description: chore.description,
-        assignee: chore.assignedToName,
-        household: chore.householdName,
-        points: chore.includePoints ? chore.points : undefined,
-      }),
-    });
-  } catch (error) {
-    throw new ExternalTaskError(
-      "EXPORT_FAILED",
-      `SweetMate could not reach Google Calendar. ${normalizeNativeError(error)}`,
-    );
-  }
-  const result = (await response.json().catch(() => null)) as {
-    error?: string;
-    detail?: string;
-    code?: string;
-    alreadyAdded?: boolean;
-  } | null;
-  if (!response.ok) {
-    const message = [result?.error, result?.detail].filter(Boolean).join("\n");
-    throw new ExternalTaskError(
-      result?.code === "GOOGLE_RECONNECT_REQUIRED"
-        ? "RECONNECT_REQUIRED"
-        : "EXPORT_FAILED",
-      message || `Google Calendar request failed with HTTP ${response.status}.`,
-    );
-  }
-  return { alreadyAdded: result?.alreadyAdded === true };
+/** Kept for stale callers, with no network request or Google side effects. */
+export async function addChoreToGoogleCalendar(_chore: ExternalTaskChore) {
+  throw new ExternalTaskError("UNSUPPORTED", "Google Calendar is import-only. SweetMate does not add or change Google events.");
 }
 
 export async function exportChoreToDestinations(
@@ -551,8 +506,9 @@ export async function exportChoreToDestinations(
   chore: ExternalTaskChore,
   destination: ExternalTaskDestination,
 ) {
+  if (destination !== "reminders") throw new ExternalTaskError("UNSUPPORTED", "Google Calendar is import-only. Choose Apple Reminders to export a chore.");
   const failures: string[] = [];
-  let googleAlreadyAdded = false;
+  const googleAlreadyAdded = false;
 
   if (destination === "reminders" || destination === "both") {
     try {
@@ -563,14 +519,6 @@ export async function exportChoreToDestinations(
     }
   }
 
-  if (destination === "googleCalendar" || destination === "both") {
-    try {
-      const result = await addChoreToGoogleCalendar(chore);
-      googleAlreadyAdded = result.alreadyAdded;
-    } catch (error) {
-      failures.push(normalizeNativeError(error));
-    }
-  }
 
   if (failures.length > 0) {
     throw new ExternalTaskError("EXPORT_FAILED", failures.join("\n"));

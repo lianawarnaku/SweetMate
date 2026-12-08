@@ -2653,11 +2653,15 @@ export function AppProvider({
     const localChoresById = new Map(
       choresRef.current.map((chore) => [chore.id, chore]),
     );
+    const keepLocalChore = (local: Chore, remote: Chore) => {
+      const revisionDifference = (local.completionRevision ?? 0) - (remote.completionRevision ?? 0);
+      return revisionDifference > 0 || (revisionDifference === 0 && (local.updatedAt ?? "") > (remote.updatedAt ?? ""));
+    };
     const hasNewerLocalChoreChange = remoteChores
       ? choresRef.current.some((local) => {
           const remote = remoteChoresById.get(local.id);
           return (
-            (remote && (local.updatedAt ?? "") > (remote.updatedAt ?? "")) ||
+            (remote && keepLocalChore(local, remote)) ||
             (!remote && local.id.startsWith("occurrence:"))
           );
         })
@@ -2694,7 +2698,7 @@ export function AppProvider({
     if (remoteChores) {
       const mergedChores = remoteChores.map((remote) => {
         const local = localChoresById.get(remote.id);
-        return local && (local.updatedAt ?? "") > (remote.updatedAt ?? "")
+        return local && keepLocalChore(local, remote)
           ? local
           : remote;
       });

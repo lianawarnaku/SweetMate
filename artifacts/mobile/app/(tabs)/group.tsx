@@ -65,18 +65,15 @@ import { isActiveSweetMember, resolveChorePermissions } from "@/lib/chorePermiss
 import { logChorePermissionCheck } from "@/lib/choreDiagnostics";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useDraggableSheet } from "@/hooks/useDraggableSheet";
-import { useChoreLifecycleNow } from "@/hooks/useChoreLifecycleNow";
+import { useScreenChoreLifecycleNow as useChoreLifecycleNow } from "@/hooks/useScreenChoreLifecycleNow";
 import {
   exportChoreToDestinations,
-  getExternalTaskDestination,
   removeMappedReminderIfPresent,
-  setExternalTaskDestination,
-  type ExternalTaskDestination,
 } from "@/lib/externalTasks";
 import { reportRuntimeError } from "@/lib/runtimeDiagnostics";
 import { choreLocalDateKey, isChoreOverdue } from "@/lib/choreOccurrences";
 import { choreDefinitionId } from "@/lib/choreIdentity";
-import { isArchivedIncomplete } from "@/lib/choreLifecycle";
+import { isArchivedChore, visibleChoreCalendarItems } from "@/lib/choreLifecycle";
 import { CHORE_RECURRENCE_LABELS } from "@/lib/choreSchedule";
 import { compactOverdueItems } from "@/lib/overdueDisplay";
 import { groupChoreChartWeeks, projectChoreChartSchedule, selectChoreChartWeek } from "@/lib/choreChartSchedule";
@@ -187,10 +184,10 @@ export default function GroupChoresScreen() {
     const today = new Date(`${todayKey}T12:00:00`);
     const monthAnchor = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
     const grid = buildMonthGrid(monthAnchor);
-    const occurrences = choreView === "calendar" ? projectChoreChartSchedule(
+    const occurrences = choreView === "calendar" ? visibleChoreCalendarItems(projectChoreChartSchedule(
       chores.filter((chore) => !chore.householdId || chore.householdId === householdId),
       roommates.map((roommate) => roommate.id), grid[0][0].date, grid[5][6].date, todayKey,
-    ) : [];
+    ), chores, lifecycleNow, occurrence => occurrence.id) : [];
     const shopping = choreView === "calendar" ? deriveCalendarItems({
       chores: [], expenses: [], shoppingItems, shoppingLists, roommates, currentUserId, householdId,
     }, grid[0][0].date, grid[5][6].date) : [];
@@ -266,8 +263,7 @@ export default function GroupChoresScreen() {
   const [showAddChoreModal, setShowAddChoreModal] = useState(false);
   const [editingChoreId, setEditingChoreId] = useState<string | null>(null);
   const [actionChoreId, setActionChoreId] = useState<string | null>(null);
-  const [calendarDestination, setCalendarDestinationState] =
-    useState<ExternalTaskDestination | null | undefined>(undefined);
+
   const calendarExportsInFlight = useRef(new Set<string>());
   const longPressedChoreRef = useRef<string | null>(null);
 
@@ -405,44 +401,8 @@ export default function GroupChoresScreen() {
     setActionChoreId(chore.id);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
-  useEffect(() => {
-    let active = true;
-    getExternalTaskDestination(currentUserId)
-      .then((destination) => {
-        if (active) setCalendarDestinationState(destination);
-      })
-      .catch((error) => {
-        reportRuntimeError("Load calendar destination preference", error);
-        if (active) setCalendarDestinationState(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [currentUserId]);
 
-  const chooseCalendarDestination = (): Promise<ExternalTaskDestination | null> =>
-    new Promise((resolve) => {
-      const save = (destination: ExternalTaskDestination) => {
-        setExternalTaskDestination(currentUserId, destination)
-          .then(() => {
-            setCalendarDestinationState(destination);
-            resolve(destination);
-          })
-          .catch((error) => {
-            reportRuntimeError("Save calendar destination preference", error);
-            showPopup({ title: "Couldn't save your choice", message: "Please check your connection and try again.", actions: [{ label: "Got it", primary: true }] });
-            resolve(null);
-          });
-      };
-      const ios = Platform.OS === "ios";
-      showPopup({ title: "Where should this chore go?", message: ios ? "Choose Google Calendar, Apple Reminders, or both. Your choice is saved." : "SweetMate can open this chore in Google Calendar.", dismissible: false, actions: [
-        { label: "Cancel", onPress: () => resolve(null) },
-        { label: "Google Calendar", primary: true, onPress: () => save("googleCalendar") },
-        ...(ios ? [{ label: "Reminders", onPress: () => save("reminders") }, { label: "Both", onPress: () => save("both") }] : []),
-      ] });
-    });
-
-  const addChoreToCalendar = async (choreId: string) => {
+  const addChoreToReminders = async (choreId: string) => {
     if (calendarExportsInFlight.current.has(choreId)) return;
     calendarExportsInFlight.current.add(choreId);
     try {
@@ -450,11 +410,8 @@ export default function GroupChoresScreen() {
       if (!chore) {
         throw new Error("This chore is no longer available.");
       }
-      const destination =
-        calendarDestination ?? (await chooseCalendarDestination());
-      if (!destination) return;
       const assignedRoommate = roommates.find((roommate) => roommate.id === chore.assignedTo);
-      const result = await exportChoreToDestinations(
+      await exportChoreToDestinations(
         currentUserId,
         {
           id: chore.id,
@@ -468,24 +425,12 @@ export default function GroupChoresScreen() {
           points: chore.points,
           includePoints: pointsEnabled,
         },
-        destination,
+        "reminders",
       );
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      if (result.googleAlreadyAdded) {
-        throw new Error("Already added to Google Calendar.");
-      }
     } catch (error) {
-      reportRuntimeError("Add group chore to calendar", error, { choreId });
+      reportRuntimeError("Add group chore to Apple Reminders", error, { choreId });
       hapticError();
-      if (calendarDestination == null) {
-        showPopup({
-          title: "Couldn't add to calendar",
-          message: error instanceof Error
-            ? error.message
-            : "Google Calendar could not create the event. Please try again.",
-          actions: [{ label: "Got it", primary: true }],
-        });
-      }
       throw error;
     } finally {
       calendarExportsInFlight.current.delete(choreId);
@@ -546,7 +491,7 @@ export default function GroupChoresScreen() {
   const { contentBottomPadding } = useTabBarLayout();
 
   const archivedHouseholdChores = useMemo(
-    () => chores.filter((chore) => chore.skippedAt || isArchivedIncomplete(chore, lifecycleNow)),
+    () => chores.filter((chore) => isArchivedChore(chore, lifecycleNow)),
     [chores, lifecycleNow],
   );
   const displayedHouseholdChores =
@@ -1243,16 +1188,16 @@ export default function GroupChoresScreen() {
             onPress: () =>
               handleNudge(actionChore.assignedTo, actionChore.id, actionChore.title),
           }] : []),
-          {
+          ...(Platform.OS === "ios" ? [{
             key: "calendar",
-            label: "Add to calendar",
+            label: "Add to Apple Reminders",
             icon: "calendar" as const,
-            successMessage: "Added to Google Calendar",
+            successMessage: "Added to Apple Reminders",
             runAfterDismiss: true,
             onPress: () => {
-              return addChoreToCalendar(actionChore.id);
+              return addChoreToReminders(actionChore.id);
             },
-          },
+          }] : []),
           ...(permissionsForChore(actionChore).canEdit ? [
           {
             key: "edit",

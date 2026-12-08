@@ -4,10 +4,9 @@ const API = "https://www.googleapis.com/calendar/v3";
 const GOOGLE_SCOPE = "https://www.googleapis.com/auth/";
 export function permitsCalendarConnection(scope: string | undefined): boolean {
   const grants = new Set(scope?.split(/\s+/).filter(Boolean));
-  // Accept existing broad grants while new clients request shared-event reading
-  // and writes confined to calendars owned by the user (exports target primary).
+  // Existing broad grants remain readable; new clients request read-only access.
   return grants.has(GOOGLE_SCOPE + "calendar") || grants.has(GOOGLE_SCOPE + "calendar.events") ||
-    (grants.has(GOOGLE_SCOPE + "calendar.events.readonly") && grants.has(GOOGLE_SCOPE + "calendar.events.owned"));
+    grants.has(GOOGLE_SCOPE + "calendar.readonly") || grants.has(GOOGLE_SCOPE + "calendar.events.readonly");
 }
 export function permitsScheduleConnection(scope: string | undefined): boolean {
   const grants = new Set(scope?.split(/\s+/).filter(Boolean));
@@ -124,6 +123,7 @@ export function createCalendarService(admin: SupabaseClient, config: Configurati
     try { return await renewal; } finally { if (renewing.get(userId) === renewal) renewing.delete(userId); }
   };
   const authorizedRequest = async (userId: string, url: string, init: RequestInit = {}) => {
+    if ((init.method ?? "GET").toUpperCase() !== "GET") throw new CalendarFailure("GOOGLE_IMPORT_ONLY", 410, "Google Calendar is import-only. SweetMate does not add or change Google events.");
     let token = await access(userId);
     const send = () => call(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } });
     let response = await send();
@@ -181,13 +181,8 @@ export function createCalendarService(admin: SupabaseClient, config: Configurati
       if (error) throw new CalendarFailure("CONNECTION_UNAVAILABLE", 503, "Could not disconnect Calendar. Please try again.");
       return { success: true };
     },
-    async add(userId: string, value: unknown) {
-      const event = await calendarEvent(value);
-      const response = await authorizedRequest(userId, `${API}/calendars/primary/events`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(event) });
-      if (response.status === 409) return { success: true, alreadyAdded: true, eventId: event.id };
-      if (!response.ok) throw await googleApiFailure(response);
-      const created = await response.json();
-      return { success: true, alreadyAdded: false, eventId: created.id, link: created.htmlLink };
+    async add(_userId: string, _value: unknown) {
+      throw new CalendarFailure("GOOGLE_IMPORT_ONLY", 410, "Google Calendar is import-only. SweetMate does not add or change Google events.");
     },
   };
 }
