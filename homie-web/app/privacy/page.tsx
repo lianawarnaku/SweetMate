@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       <article className="legal-card">
         <p className="eyebrow">Legal</p>
         <h1>Privacy Policy</h1>
-        <p className="updated">Last updated December 4, 2026</p>
+        <p className="updated">Last updated December 8, 2026</p>
         <p>
           SweetMate is operated by Liana Amanthi Warnakulasooriya in Massachusetts,
           United States. This policy explains how SweetMate collects, uses, stores,
