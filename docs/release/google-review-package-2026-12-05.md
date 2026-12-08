@@ -77,3 +77,6 @@ test-user list after approval.
 
 References: [Google sensitive-scope verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification),
 [Google verification help](https://support.google.com/cloud/answer/13461325).
+
+December 8 update: optional calendar Busy sharing has been retired. Do not look
+for its toggle or include it in the verification video. Private imports remain.

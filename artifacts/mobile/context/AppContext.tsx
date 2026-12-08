@@ -1167,7 +1167,7 @@ export function AppProvider({
     }
   }, [activeCalendarDay, choreChartApplying, chores, choresTableReady, householdId, loaded, membersLoading, recurrenceRefreshTick, resolvedHouseholdTimezone, roommates]);
 
-  const personalSchedule = usePersonalSchedule(loaded ? session?.user.id ?? null : null, householdId, roommateActivityEnabled);
+  const personalSchedule = usePersonalSchedule(loaded ? session?.user.id ?? null : null, householdId);
 
   const preferenceUserId = session?.user.id;
   const preferenceOwnerRef = useRef(preferenceUserId);

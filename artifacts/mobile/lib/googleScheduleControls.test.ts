@@ -23,11 +23,11 @@ function fixture(connected: boolean | null, enabled = false, configured = true) 
     connect: async () => { connects++; connection.connected = true; },
   };
   const schedule = {
-    userId: "member-a", ready: true, configured, loading: false, error: null as string | null, sharing: false,
+    userId: "member-a", ready: true, configured, loading: false, error: null as string | null,
     prefs: { enabled, calendar_ids: [] as string[], task_list_ids: [] as string[], timezone: "America/New_York" },
     sources: async () => ({ calendars: [{ id: "personal", name: "Personal calendar" }], taskLists: [{ id: "tasks", name: "My tasks" }] }),
     configure: async (...args: any[]) => { configurations.push(args); schedule.configured = true; schedule.prefs = { ...schedule.prefs, enabled: args[3], calendar_ids: args[0], task_list_ids: args[1] }; },
-    sync: async () => {}, shareBusy: async () => {},
+    sync: async () => {},
   };
   const jsx = (type: string, props: Record<string, any>) => type === "OperationalNotice"
     ? props.message ? { type: "OperationalNotice", props: { ...props, accessibilityRole: "alert", children: props.message } } : null
@@ -181,4 +181,5 @@ dismissing.props.onDismiss(); await settle();
 assert.equal(oauthAttempts, 2);
 assert.equal(modal(retryOAuth.render()!).props.visible, true);
 action(retryOAuth.render(), "Personal calendar");
+assert(!JSON.stringify(visibleNodes(retryOAuth.render())).includes("Share my busy status"), "Google import setup must not expose retired roommate Busy sharing");
 console.log("iPhone OAuth opens before the schedule picker; retry waits for native dismissal and reopens source selection only after Google returns.");

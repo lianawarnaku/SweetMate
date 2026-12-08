@@ -4,7 +4,6 @@ import { choreDueLabel } from "@/lib/choreDueLabel";
 import { useModalDismissal } from "@/hooks/useModalDismissal";
 import { deriveCalendarItems } from "@/lib/calendarItems";
 import { formatShoppingSchedule } from "@/lib/shoppingSchedule";
-import { BusyScheduleStatus } from "@/components/BusyScheduleStatus";
 import { RandomTaskSection } from "@/components/RandomTaskSection";
 import { currentHouseholdWeekChores } from "@/lib/groupChores";
 import { router, useLocalSearchParams } from "expo-router";
@@ -118,10 +117,9 @@ export default function GroupChoresScreen() {
   const isFocused = useIsFocused();
   const { nudgeId } = useLocalSearchParams<{ nudgeId?: string }>();
   const insets = useSafeAreaInsets();
-  const { shoppingItems, shoppingLists, personalSchedule, randomTasks, randomTasksReady, randomTasksLoading, randomTasksError, randomTasksNow, createRandomTask, claimRandomTask, refreshRandomTasks, roommates, chores, householdLoading, currentUserId, householdId, householdTimezone, activeSweet, setChoreCompleted, pickUpChore, sendNudge, removeNudge, nudges, roommateStatuses, setRoommateStatus, pointsEnabled, plantEnabled, roommateActivityEnabled, isHost, deleteChore } =
+  const { shoppingItems, shoppingLists, randomTasks, randomTasksReady, randomTasksLoading, randomTasksError, randomTasksNow, createRandomTask, claimRandomTask, refreshRandomTasks, roommates, chores, householdLoading, currentUserId, householdId, householdTimezone, activeSweet, setChoreCompleted, pickUpChore, sendNudge, removeNudge, nudges, roommateStatuses, setRoommateStatus, pointsEnabled, plantEnabled, roommateActivityEnabled, isHost, deleteChore } =
     useAppContextSelector((context) => ({
       roommates: context.roommates,
-      personalSchedule: context.personalSchedule,
       chores: context.chores,
       shoppingItems: context.shoppingItems,
       shoppingLists: context.shoppingLists,
@@ -615,7 +613,6 @@ export default function GroupChoresScreen() {
           {roommatesExpanded && <View style={styles.roommatesGrid}>
             {viewerFirstRoommates.map((rm) => {
               const status = roommateStatuses[rm.id] ?? "home";
-              const scheduleBusy = personalSchedule.activity.find((entry) => entry.member_id === rm.id);
               const emoji =
                 status === "asleep" ? "😴" : status === "away" ? "🤫" : "😊";
               return (
@@ -635,7 +632,6 @@ export default function GroupChoresScreen() {
                   <Text style={[styles.roommateTileName, { color: colors.foreground }]} numberOfLines={1}>
                     {rm.id === currentUserId ? "You" : rm.name.split(" ")[0]}
                   </Text>
-                  {scheduleBusy && <BusyScheduleStatus endsAt={scheduleBusy.ends_at} timezone={householdTimezone} />}
 
                   <TouchableOpacity
                     accessibilityRole="button"

@@ -61,7 +61,7 @@ function fixture() {
   const exports: any = {};
   runInNewContext(code, { exports, process: { env: { EXPO_PUBLIC_SUPABASE_URL: "http://local-fixture" } }, fetch: async () => ({ ok: true, json: async () => ({}) }), require: (name: string) => { assert(name in modules, name); return modules[name]; } });
   return { writes, queries, configurations,
-    render: (user = "me", household = "home") => { cursor = 0; return exports.usePersonalSchedule(user, household, false); },
+    render: (user = "me", household = "home") => { cursor = 0; return exports.usePersonalSchedule(user, household); },
     holdReads: () => { holdReads = true; }, releaseReads: () => { holdReads = false; while (reads.length) reads.shift()!(); },
     renameOnServer: () => { serverItems[0] = { ...serverItems[0], title: "Updated event title" }; },
   };

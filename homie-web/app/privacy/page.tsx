@@ -90,10 +90,8 @@ export default function PrivacyPage() {
           their titles, dates, available start and end times, and source
           identifiers. Selected calendars and lists sync automatically to organize
           your day. Event and task checkmarks, and times added in SweetMate, stay in SweetMate;
-          they do not change the Google originals. Imported titles are not shown to your
-          roommates. If you enable calendar busy sharing for a household, active
-          members who show roommate activity see only Busy and its end time during
-          a current event or scheduled task. You can turn sharing off in Settings.
+          they do not change the Google originals. Imported titles and calendar availability are not shared with your
+          roommates. The optional household Busy-sharing feature has been retired.
         </p>
         <p>
           SweetMate verifies that the connected Google account matches the Google
@@ -103,13 +101,13 @@ export default function PrivacyPage() {
           database clients cannot read. The backend uses these credentials to
           renew access and import your selected resources.
           Imported entries and schedule preferences are accessible only to their
-          owner, apart from the optional Busy indicator described above.
+          owner.
         </p>
 
         <h2>Disconnecting Google and deleting exported events</h2>
         <p>
           You can disconnect Calendar in SweetMate Settings. SweetMate removes
-          its stored connection credentials and imported entries, stops busy sharing,
+          its stored connection credentials and imported entries,
           and attempts to revoke the Google
           authorization. You can also remove SweetMate’s access in your{" "}
           <a href="https://myaccount.google.com/connections">Google Account connections</a>.

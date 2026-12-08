@@ -6,7 +6,6 @@ export interface PersonalScheduleItem {
 }
 export interface SchedulePreferences { user_id: string; household_id: string; enabled: boolean; calendar_ids: string[]; task_list_ids: string[]; timezone: string; synced_at: string | null; sync_error: string | null }
 export interface ScheduleSources { calendars: { id: string; name: string }[]; taskLists: { id: string; name: string }[] }
-export interface BusyActivity { member_id: string; ends_at: string }
 export type TaskScheduleUpdate = { completed?: boolean; period?: "morning" | "night"; start?: string; end?: string; clearTime?: boolean };
 
 export function scheduleDateKey(date: Date, timezone: string): string {

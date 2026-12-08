@@ -6,7 +6,6 @@ import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassButton } from "@/components/GlassButton";
 import { GlassModalBackdrop, GlassModalSurface } from "@/components/GlassModalSurface";
-import { AppSwitch } from "@/components/AppSwitch";
 import { useTheme } from "@/constants/colors";
 import { useAccessibilityPreferences } from "@/hooks/useAccessibilityPreferences";
 import type { usePersonalSchedule } from "@/hooks/usePersonalSchedule";
@@ -22,7 +21,6 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
   const [sources, setSources] = useState<ScheduleSources | null>(null);
   const [calendarIds, setCalendarIds] = useState<string[]>([]);
   const [taskIds, setTaskIds] = useState<string[]>([]);
-  const [shareBusy, setShareBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +48,6 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
     if (busy || connection.busy) return;
     setCalendarIds(schedule.prefs?.calendar_ids ?? []);
     setTaskIds(schedule.prefs?.task_list_ids ?? []);
-    setShareBusy(schedule.sharing);
     setSources(null); setError(null); setBusy(true);
     let pickerOpened = false;
     try {
@@ -69,9 +66,7 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
     setBusy(true); setSaving(true); setError(null);
     try {
       const zone = schedule.prefs?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";
-      if (householdId && (!shareBusy || !enabled)) await schedule.shareBusy(false);
       await schedule.configure(enabled ? calendarIds : [], enabled ? taskIds : [], zone, enabled);
-      if (householdId && enabled && shareBusy) await schedule.shareBusy(true);
       setVisible(false);
     } catch (failure) { setError(failure && typeof failure === "object" && "message" in failure ? String(failure.message) : "Your schedule preferences could not save."); }
     finally { setBusy(false); setSaving(false); }
@@ -112,10 +107,7 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
               <Text style={[styles.label, { color: colors.mutedForeground }]}>GOOGLE TASKS</Text>
               {sources.taskLists.map((item) => row(item.id, item.name, taskIds, setTaskIds))}
               <Text style={[styles.meta, { color: colors.mutedForeground }]}>Import only. Selected calendars and task lists appear in My Sweet. SweetMate never adds or changes Google events. Day is before 6 PM; Night starts at 6 PM.</Text>
-              {householdId && <View style={styles.sharing}>
-                <View style={{ flex: 1, gap: 5 }}><Text style={[styles.name, { color: colors.foreground }]}>Share my busy status</Text><Text style={[styles.meta, { color: colors.mutedForeground }]}>Roommates see only “Busy” and the end time while an event is happening.</Text></View>
-                <AppSwitch value={shareBusy} onValueChange={setShareBusy} disabled={busy} accessibilityLabel="Share my calendar busy status with this household" />
-              </View>}
+
             </>}
             <OperationalNotice noticeKey="google-setup" label="Google schedule setup" message={error} pending={busy} actionLabel="Review" retry={async () => { router.push("/settings"); }} />
             {!sources && <GlassButton tone="neutral" disabled={busy} onPress={() => void connect()} style={{ borderRadius: 12 }}><Text style={[styles.name, { color: colors.foreground }]}>{connection.connected === true ? "Try loading again" : "Connect or reconnect Google"}</Text></GlassButton>}
@@ -135,5 +127,5 @@ const styles = StyleSheet.create({
   linkText: { fontFamily: "Inter_400Regular", fontSize: 12, textDecorationLine: "underline", flexShrink: 1 }, refresh: { width: 44, height: 44, alignItems: "center", justifyContent: "center" }, meta: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 19 },
   overlay: { flex: 1, paddingHorizontal: 16, justifyContent: "center" }, sheet: { width: "100%", maxWidth: 520, maxHeight: "100%", alignSelf: "center", borderRadius: 24, padding: 20, gap: 18 }, title: { fontFamily: "Inter_700Bold", fontSize: 21 },
   label: { fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 1, marginTop: 8 }, choice: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }, name: { fontFamily: "Inter_600SemiBold", fontSize: 14, flexShrink: 1 },
-  sharing: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 }, actions: { flexDirection: "row", gap: 10 }, button: { flex: 1, borderRadius: 12 },
+  actions: { flexDirection: "row", gap: 10 }, button: { flex: 1, borderRadius: 12 },
 });

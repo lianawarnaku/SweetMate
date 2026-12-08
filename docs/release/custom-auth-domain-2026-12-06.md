@@ -57,3 +57,6 @@ Apple sign-in on the current TestFlight app next.
 References: [Supabase custom domains](https://supabase.com/docs/guides/platform/custom-domains),
 [Google brand verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification),
 [Google sensitive-scope verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification).
+
+December 8 update: optional calendar Busy sharing has been retired. Do not look
+for its toggle or include it in the verification video. Private imports remain.

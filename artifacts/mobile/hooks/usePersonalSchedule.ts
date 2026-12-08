@@ -4,7 +4,7 @@ import { fetchAllRows } from "@/lib/pagination";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { supabase, pendingOperations } from "@/lib/supabase";
-import type { BusyActivity, PersonalScheduleItem, SchedulePreferences, ScheduleSources, TaskScheduleUpdate } from "@/lib/personalSchedule";
+import type { PersonalScheduleItem, SchedulePreferences, ScheduleSources, TaskScheduleUpdate } from "@/lib/personalSchedule";
 
 import { ScheduleCompletionQueue } from "@/lib/scheduleCompletionQueue";
 
@@ -21,10 +21,9 @@ export async function googleScheduleRequest(path: string, body?: unknown) {
   if (!response.ok) throw new Error(value?.error ?? "Google schedule sync is unavailable. Try again shortly.");
   return value;
 }
-export function usePersonalSchedule(userId: string | null, householdId: string | null, showActivity: boolean) {
+export function usePersonalSchedule(userId: string | null, householdId: string | null) {
   const nativeTasks=usePrivatePersonalTasks(userId);
-  const [state, setState] = useState<{ userId: string; householdId: string | null; prefs: SchedulePreferences | null; items: PersonalScheduleItem[]; shareBusy: boolean } | null>(null);
-  const [busyState, setBusyState] = useState<{ userId: string; householdId: string; rows: BusyActivity[] } | null>(null);
+  const [state, setState] = useState<{ userId: string; householdId: string | null; prefs: SchedulePreferences | null; items: PersonalScheduleItem[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const scope = `${userId}:${householdId}`;
@@ -60,19 +59,18 @@ export function usePersonalSchedule(userId: string | null, householdId: string |
   const refresh = useCallback(async () => {
     if (!userId || !householdId || current.current !== scope) return;
     const request = ++version.current;
-    const [householdPrefs, syncPrefs, items, sharing] = await Promise.all([
+    const [householdPrefs, syncPrefs, items] = await Promise.all([
       supabase.from("member_schedule_preferences").select("user_id,household_id,enabled,calendar_ids,task_list_ids,timezone").eq("user_id", userId).eq("household_id", householdId).maybeSingle(),
       supabase.from("personal_schedule_preferences").select("synced_at,sync_error").eq("user_id", userId).maybeSingle(),
       fetchAllRows(() => supabase.from("personal_schedule_items").select("*").eq("user_id", userId), undefined, { isCurrent: () => current.current === scope && request === version.current }),
-      householdId ? supabase.from("member_schedule_sharing").select("enabled").eq("user_id", userId).eq("household_id", householdId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]);
     if (current.current !== scope || request !== version.current) return;
-    const failure = householdPrefs.error || syncPrefs.error || items.error || sharing.error;
+    const failure = householdPrefs.error || syncPrefs.error || items.error;
     if (failure) throw failure;
     const config: SchedulePreferences | null = householdPrefs.data
       ? { ...householdPrefs.data, synced_at: syncPrefs.data?.synced_at ?? null, sync_error: syncPrefs.data?.sync_error ?? null }
       : null;
-    setState({ userId, householdId, prefs: config, shareBusy: sharing.data?.enabled === true,
+    setState({ userId, householdId, prefs: config,
       items: completions.current!.queue.overlay(((items.data ?? []) as PersonalScheduleItem[]).filter((item) => item.user_id === userId && config?.enabled &&
         (item.source === "google-event" ? config.calendar_ids : config.task_list_ids).includes(item.resource_id))) });
   }, [userId, householdId, scope]);
@@ -98,18 +96,6 @@ export function usePersonalSchedule(userId: string | null, householdId: string |
     return () => { active = false; stopRecovery?.(); clearInterval(poll); listener.remove(); if (Platform.OS === "web" && typeof window !== "undefined") window.removeEventListener("focus", onFocus); };
   }, [userId, enabled, refresh, sync]);
   useEffect(() => { if (enabled) void sync().catch(() => {}); }, [enabled, sync]);
-  useEffect(() => {
-    if (!userId || !householdId || !showActivity) return;
-    let active = true;
-    const reload = async () => {
-      const { data, error } = await fetchAllRows<BusyActivity>(() => supabase.rpc("get_household_schedule_activity", { target_household_id: householdId }), [{ column: "member_id" }], { isCurrent: () => active && current.current === scope });
-      if (active && !error) setBusyState({ userId, householdId, rows: data ?? [] });
-    };
-    void reload();
-    const interval = setInterval(() => { void reload(); }, 20_000);
-    const listener = AppState.addEventListener("change", (value) => { if (value === "active") void reload(); });
-    return () => { active = false; clearInterval(interval); listener.remove(); };
-  }, [householdId, userId, showActivity]);
   const configure = useCallback(async (calendars: string[], tasks: string[], timezone: string, enable: boolean) => {
     if (!householdId || current.current !== scope) throw Object.assign(new Error("Reopen Google schedule settings in the current household."), { name: "AbortError" });
     const { error } = await supabase.rpc("configure_household_schedule", { target_household_id: householdId, calendar_ids: calendars, task_list_ids: tasks, schedule_timezone: timezone, enable_sync: enable });
@@ -117,12 +103,6 @@ export function usePersonalSchedule(userId: string | null, householdId: string |
     await refresh();
     if (enable) await sync();
   }, [householdId, scope, refresh, sync]);
-  const shareBusy = useCallback(async (enabled: boolean) => {
-    if (!householdId || current.current !== scope) throw Object.assign(new Error("Select the current household to share busy status."), { name: "AbortError" });
-    const { error } = await supabase.rpc("set_schedule_busy_sharing", { target_household_id: householdId, share_busy: enabled });
-    if (error) throw error;
-    await refresh();
-  }, [householdId, scope, refresh]);
   const updateTask = useCallback(async (id: string, update: TaskScheduleUpdate): Promise<void> => {
     if (current.current !== scope) throw Object.assign(new Error("The schedule account changed."), { name: "AbortError" });
     if (id.startsWith("personal:")) { if(typeof update.completed!=="boolean")throw new Error("Edit this personal task using its time picker.");await nativeTasks.complete(id,update.completed);return; }
@@ -143,7 +123,5 @@ export function usePersonalSchedule(userId: string | null, householdId: string |
   const sources = useCallback(async (): Promise<ScheduleSources> => googleScheduleRequest("sources"), []);
   return { userId, saveScope: scope, items: [...(inScope ? state!.items : EMPTY),...nativeTasks.items], personalTasks: nativeTasks, prefs: inScope ? state!.prefs : null,
     configured: inScope && state!.prefs !== null,
-    sharing: state?.userId === userId && state.householdId === householdId ? state.shareBusy : false,
-    activity: showActivity && busyState?.householdId === householdId && busyState?.userId === userId ? busyState.rows : [],
-    loading, error, ready: inScope, refresh, sync, sources, configure, shareBusy, updateTask };
+    loading, error, ready: inScope, refresh, sync, sources, configure, updateTask };
 }
