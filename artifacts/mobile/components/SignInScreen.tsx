@@ -1,3 +1,4 @@
+import { oauthBrowserUrl } from "../lib/oauthBrowserUrl";
 import { newPasswordValidation } from "@/lib/passwordPolicy";
 import { RecoveryEmailScreen } from "@/components/PasswordRecoveryScreen";
 import { KEYBOARD_BEHAVIOR } from "@/lib/keyboard";
@@ -196,7 +197,7 @@ export function SignInScreen() {
       if (oauthError) throw oauthError;
       if (!data.url) throw new Error(`Could not start ${provider} sign in.`);
 
-      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+      const result = await WebBrowser.openAuthSessionAsync(oauthBrowserUrl(data.url), redirectTo);
       if (result.type !== "success") return;
 
       const oauthMessage = authCallbackValue(result.url, "error_description")

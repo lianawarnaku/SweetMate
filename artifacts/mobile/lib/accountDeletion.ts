@@ -1,3 +1,4 @@
+import { oauthBrowserUrl } from "./oauthBrowserUrl";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ExpoLinking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
@@ -15,7 +16,7 @@ export async function deleteAuthenticatedAccount(): Promise<void> {
     const redirectTo=ExpoLinking.createURL('auth/callback');
     const {data:oauth,error}=await supabase.auth.signInWithOAuth({provider:'apple',options:{redirectTo,skipBrowserRedirect:true}});
     if(error || !oauth.url)throw new Error("Could not start Apple confirmation. Please try again.");
-    const result=await WebBrowser.openAuthSessionAsync(oauth.url,redirectTo);
+    const result=await WebBrowser.openAuthSessionAsync(oauthBrowserUrl(oauth.url),redirectTo);
     if(result.type!=='success')throw new Error("Account deletion was cancelled. Your account has not been deleted.");
     if(authCallbackValue(result.url,'error'))throw new Error("Apple confirmation was not completed. Your account has not been deleted.");
     const code=authCallbackValue(result.url,'code');

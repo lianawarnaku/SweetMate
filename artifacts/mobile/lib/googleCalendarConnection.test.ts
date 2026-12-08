@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { oauthBrowserUrl } from "./oauthBrowserUrl.ts";
 
 function assert(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
@@ -68,6 +69,7 @@ const readCallback = (url: string, key: string) => {
 async function fixture(flow: string) {
   const posts: any[] = [];
   const sessions: any[] = [];
+  const browserUrls: string[] = [];
   let opens = 0;
   const original = { user: { id: "me" }, access_token: "original-access", refresh_token: "original-refresh" };
   const returned = { user: { id: flow === "wrong-account" ? "other" : "me" }, provider_refresh_token: flow === "code" ? "google-refresh" : undefined };
@@ -78,25 +80,27 @@ async function fixture(flow: string) {
   const exports: any = {};
   const imports: Record<string, unknown> = {
     "expo-linking": { createURL: () => "sweetmate://auth/callback" },
-    "expo-web-browser": { openAuthSessionAsync: async () => oauth },
+    "expo-web-browser": { openAuthSessionAsync: async (url: string) => { browserUrls.push(url); return oauth; } },
     "./supabase": { supabase: { auth: {
       getSession: async () => ({ data: { session: original } }),
-      signInWithOAuth: async () => { opens++; return { data: { url: "https://accounts.invalid" }, error: null }; },
+      signInWithOAuth: async () => { opens++; return { data: { url: "https://eqnogaftebuqfwwelbdx.supabase.co/auth/v1/authorize?provider=google" }, error: null }; },
       exchangeCodeForSession: async () => ({ data: { session: returned }, error: flow === "exchange-error" ? new Error("failed") : null }),
       setSession: async (value: unknown) => { sessions.push(value); return { data: { session: returned }, error: null }; },
     } } },
     "./oauthCallback": { authCallbackValue: readCallback },
+    "./oauthBrowserUrl": { oauthBrowserUrl },
     "./calendarTransport": { calendarFetch: async (path: string, init: any) => { if (path === "/calendar/connection") return { ok: flow !== "status-error", json: async () => ({ connected: flow === "already-connected" }) }; posts.push({ path, init }); return { ok: flow !== "server-error", json: async () => ({ error: "server-error" }) }; } },
   };
   const js = ts.transpileModule(connection, { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: false, target: ts.ScriptTarget.ES2022 } }).outputText;
   runInNewContext(js, { exports, require: (name: string) => { strict(name in imports); return imports[name]; } });
   let error: any;
   try { await exports.connectGoogleCalendar(); } catch (cause) { error = cause; }
-  return { posts, sessions, error, opens };
+  return { posts, sessions, error, opens, browserUrls };
 }
 for (const flow of ["code", "implicit"]) {
   const result = await fixture(flow);
   strict.equal(result.error, undefined);
+  strict.equal(result.browserUrls[0], "https://auth.sweetmate.info/auth/v1/authorize?provider=google");
   strict.equal(JSON.parse(result.posts[0].init.body).refreshToken, "google-refresh");
 }
 for (const flow of ["cancel", "denied", "exchange-error", "missing-provider", "wrong-account"]) {

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { oauthBrowserUrl } from "./oauthBrowserUrl.ts";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
@@ -30,14 +31,14 @@ function fixture(flow: string, gated = false) {
   };
   const session = flow === "null-session" ? null : { user: { id: "test-user" } };
   const exports: any = {};
-  runInNewContext(code, { exports, Error,
+  runInNewContext(code, { exports, Error, oauthBrowserUrl,
     privacyChoiceReady: true, loading: false, socialLoading: null, socialInFlightRef: { current: false }, mode: "signin",
     setSocialLoading: (value: unknown) => busy.push(value), setError: (value: any) => { if (value) errors.push(value); }, setInfo: () => {},
     beginAnalyticsAuth: () => "attempt", recordAnalyticsAuthSucceeded: async (...args: any[]) => analytics.push(args),
     ExpoLinking: { createURL: () => "sweetmate://auth/callback" },
     WebBrowser: { openAuthSessionAsync: async (...args: any[]) => { calls.push(["browser", ...args]); return gated ? new Promise(done => { finishBrowser = done; }) : result; } },
     supabase: { auth: {
-      signInWithOAuth: async (value: any) => { calls.push(["oauth", value]); return { data: { url: flow === "missing-url" ? null : "https://provider.invalid/authorize" }, error: flow === "start-error" ? new Error("Provider unavailable") : null }; },
+      signInWithOAuth: async (value: any) => { calls.push(["oauth", value]); return { data: { url: flow === "missing-url" ? null : "https://eqnogaftebuqfwwelbdx.supabase.co/auth/v1/authorize?provider=google" }, error: flow === "start-error" ? new Error("Provider unavailable") : null }; },
       exchangeCodeForSession: async (value: any) => { calls.push(["code", value]); return { data: { session }, error: flow === "exchange-error" ? new Error("Exchange failed") : null }; },
       setSession: async (value: any) => { calls.push(["session", value]); return { data: { session }, error: flow === "session-error" ? new Error("Session failed") : null }; },
     } },
@@ -50,6 +51,7 @@ for (const provider of ["apple", "google"]) {
     const f = fixture(flow); await f.run(provider);
     assert.equal(f.errors.length, 0); assert.equal(f.successes(), 1); assert.equal(f.analytics.length, 1);
     assert.equal(f.calls[0][1].provider, provider);
+    assert.equal(f.calls[1][1], "https://auth.sweetmate.info/auth/v1/authorize?provider=google");
     assert.equal(f.calls[0][1].options.redirectTo, "sweetmate://auth/callback");
     assert.equal(f.calls[0][1].options.skipBrowserRedirect, true);
     assert.equal(f.calls[0][1].options.scopes, undefined, "sign-in must not add Calendar scopes");
