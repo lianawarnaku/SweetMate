@@ -366,7 +366,8 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
                 style={[
                   styles.selectionBubble,
                   {
-                    backgroundColor: colors.primary,
+                    backgroundColor: colors.action,
+                    borderColor: colors.glassRim,
                     transform: [
                       { scaleX: bubbleActivity.interpolate({ inputRange: [0, 1], outputRange: [0.84, 1], extrapolate: "clamp" }) },
                       { scaleY: bubbleActivity.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1], extrapolate: "clamp" }) },
@@ -394,7 +395,7 @@ function ScrollableTabBar({ state, descriptors, navigation }: BottomTabBarProps)
         {visibleRoutes.map((route) => {
           const { options } = descriptors[route.key];
           const focused = focusedRouteKey === route.key;
-          const color = focused ? colors.foreground : colors.mutedForeground;
+          const color = focused ? colors.actionForeground : colors.mutedForeground;
           const label =
             typeof options.tabBarLabel === "string"
               ? options.tabBarLabel
@@ -562,18 +563,17 @@ const styles = StyleSheet.create({
   selectionFrame: {
     position: "absolute",
     left: 0,
-    bottom: 0,
-    height: 3,
-    alignItems: "center",
+    top: 6,
+    height: 54,
   },
-  selectionBubble: { height: 3, width: "60%", maxWidth: 72, borderRadius: 1 },
+  selectionBubble: { flex: 1, borderRadius: 21, borderWidth: StyleSheet.hairlineWidth },
   selectionGestureTarget: {
     position: "absolute",
     zIndex: 3,
     left: 0,
     top: 6,
     height: 54,
-    borderRadius: 0,
+    borderRadius: 21,
   },
   tabItemSlot: { flex: 1, height: 54 },
   tabItem: {
@@ -581,7 +581,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: 54,
-    borderRadius: 0,
+    borderRadius: 21,
     alignItems: "center",
     justifyContent: "center",
     gap: 2,
