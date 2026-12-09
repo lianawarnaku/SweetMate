@@ -225,12 +225,6 @@ function TodayFocusCard({
         </View>
 
         <View style={styles.progressSection}>
-          <View style={styles.todayProgressLabelRow}>
-            <Text style={[styles.todayProgressLabel, { color: colors.mutedForeground }]}>My Progress</Text>
-            <Text style={[styles.todayProgressValue, { color: colors.mutedForeground }]}>
-              {completedCount}/{totalCount} done
-            </Text>
-          </View>
           <View style={[styles.todayProgressTrack, { backgroundColor: colors.muted }]}>
             <Animated.View
               style={[
@@ -269,15 +263,13 @@ function TodayFocusCard({
               <Feather name="arrow-up-right" size={17} color={colors.foreground} />
             </View>
           </TouchableOpacity>
-        ) : (
+        ) : shoppingCount > 0 ? (
           <View style={styles.todayQuietState}>
             <Text style={[styles.todayQuietCopy, { color: colors.mutedForeground }]}>
-              {shoppingCount > 0
-                ? `${shoppingCount} shopping ${shoppingCount === 1 ? "item is" : "items are"} still waiting`
-                : "Nothing else needs your attention right now"}
+              {`${shoppingCount} shopping ${shoppingCount === 1 ? "item is" : "items are"} still waiting`}
             </Text>
           </View>
-        )}
+        ) : null}
       </Surface>
     </Reanimated.View>
   );
@@ -1668,14 +1660,6 @@ const styles = StyleSheet.create({
   todayEyebrow: { ...typography.caption, fontSize: 11, letterSpacing: 1.2 },
   todayTitle: { ...typography.heading, marginTop: spacing.hairline },
   todayProgressCount: { ...typography.caption, fontVariant: ["tabular-nums"] },
-  todayProgressLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: spacing.sm,
-  },
-  todayProgressLabel: { ...typography.caption },
-  todayProgressValue: { ...typography.caption, fontVariant: ["tabular-nums"] },
   todayProgressTrack: {
     height: 5,
     borderRadius: radii.pill,
