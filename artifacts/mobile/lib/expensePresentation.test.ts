@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { expenseInHistory, expenseMatchesFilter, expensePersonalLabel, projectExpenseBalances } from "./expensePresentation.ts";
+import { expenseResolved, expenseInHistory, expenseMatchesFilter, expensePersonalLabel, projectExpenseBalances } from "./expensePresentation.ts";
 import type { ExpenseBalanceFields } from "./expensePolicy.ts";
 
 const expense: ExpenseBalanceFields = {
@@ -61,13 +61,22 @@ console.log("Named outside payers and debtors contribute their remaining cents t
 
 // History follows the whole household's remaining cents, including legacy and guest shares.
 const shared = { paidBy: "payer", allocations: [{participantId:"a",amountCents:2400},{participantId:"b",amountCents:2400}], repaymentCents:{a:2400,b:2400}, settled:false };
-assert.equal(expenseInHistory(shared),true,"fully paid shares enter history without a settled flag or resolution date");
-assert.equal(expenseInHistory({...shared,repaymentCents:{a:2400,b:2399}}),false,"one remaining cent keeps an expense active");
-assert.equal(expenseInHistory({...shared,repaymentCents:{a:2400,b:0}}),false,"paying your own share cannot hide somebody else's debt");
-assert.equal(expenseInHistory({...shared,repaymentCents:{a:0,b:0}}),false,"reversing a repayment returns an expense to the active list");
-assert.equal(expenseInHistory({paidBy:"payer",splits:{a:24,b:24},paidBack:{a:true,b:true}}),true,"legacy paid-back flags remain supported");
-assert.equal(expenseInHistory({paidBy:"payer",allocations:[{participantId:"outside-person",amountCents:2400}],repaymentCents:{"outside-person":2300}}),false,"outside people's remaining shares count");
-assert.equal(expenseInHistory({...shared,settled:true,repaymentCents:{a:0,b:0}}),true,"manual settlements also enter history immediately");
-assert.equal(expenseInHistory({paidBy:"payer",splits:{payer:24}}),true,"a payer-only expense has no repayment due");
-assert.equal(expenseInHistory({paidBy:"payer"}),false,"missing allocation data does not imply everyone paid");
-console.log("Immediate expense history: full payment, partial payment, cents, reversal, legacy, outside participants and manual settlement passed");
+assert.equal(expenseResolved(shared),true,"fully paid shares enter history without a settled flag or resolution date");
+assert.equal(expenseResolved({...shared,repaymentCents:{a:2400,b:2399}}),false,"one remaining cent keeps an expense active");
+assert.equal(expenseResolved({...shared,repaymentCents:{a:2400,b:0}}),false,"paying your own share cannot hide somebody else's debt");
+assert.equal(expenseResolved({...shared,repaymentCents:{a:0,b:0}}),false,"reversing a repayment returns an expense to the active list");
+assert.equal(expenseResolved({paidBy:"payer",splits:{a:24,b:24},paidBack:{a:true,b:true}}),true,"legacy paid-back flags remain supported");
+assert.equal(expenseResolved({paidBy:"payer",allocations:[{participantId:"outside-person",amountCents:2400}],repaymentCents:{"outside-person":2300}}),false,"outside people's remaining shares count");
+assert.equal(expenseResolved({...shared,settled:true,repaymentCents:{a:0,b:0}}),true,"manual settlements also enter history immediately");
+assert.equal(expenseResolved({paidBy:"payer",splits:{payer:24}}),true,"a payer-only expense has no repayment due");
+assert.equal(expenseResolved({paidBy:"payer"}),false,"missing allocation data does not imply everyone paid");
+console.log("Financial expense resolution: full payment, partial payment, cents, reversal, legacy, outside participants and manual settlement passed");
+
+const completed = { ...shared, settled: true, resolvedAt: '2026-12-01T12:00:00Z' };
+assert.equal(expenseInHistory(completed, new Date('2026-12-01T12:00:00Z')), false, 'a newly completed IOU keeps its full card');
+assert.equal(expenseInHistory(completed, new Date('2026-12-08T11:59:59.999Z')), false, 'full cards remain for the previous seven-day period');
+assert.equal(expenseInHistory(completed, new Date('2026-12-08T12:00:00Z')), true, 'the exact boundary moves the card to History');
+assert.equal(expenseInHistory({ ...completed, settled: false, repaymentCents: { a: 0, b: 0 } }, new Date('2026-12-09T12:00:00Z')), false, 'reopened debt returns to the full card regardless of an old timestamp');
+assert.equal(expenseInHistory({ ...completed, resolvedAt: undefined }, new Date('2030-01-01T00:00:00Z')), false, 'missing timestamps never fabricate a retention date');
+assert.equal(expenseInHistory({ ...completed, voidedAt: '2026-12-01T12:00:00Z' }, new Date('2026-12-01T12:00:00Z')), true, 'voided records stay in recoverable History immediately');
+console.log('Full completed IOU cards retain their previous seven-day display, without changing financial resolution.');

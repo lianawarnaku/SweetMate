@@ -1,3 +1,4 @@
+import { isHistoricalResolution } from "./resolutionHistory.ts";
 import {
   expenseOutstandingCents, expensePaidCents, expenseShareCents,
   type ExpenseBalanceFields,
@@ -19,11 +20,17 @@ export function expenseMatchesFilter(expense: ExpenseBalanceFields, memberId: st
   return expense.paidBy === memberId && participantIds(expense).some((id) => expenseOutstandingCents(expense, id) > 0);
 }
 
-/** Resolution is immediate for expenses; no waiting period or timestamp is required. */
-export function expenseInHistory(expense: ExpenseBalanceFields): boolean {
+/** Financial resolution stays independent of the display/history grace period. */
+export function expenseResolved(expense: ExpenseBalanceFields): boolean {
   if (expense.voidedAt || expense.settled) return true;
   const participants = participantIds(expense);
   return participants.length > 0 && participants.every((id) => expenseOutstandingCents(expense, id) === 0);
+}
+
+/** Keep the existing full card for seven days after resolution. Legacy records
+ * without a reliable resolution time stay visible rather than inventing a date. */
+export function expenseInHistory(expense: ExpenseBalanceFields & { resolvedAt?: string | null }, now = new Date()): boolean {
+  return Boolean(expense.voidedAt) || (expenseResolved(expense) && isHistoricalResolution(expense.resolvedAt ?? undefined, now));
 }
 
 export function expensePersonalLabel(expense: ExpenseBalanceFields, memberId: string): string {

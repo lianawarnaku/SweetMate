@@ -17,6 +17,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
+  AppState,
   ActivityIndicator,
   useWindowDimensions,
   Dimensions,
@@ -75,7 +76,7 @@ import {
   validateExpenseAllocation,
   type ExpenseSplitMode,
 } from "@/lib/money";
-import { historyPage } from "@/lib/resolutionHistory";
+import { becomesHistoricalAt, historyPage } from "@/lib/resolutionHistory";
 import {
   type ExpenseCategory,
   type Expense,
@@ -251,6 +252,7 @@ export default function ExpensesScreen() {
   const requestBusyRef = useRef(false);
   const pendingRecoveryRef = useRef<RecoveredExpenseDraft | null>(null);
   const [recoveryWarning, setRecoveryWarning] = useState<string | null>(null);
+  const [historyNow, setHistoryNow] = useState(() => new Date());
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [historyPages, setHistoryPages] = useState(1);
   const [submittingIou, setSubmittingIou] = useState(false);
@@ -364,10 +366,10 @@ export default function ExpensesScreen() {
   const { activeExpenses, historicalExpenses } = useMemo(() => {
     const matches = expenses.filter((expense) => expenseMatchesFilter(expense, currentUserId, expenseFilter));
     return {
-      historicalExpenses: expenses.filter((expense) => expenseInHistory(expense)),
-      activeExpenses: matches.filter((expense) => !expenseInHistory(expense)),
+      historicalExpenses: expenses.filter((expense) => expenseInHistory(expense, historyNow)),
+      activeExpenses: matches.filter((expense) => !expenseInHistory(expense, historyNow)),
     };
-  }, [currentUserId, expenses, expenseFilter]);
+  }, [currentUserId, expenses, expenseFilter, historyNow]);
   const iouSummary = useMemo(
     () => projectExpenseBalances(expenses, currentUserId, expenseSync.ready),
     [expenses, currentUserId, expenseSync.ready],
@@ -398,6 +400,15 @@ export default function ExpensesScreen() {
   const purchaseTotalLocked = financialFieldsLocked || Boolean(editingExpense?.shoppingSource);
   const formBusy = guestSaving || submittingIou || queuedIou || pendingExpenseSet.has(editingExpenseId ?? expenseDraftId);
 
+
+  useEffect(() => {
+    const refresh = () => setHistoryNow(new Date());
+    const subscription = AppState.addEventListener("change", state => { if (state === "active") refresh(); });
+    const boundaries = expenses.map(expense => becomesHistoricalAt(expense.resolvedAt)).filter((time): time is number => time !== null && time > historyNow.getTime());
+    const nextBoundary = boundaries.length ? Math.min(...boundaries) : Number.POSITIVE_INFINITY;
+    const timer = setTimeout(refresh, Math.max(1, Math.min(60_000, nextBoundary - historyNow.getTime() + 1)));
+    return () => { subscription.remove(); clearTimeout(timer); };
+  }, [expenses, historyNow]);
 
   const openDetails = (expenseId: string, confirmation: ExpenseConfirmation | null = null) => {
     setActionError(null);
