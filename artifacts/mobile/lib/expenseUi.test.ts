@@ -507,3 +507,43 @@ console.log("expense UI callback and modal-handoff state tests passed (native iP
  assert.equal(f.bindings.detailVisible,true,"old payment cannot dismiss a new account's sheet");
  assert.equal(f.bindings.paymentFeedback,null,"old payment cannot show success in another account");
 }
+
+// Render the real split picker with a blank total: neither choice may disappear.
+{
+  let picker: ts.JsxElement | undefined;
+  function findPicker(node: ts.Node) {
+    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(parsed) === 'FormDisclosure' &&
+      node.openingElement.attributes.properties.some(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(parsed) === 'title' && attribute.initializer && ts.isStringLiteral(attribute.initializer) && attribute.initializer.text === 'Split method')) picker = node;
+    ts.forEachChild(node, findPicker);
+  }
+  findPicker(parsed);
+  assert(picker);
+  const state = { mode: 'equal', splits: {} };
+  const jsx = (type: unknown, props: any) => ({ type, props });
+  const bindings: any = {
+    exports: {}, require: () => ({ jsx, jsxs: jsx }),
+    FormDisclosure: 'FormDisclosure', View: 'View', Text: 'Text', TouchableOpacity: 'TouchableOpacity',
+    colors: {}, styles: {}, setupChipText: {}, setupChipColors: () => ({}),
+    allocationMode: 'equal', expParticipants: [], totalCents: null, allocatableTotalCents: null,
+    displayedSplits: {}, financialFieldsLocked: false, formBusy: false,
+    setExpSplits: (value: any) => { state.splits = value; },
+    setAllocationMode: (value: string) => { state.mode = value; },
+    buildEvenSplits: () => { throw new Error('A blank total cannot be allocated'); },
+  };
+  runInNewContext(ts.transpileModule(`const recalcEvenSplit = ${initializers.get('recalcEvenSplit')!.getText(parsed)}; exports.picker = (${picker.getText(parsed)});`, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+  }).outputText, bindings);
+  const radios: any[] = [];
+  function walk(node: any) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (node.props?.accessibilityRole === 'radio') radios.push(node);
+    walk(node.props?.children);
+  }
+  walk(bindings.exports.picker);
+  assert.equal(radios.length, 2, 'Equal and Custom amounts must be available before entering a total or choosing people');
+  radios[1].props.onPress();
+  assert.equal(state.mode, 'exact', 'Custom amounts can be selected before entering a total');
+  radios[0].props.onPress();
+  assert.equal(state.mode, 'equal', 'Switching back to Equal also works before entering a total');
+}

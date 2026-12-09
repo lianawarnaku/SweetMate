@@ -37,3 +37,14 @@ Verified actual demo forms at 393px width, payer selection and collapse retentio
 and chore assignment expansion. No records were created during the form checks.
 Workspace typecheck and all 157 mobile test programs passed. Native iOS layout
 verification remains for a future explicitly requested TestFlight build.
+
+## Custom split visibility correction
+
+The split-method disclosure previously rendered an empty section until a valid
+total and participants existed. Both Equal and Custom amounts now remain available
+before a total is entered. Returning to Equal before entering a total also resets
+the mode correctly. Custom allocation inputs have person-specific accessible labels.
+A test renders the real split-picker JSX with a blank amount and no participants,
+checks both radio choices, and executes Custom/Equal selection callbacks.
+The actual demo was checked with 10/20/30/15/25 allocations on a $100 total,
+over-allocation blocking, and return to Equal. No IOU was submitted during testing.

@@ -553,6 +553,7 @@ export default function ExpensesScreen() {
       : enteredTotalCents - sourceAllocatedCents;
 
   const recalcEvenSplit = useCallback(() => {
+    setAllocationMode("equal");
     const totalCents = allocatableTotalCents;
     if (totalCents === null || !expParticipants.length) {
       setExpSplits({});
@@ -1595,7 +1596,6 @@ export default function ExpensesScreen() {
 
               <FormDisclosure title="Split method" summary={allocationMode === "equal" ? "Equal" : "Custom amounts"}>
               {/* Allocation mode */}
-              {expParticipants.length > 0 && totalCents !== null ? (
                 <View>
                   <Text style={[styles.label, { color: colors.mutedForeground }]}>
                     Split method
@@ -1630,7 +1630,6 @@ export default function ExpensesScreen() {
                     })}
                   </View>
                 </View>
-              ) : null}
 
               </FormDisclosure>
               {totalCents !== null && totalCents > 0 && expParticipants.length > 0 ? <>
@@ -1721,7 +1720,7 @@ export default function ExpensesScreen() {
                             >
                               $
                             </Text>
-                            <TextInput inputAccessoryViewID={Platform.OS === "ios" ? "iou-keyboard-done" : undefined} returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()}
+                            <TextInput accessibilityLabel={`Amount owed by ${person.name}`} inputAccessoryViewID={Platform.OS === "ios" ? "iou-keyboard-done" : undefined} returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()}
                               style={[
                                 styles.splitInput,
                                 { color: colors.foreground },
