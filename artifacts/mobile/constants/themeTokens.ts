@@ -202,7 +202,7 @@ export function resolveThemeTokens(mode: AppearanceMode, scheme: ColorScheme) {
   // Lighter ink keeps small selected icons legible on the black page;
   // filled actions and confetti retain the stronger chosen hue.
   const selectedInk: Record<ColorScheme, string> = {
-    mono: "#F2F2F5", pinkWhite: "#F07AAC", blueWhite: "#8AA8CC", brown: "#BC9578",
+    mono: "#F2F2F5", pinkWhite: "#F07AAC", blueWhite: "#8AA8CC", brown: "#BF987B",
   };
   const tintedWhite = (alpha: number) => `rgba(255,255,255,${alpha})`;
   const onAction = "#FFFFFF";

@@ -641,7 +641,7 @@ export function HouseholdSetupScreen({
                 onPress={() => void goToStep("items", "essentials", "skipped")}
                 style={[styles.decisionButton, { borderColor: colors.border, borderWidth: 1, opacity: loading ? 0.65 : 1 }]}
               >
-                <Feather name="arrow-right" size={18} color={colors.foreground} />
+                <Feather name="arrow-right" size={18} color={colors.primary} />
                 <Text style={[styles.decisionSecondaryText, { color: colors.foreground }]}>
                   Skip for now
                 </Text>
@@ -855,7 +855,7 @@ export function HouseholdSetupScreen({
               const previous = step === 2 ? "details" : step === 3 ? "home" : step === 4 ? (resumeExistingHousehold ? "home" : "essentials") : "items";
               void goToStep(previous);
               setError(null);
-            }} style={[styles.back, { borderColor: colors.border }]}><Feather name="arrow-left" size={18} color={colors.foreground} /><Text style={[styles.backText, { color: colors.foreground }]}>Back</Text></Pressable>}
+            }} style={[styles.back, { borderColor: colors.border }]}><Feather name="arrow-left" size={18} color={colors.primary} /><Text style={[styles.backText, { color: colors.foreground }]}>Back</Text></Pressable>}
             {resumeExistingHousehold && step === 5 ? (
               <View style={{ flex: 1, gap: 10 }}>
                 <GlassButton style={{ borderRadius: 12 }} disabled={loading} onPress={() => void submitCreate("chore-chart")} accessibilityLabel="Set up chore chart now">
@@ -989,7 +989,7 @@ function Progress({ step, colors, recovery = false }: any) {
 function Field({ label, icon, colors, ...props }: any) { return <View><Text style={[styles.label, { color: colors.mutedForeground }]}>{label}</Text><View style={[styles.inputWrap, { backgroundColor: colors.muted, borderColor: colors.border }]}><Feather name={icon} size={16} color={colors.mutedForeground} /><TextInput {...props} placeholderTextColor={colors.mutedForeground} style={[styles.input, { color: colors.foreground }]} /></View></View>; }
 function ColorPicker({ value, onChange, colors }: any) { return <View style={styles.swatches}>{COLORS.map((item) => <Pressable key={item} onPress={() => onChange(item)} style={[styles.swatch, { backgroundColor: item }, value === item && { borderColor: colors.foreground, borderWidth: 3 }]}>{value === item && <Feather name="check" size={16} color={colors.actionForeground} />}</Pressable>)}</View>; }
 function SelectionCard({ title, subtitle, icon, selected, onPress, colors }: any) { return <Pressable onPress={onPress} style={[styles.selectionCard, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primary + "10" : colors.card }]}><View style={[styles.selectionIcon, { backgroundColor: selected ? colors.action : colors.muted }]}><Feather name={icon} size={20} color={selected ? colors.actionForeground : colors.mutedForeground} /></View><View style={{ flex: 1 }}><Text style={[styles.selectionTitle, { color: selected ? colors.primary : colors.foreground }]}>{title}</Text><Text style={[styles.selectionSub, { color: colors.mutedForeground }]}>{subtitle}</Text></View><Feather name={selected ? "check-circle" : "circle"} size={21} color={selected ? colors.primary : colors.border} /></Pressable>; }
-function Chip({ label, selected, onPress, colors }: any) { return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress} style={[styles.chip, setupChipColors(colors, selected)]}><Feather name={selected ? "check" : "plus"} size={14} color={colors.foreground} /><Text style={[styles.chipText, { color: colors.foreground }]}>{label}</Text></Pressable>; }
+function Chip({ label, selected, onPress, colors }: any) { return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress} style={[styles.chip, setupChipColors(colors, selected)]}><Feather name={selected ? "check" : "plus"} size={14} color={colors.foreground} /><Text style={[styles.chipText, { color: selected ? colors.primary : colors.foreground }]}>{label}</Text></Pressable>; }
 
 const styles = StyleSheet.create({
   choreTitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },

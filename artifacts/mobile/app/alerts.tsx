@@ -108,7 +108,7 @@ export default function AlertsScreen() {
           onPress={() => backWithFallback(router, "/(tabs)")}
           style={[styles.icon, { backgroundColor: colors.muted }]}
         >
-          <Feather name="chevron-left" size={21} color={colors.foreground} />
+          <Feather name="chevron-left" size={21} color={colors.primary} />
         </TouchableOpacity>
         <Text style={[styles.title, { color: colors.foreground }]}>Alerts</Text>
         {unreadCount ? (

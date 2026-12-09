@@ -132,7 +132,7 @@ function ChipToggle({
       activeOpacity={0.7}
     >
       {selected ? (
-        <Feather name="check-circle" size={12} color={colors.foreground} />
+        <Feather name="check-circle" size={12} color={colors.primary} />
       ) : (
         <Feather name="circle" size={12} color={colors.foreground} />
       )}
@@ -1028,7 +1028,7 @@ export default function PlanningScreen() {
             style={[styles.backBtn, { backgroundColor: colors.muted }]}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Feather name="chevron-left" size={20} color={colors.foreground} />
+            <Feather name="chevron-left" size={20} color={colors.primary} />
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
             <Text style={[styles.title, { color: colors.foreground }]}>
@@ -1217,7 +1217,7 @@ export default function PlanningScreen() {
         style={{ marginHorizontal: 16, marginTop: 16, borderRadius: 12 }}
       >
         <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.foreground, flexShrink: 1, textAlign: "center" }}>See current generated tasks</Text>
-        <Feather name="arrow-right" size={16} color={colors.foreground} />
+        <Feather name="arrow-right" size={16} color={colors.primary} />
       </GlassButton>}
 
       {isChoreChart && (

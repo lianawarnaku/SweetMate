@@ -108,7 +108,7 @@ function CollapsibleSettingsSection({
             styles.sectionIcon,
           ]}
         >
-          <Feather name={icon} size={22} color={colors.foreground} />
+          <Feather name={icon} size={22} color={colors.primary} />
         </View>
         <View style={styles.collapsibleHeaderCopy}>
           <Text style={[styles.collapsibleTitle, { color: colors.foreground }]}>
@@ -128,13 +128,13 @@ function CollapsibleSettingsSection({
           accessible={false}
           name={open ? "chevron-down" : "chevron-right"}
           size={19}
-          color={colors.mutedForeground}
+          color={open ? colors.primary : colors.mutedForeground}
         />
       </TouchableOpacity>
       {headerAccessory ? <View style={styles.collapsibleHeaderAccessory}>{headerAccessory}</View> : null}
       </View>
       {open ? <View onLayout={onContentLayout} style={styles.collapsibleContent}>{children}</View> : null}
-      <View style={[styles.sectionDivider, { backgroundColor: colors.border }]} />
+      <View style={[styles.sectionDivider, { backgroundColor: open ? colors.primary + "55" : colors.border }]} />
     </View>
   );
 }
@@ -147,7 +147,7 @@ function SettingsListRow({ label, onPress, disabled, destructive = false, access
     accessibilityState={expanded === undefined ? undefined : { expanded }} aria-expanded={expanded}
     onPress={onPress} style={[styles.listRow, { borderBottomColor: colors.border, opacity: disabled ? 0.5 : 1 }]}>
     <Text style={[styles.listRowText, { color: destructive ? colors.destructive : colors.foreground }]}>{label}</Text>
-    <Feather accessible={false} name={expanded ? "chevron-down" : "chevron-right"} size={17} color={colors.mutedForeground} />
+    <Feather accessible={false} name={expanded ? "chevron-down" : "chevron-right"} size={17} color={destructive ? colors.destructive : colors.primary} />
   </TouchableOpacity>;
 }
 
@@ -454,10 +454,10 @@ export default function SettingsScreen() {
                 <RoommateAvatar name={name || "?"} color={color} size={52} imageUri={avatarUri} />
                 <View style={{ flex: 1 }}>
                   <TouchableOpacity accessibilityRole="button" accessibilityLabel={avatarUri ? "Change profile photo" : "Choose profile photo"} onPress={pickImage} style={styles.photoBtn}>
-                    <Text style={[styles.photoBtnText, { color: colors.mutedForeground }]}>{avatarUri ? "Change photo" : "Choose photo"}</Text>
+                    <Text style={[styles.photoBtnText, { color: colors.primary }]}>{avatarUri ? "Change photo" : "Choose photo"}</Text>
                   </TouchableOpacity>
                   {avatarUri ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Remove profile photo" onPress={removePhoto} style={styles.photoBtn}>
-                    <Text style={[styles.photoBtnText, { color: colors.mutedForeground }]}>Remove photo</Text>
+                    <Text style={[styles.photoBtnText, { color: colors.primary }]}>Remove photo</Text>
                   </TouchableOpacity> : null}
                 </View>
               </View>
@@ -486,8 +486,8 @@ export default function SettingsScreen() {
                 disabled={googleCalendarBusy || googleConnection.checking} onPress={() => void toggleGoogleCalendar()} /> : null}
               {googleConnection.error ? <Text accessibilityRole="alert" style={[styles.secondaryText, { color: colors.destructive }]}>{googleConnection.error}</Text> : null}
             </View>
-            <GlassButton tone="neutral" disabled={!dirty || !name.trim() || savingProfile} onPress={() => void save()} style={styles.saveBtn}>
-              {savingProfile ? <ActivityIndicator color={colors.foreground} /> : <Text style={[styles.saveBtnText, { color: colors.foreground }]}>Save profile</Text>}
+            <GlassButton disabled={!dirty || !name.trim() || savingProfile} onPress={() => void save()} style={styles.saveBtn}>
+              {savingProfile ? <ActivityIndicator color={colors.actionForeground} /> : <Text style={[styles.saveBtnText, { color: colors.actionForeground }]}>Save profile</Text>}
             </GlassButton>
           </CollapsibleSettingsSection>
           {householdPreferencesSection}

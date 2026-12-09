@@ -37,6 +37,7 @@ for (const mode of ["light", "dark"] as const)
   ] as ColorScheme[]) {
     const t = resolveThemeTokens(mode, scheme);
     const base = rgb(t.background);
+    if (mode === "dark") check(`${scheme} selected chip text`, t.primary, rgb("#363636"));
     check(`${mode}/${scheme} action`, t.actionForeground, rgb(t.action));
     check(`${mode}/${scheme} primary selection`, t.primaryForeground, rgb(t.primary));
     check(

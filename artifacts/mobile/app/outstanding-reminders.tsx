@@ -37,7 +37,7 @@ export default function OutstandingRemindersScreen() {
     >
       <View style={{ paddingHorizontal: 16, gap: 12 }}>
         <GlassButton tone="neutral" onPress={() => router.canGoBack() ? router.back() : router.replace("/")}>
-          <Text style={{ fontFamily: "Inter_400Regular", color: colors.foreground }}>Done</Text>
+          <Text style={{ fontFamily: "Inter_400Regular", color: colors.primary }}>Done</Text>
         </GlassButton>
         <Text
           accessibilityRole="header"

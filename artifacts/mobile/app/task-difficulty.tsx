@@ -87,7 +87,7 @@ export default function TaskDifficultyScreen() {
           onPress={() => backWithFallback(router, "/settings")}
           style={[styles.iconButton, { backgroundColor: colors.muted }]}
         >
-          <Feather name="chevron-left" size={21} color={colors.foreground} />
+          <Feather name="chevron-left" size={21} color={colors.primary} />
         </TouchableOpacity>
         <View style={styles.headerCopy}>
           <Text style={[styles.title, { color: colors.foreground }]}>Task Difficulty</Text>
@@ -139,7 +139,7 @@ export default function TaskDifficultyScreen() {
                             },
                           ]}
                         >
-                          <Text style={[styles.segmentText, { color: colors.foreground }]}>
+                          <Text style={[styles.segmentText, { color: level === difficulty ? colors.primary : colors.foreground }]}>
                             {level}
                           </Text>
                         </TouchableOpacity>

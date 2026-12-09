@@ -56,10 +56,10 @@ export function ChoreAssignmentPreferencesSheet({ visible, payload, members, cur
               {pin && !always && <Text style={[styles.meta, { color: colors.mutedForeground }]}>Permanent owner: {members.find((member) => member.id === pin)?.name ?? "Sweetmate"}</Text>}
               {manual ? <Text style={[styles.meta, { color: colors.mutedForeground }]}>Edit this manual assignment in Group.</Text> : <View style={styles.buttons}>
                 <Pressable accessibilityRole="button" disabled={busy || Boolean(blocked)} accessibilityLabel={`Always assign ${task.title} to me`} accessibilityState={{ selected: always }} onPress={() => change(task.id, "always")} style={[styles.ruleButton, setupChipColors(colors, always), { opacity: busy || blocked ? 0.42 : 1 }]}>
-                  <Text style={[styles.buttonText, { color: colors.foreground }]}>Always me</Text>
+                  <Text style={[styles.buttonText, { color: always ? colors.primary : colors.foreground }]}>Always me</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" disabled={busy || Boolean(blocked)} accessibilityLabel={`Never assign ${task.title} to me`} accessibilityState={{ selected: never }} onPress={() => change(task.id, "never")} style={[styles.ruleButton, setupChipColors(colors, never), { opacity: busy || blocked ? 0.42 : 1 }]}>
-                  <Text style={[styles.buttonText, { color: colors.foreground }]}>Never me</Text>
+                  <Text style={[styles.buttonText, { color: never ? colors.primary : colors.foreground }]}>Never me</Text>
                 </Pressable>
               </View>}
             </View>;

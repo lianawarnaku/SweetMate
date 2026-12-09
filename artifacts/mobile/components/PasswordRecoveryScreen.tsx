@@ -645,7 +645,7 @@ export function ChangePasswordSection({
           <Text style={{ color: embedded ? colors.foreground : colors.mutedForeground, fontFamily: "Inter_400Regular", fontSize: 14, textDecorationLine: embedded ? "none" : "underline" }}>
             {embedded ? "Change password" : "Change password - click here"}
           </Text>
-          {embedded ? <Feather accessible={false} name="chevron-right" size={17} color={colors.mutedForeground} /> : null}
+          {embedded ? <Feather accessible={false} name="chevron-right" size={17} color={colors.primary} /> : null}
         </Pressable>
       ) : null}
       {view === "change" ? (

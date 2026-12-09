@@ -147,13 +147,13 @@ export function QuickGuideModal() {
                   <View
                     style={[
                       styles.itemIcon,
-                      { backgroundColor: colors.muted, borderColor: colors.border },
+                      { backgroundColor: colors.primary + "12", borderColor: colors.primary + "33" },
                     ]}
                   >
                     <Feather
                       name={item.icon}
                       size={17}
-                      color={colors.foreground}
+                      color={colors.primary}
                     />
                   </View>
                   <View style={styles.itemCopy}>

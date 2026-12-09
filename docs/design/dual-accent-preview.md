@@ -25,3 +25,11 @@ navy (#17304F) and brown (#593B2B) appear in filled actions, completion checks
 and the existing half-white/half-accent confetti. Selected icons/controls use
 a readable matching tone on black; action labels are white. Existing palette
 IDs are retained, with Navy/Brown labels in appearance settings.
+
+Settings and supporting pages continue the focused-accent treatment: section
+icons, expanded-section separators, disclosure arrows, profile links/save action,
+enabled switches, Google import controls, Quick Guide icons, selected planning/
+setup/difficulty/assignment choices, and supporting navigation. Body copy and
+solid content backgrounds stay neutral; destructive/warning/success semantics
+remain separate. Brown selected ink is #BF987B for readable text on selected
+gray chips; filled brown actions remain #593B2B. Contrast tests cover those chips.

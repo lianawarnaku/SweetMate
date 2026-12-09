@@ -181,7 +181,7 @@ export function FeedbackSection({
         <Text style={[styles.buttonText, { color: embedded ? colors.foreground : colors.actionForeground }, embedded && { fontFamily: "Inter_400Regular", fontSize: 14 }]}>
           {embedded ? "Send feedback" : "Send Feedback"}
         </Text>
-        {embedded ? <Feather accessible={false} name="chevron-right" size={17} color={colors.mutedForeground} /> : null}
+        {embedded ? <Feather accessible={false} name="chevron-right" size={17} color={colors.primary} /> : null}
       </Pressable>
       <Modal
         visible={visible}

@@ -73,7 +73,7 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
   };
   const row = (id: string, name: string, selected: string[], set: (ids: string[]) => void) => <TouchableOpacity key={id} accessibilityRole="checkbox" accessibilityLabel={name} aria-checked={selected.includes(id)} accessibilityState={{ checked: selected.includes(id) }} disabled={busy}
     onPress={() => set(selected.includes(id) ? selected.filter((value) => value !== id) : [...selected, id])} style={styles.choice}>
-    <Feather name={selected.includes(id) ? "check-square" : "square"} size={20} color={colors.foreground} /><Text style={[styles.name, { color: colors.foreground }]}>{name}</Text>
+    <Feather name={selected.includes(id) ? "check-square" : "square"} size={20} color={colors.primary} /><Text style={[styles.name, { color: colors.foreground }]}>{name}</Text>
   </TouchableOpacity>;
   // Google authorization belongs to the person; import setup belongs to the
   // household. A connection in another home must not hide first-time setup.
@@ -86,10 +86,10 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
   return <View style={[styles.controls, placement === "settings" && styles.settingsControls]}>
     {showLauncher && <View style={styles.header}>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={launcherLabel} disabled={!schedule.userId || !schedule.ready || busy || connection.busy} onPress={() => void open()} style={styles.link}>
-        {busy || connection.busy ? <ActivityIndicator size="small" color={colors.mutedForeground} /> : <Feather name="calendar" size={14} color={colors.mutedForeground} />}<Text style={[styles.linkText, { color: colors.mutedForeground }]}>{launcherLabel}</Text>
+        {busy || connection.busy ? <ActivityIndicator size="small" color={colors.mutedForeground} /> : <Feather name="calendar" size={14} color={colors.primary} />}<Text style={[styles.linkText, { color: colors.primary }]}>{launcherLabel}</Text>
       </TouchableOpacity>
       {placement === "settings" && schedule.prefs?.enabled && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Refresh Google schedule" disabled={schedule.loading} onPress={() => void schedule.sync(day).catch(() => {})} style={styles.refresh}>
-        {schedule.loading ? <ActivityIndicator size="small" color={colors.mutedForeground} /> : <Feather name="refresh-cw" size={15} color={colors.mutedForeground} />}
+        {schedule.loading ? <ActivityIndicator size="small" color={colors.mutedForeground} /> : <Feather name="refresh-cw" size={15} color={colors.primary} />}
       </TouchableOpacity>}
     </View>}
     <OperationalNotice noticeKey="google-connection" label="Google Calendar connection" message={connection.error} pending={connection.connected === null || connection.checking || connection.busy} retry={connection.refresh} />
@@ -102,16 +102,16 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
           <ScrollView contentContainerStyle={{ gap: 14 }} style={{ flexShrink: 1 }}>
             {busy && <ActivityIndicator color={colors.foreground} />}
             {sources && <>
-              <Text style={[styles.label, { color: colors.mutedForeground }]}>CALENDARS</Text>
+              <Text style={[styles.label, { color: colors.primary }]}>CALENDARS</Text>
               {sources.calendars.map((item) => row(item.id, item.name, calendarIds, setCalendarIds))}
-              <Text style={[styles.label, { color: colors.mutedForeground }]}>GOOGLE TASKS</Text>
+              <Text style={[styles.label, { color: colors.primary }]}>GOOGLE TASKS</Text>
               {sources.taskLists.map((item) => row(item.id, item.name, taskIds, setTaskIds))}
               <Text style={[styles.meta, { color: colors.mutedForeground }]}>Import only. Selected calendars and task lists appear privately in My Sweet. Your Google schedule is not shared with roommates. SweetMate never adds or changes Google events. Day is before 6 PM; Night starts at 6 PM.</Text>
 
             </>}
             <OperationalNotice noticeKey="google-setup" label="Google schedule setup" message={error} pending={busy} actionLabel="Review" retry={async () => { router.push("/settings"); }} />
             {!sources && <GlassButton tone="neutral" disabled={busy} onPress={() => void connect()} style={{ borderRadius: 12 }}><Text style={[styles.name, { color: colors.foreground }]}>{connection.connected === true ? "Try loading again" : "Connect or reconnect Google"}</Text></GlassButton>}
-            {schedule.prefs?.enabled && <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void save(false)} style={styles.link}><Text style={[styles.linkText, { color: colors.mutedForeground }]}>Stop importing</Text></TouchableOpacity>}
+            {schedule.prefs?.enabled && <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void save(false)} style={styles.link}><Text style={[styles.linkText, { color: colors.primary }]}>Stop importing</Text></TouchableOpacity>}
           </ScrollView>
           <View style={styles.actions}>
             <GlassButton tone="neutral" disabled={saving} onPress={close} style={styles.button}><Text style={[styles.name, { color: colors.foreground }]}>Cancel</Text></GlassButton>
