@@ -450,7 +450,7 @@ export default function SettingsScreen() {
           showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 32 }} keyboardShouldPersistTaps="handled">
           <CollapsibleSettingsSection onToggle={onSettingsScrollBeginDrag} title="Profile" icon="user" value={me?.name} onLayout={recordSection("profile")}
             onContentLayout={recordContentOffset("profile")} defaultOpen={section === "profile" || section === "household" || (!section && !collapseHouseholdSection)}>
-            <View style={styles.profileFields}>
+            <View style={[styles.profileFields, { backgroundColor: colors.inviteCardSurface }]}>
               <View style={styles.avatarRow}>
                 <RoommateAvatar name={name || "?"} color={color} size={52} imageUri={avatarUri} />
                 <View style={{ flex: 1 }}>
@@ -706,7 +706,7 @@ const styles = StyleSheet.create({
   collapsibleContent: { marginLeft: 40, paddingBottom: 22 },
   listRow: { minHeight: 52, paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: "row", alignItems: "center", gap: 8 },
   listRowText: { flex: 1, minWidth: 0, fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 14, lineHeight: 21 },
-  profileFields: { gap: 12 },
+  profileFields: { gap: 12, borderRadius: 18, padding: 16 },
   avatarRow: { flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 6 },
   photoBtn: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   photoBtnText: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 13, textDecorationLine: "underline" },
