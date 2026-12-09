@@ -1,3 +1,4 @@
+import { CheckboxConfetti } from "@/components/CheckboxConfetti";
 import { MySweetWidgetSync } from "@/components/MySweetWidgetSync";
 import { AppSaveFeedback } from "@/components/SaveFeedbackNotice";
 import { PasswordRecoveryBoundary } from "@/components/PasswordRecoveryScreen";
@@ -195,6 +196,7 @@ export default function RootLayout() {
                         {!launching && <QuickGuideModal />}
                         {!launching && <NudgeToast />}
                         {!launching && <AppSaveFeedback />}
+                        {!launching && <CheckboxConfetti />}
                         {!launching && <ChoreChartApplyingOverlay />}
                       </>
                     </AuthGate>

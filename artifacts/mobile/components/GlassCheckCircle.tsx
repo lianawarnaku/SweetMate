@@ -1,3 +1,4 @@
+import { emitCheckboxConfetti } from "@/lib/checkboxConfetti";
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { useEffect, useRef } from "react";
@@ -29,21 +30,26 @@ export function GlassCheckCircle({
   const active = state !== "idle";
   const { reduceMotion } = useAccessibilityPreferences();
   const previousState = useRef(state);
+  const anchor = useRef<View>(null);
   const checkScale = useSharedValue(1);
 
   useEffect(() => {
+    let active = true;
     const newlyChecked = state === "checked" && previousState.current !== "checked";
     previousState.current = state;
     cancelAnimation(checkScale);
     checkScale.value = 1;
     if (newlyChecked && !reduceMotion) {
+      anchor.current?.measureInWindow((x, y, width, height) => {
+        if (active && width > 0 && height > 0) emitCheckboxConfetti({ x: x + width / 2, y: y + height / 2 });
+      });
       checkScale.value = 0.7;
       checkScale.value = withSequence(
         withTiming(1.16, { duration: 110, easing: Easing.out(Easing.cubic) }),
         withSpring(1, { duration: 160, dampingRatio: 0.7 }),
       );
     }
-    return () => cancelAnimation(checkScale);
+    return () => { active = false; cancelAnimation(checkScale); };
   }, [checkScale, reduceMotion, state]);
 
   const checkStyle = useAnimatedStyle(() => ({
@@ -52,6 +58,8 @@ export function GlassCheckCircle({
 
   return (
     <View
+      ref={anchor}
+      collapsable={false}
       pointerEvents="none"
       style={[
         styles.circle,
