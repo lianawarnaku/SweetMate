@@ -16,3 +16,21 @@ definitions before submitting.
 Data is encrypted in transit. Users can request account deletion in the app.
 Confirm retention periods, backup deletion, provider regions, and whether each
 processor is treated as “shared” under Google’s service-provider rules.
+
+
+## Prepared on-device receipt scanner — December 9
+
+The Android native module uses bundled ML Kit Latin text recognition 16.0.1 and
+Play-services document scanner 16.0.0. Receipt images/text are processed on-device;
+reviewed merchant/date/total and subtotal notes become ordinary expense fields only after confirmation
+and IOU submission. App-owned temporary images are discarded after use; no receipt
+attachment upload is implemented. Camera fallback requests camera permission only
+on explicit scanning; system photo selection does not request broad library access.
+
+ML Kit's diagnostic/usage collection is independent of SweetMate's optional PostHog
+and Sentry switches. Reconcile device/app information, installation identifiers and
+performance/diagnostic categories against the final Android build and Google's
+[SDK disclosure](https://developers.google.com/ml-kit/android-data-disclosure) before
+Google Play submission. Do not claim that the Android scanner sends no data at all
+or that SweetMate's analytics opt-out disables ML Kit diagnostics. No Google Play
+form or native release has been submitted for this implementation.

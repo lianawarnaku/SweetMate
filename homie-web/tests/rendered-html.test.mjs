@@ -74,3 +74,9 @@ test("policy distinguishes local Apple Calendar imports from Google server acces
   assert(html.includes('does not add, edit, or delete events in Apple Calendar'));
   assert(html.includes('does not receive your Apple ID password'));
 });
+
+test('receipt policy distinguishes local images from confirmed expenses and Android SDK diagnostics', async () => {
+  const {html} = await render('/privacy');
+  for (const phrase of ['Optional receipt scanning', 'VisionKit', 'Google ML Kit', 'unsaved IOU', 'does not upload or attach the', 'Original photos', 'technical information'])
+    assert(html.includes(phrase), `missing receipt disclosure: ${phrase}`);
+});

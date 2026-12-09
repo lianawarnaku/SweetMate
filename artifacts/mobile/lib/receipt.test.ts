@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {appendReceiptNotes,parseReceipt,receiptRows,validateReceiptReview} from './receipt.ts';
+const receipt=`FARMERS MARKET\n123 Main Street\n12/09/2026 10:30\nApples 5.00\nSUBTOTAL 15.00\nTAX 1.20\nTOTAL $16.20\nCASH $20.00\nCHANGE $3.80`;
+const result=parseReceipt(receipt);
+assert.equal(result.merchant,'FARMERS MARKET');assert.equal(result.date,'2026-12-09');assert.equal(result.total,'16.20');
+assert.equal(parseReceipt('A Store\nSUB TOTAL $20.00\nSALES TAX $2.00\nCASH $50.00\nCHANGE $28.00').total,'','never substitute subtotal, cash or change for the total');
+assert.equal(parseReceipt('A Store\nTOTAL $1,234.56').total,'1234.56');
+assert.equal(parseReceipt('A Store\nTOTAL\n42.75').total,'42.75');
+assert.equal(parseReceipt('A Store\nTOTAL 24').total,'24.00');
+assert.equal(parseReceipt('A Store\nTOTAL 25.00\nGRAND TOTAL 30.00\nCARD 100.00').total,'30.00');
+assert.equal(parseReceipt('A Store\nTOTAL -12.00').total,'','refunds cannot become a positive IOU');
+assert.equal(parseReceipt('A Store\nTOTAL (12.00)').total,'');
+assert.equal(parseReceipt('A Store\nTOTAL €20.00').total,'','foreign currency requires a manually entered dollar amount');
+assert.equal(parseReceipt('A Store\nTOTAL SAVINGS $5.00').total,'');
+assert.equal(parseReceipt('A Store\n2024-02-29').date,'2024-02-29');
+assert.equal(parseReceipt('A Store\n2026-02-29').date,null);
+assert.equal(parseReceipt('A Store\n31/12/2026').date,'2026-12-31');
+assert.equal(parseReceipt('A Store\nDecember 9, 2026').date,'2026-12-09');
+assert(parseReceipt('A Store\n03/04/26').warnings.some(w=>w.includes('month/day')));
+assert(parseReceipt('A Store\nTOTAL 20.00\nTOTAL PAID 24.00').warnings.some(w=>w.includes('Multiple totals')));
+assert.equal(parseReceipt('').total,'');assert.equal(parseReceipt('').date,null);
+assert.equal(validateReceiptReview({merchant:'Store',date:'2026-12-09',total:'16.20'}),null);
+assert(validateReceiptReview({merchant:' ',date:'2026-12-09',total:'16.20'}));
+assert(validateReceiptReview({merchant:'Store',date:'2026-02-30',total:'16.20'}));
+assert(validateReceiptReview({merchant:'Store',date:'2026-12-09',total:'0'}));
+assert(validateReceiptReview({merchant:'Store',date:'2026-12-09',total:'16.201'}));
+const lines=[{text:'TOTAL',x:.1,y:.5,width:.2,height:.03},{text:'$12.50',x:.7,y:.501,width:.2,height:.03},{text:'A Store',x:.1,y:.1,width:.5,height:.05}];
+assert.deepEqual(receiptRows(lines),['A Store','TOTAL $12.50']);assert.equal(parseReceipt(lines).total,'12.50','separate OCR columns must be reunited');
+console.log('Receipt parsing handles totals, misleading amounts, refunds, currency, dates, geometric lines and required review validation.');
+
+assert.equal(parseReceipt("A Store\nTOTAL 20.00\nTOTAL -20.00").total,"", "a negative final total cannot fall back to an earlier positive amount");
+assert.equal(parseReceipt("A Store\nREFUND RECEIPT\nTOTAL 20.00").total,"");
+
+assert.equal(result.notes,'Receipt subtotal: 15.00');
+assert.equal(parseReceipt('Store\nSUB TOTAL $12.00\nSubtotal €10.00').notes,'Receipt subtotal: $12.00\nReceipt subtotal: €10.00');
+assert.equal(appendReceiptNotes('Bring bags','Receipt subtotal: $12.00'),'Bring bags\n\nReceipt subtotal: $12.00');
+assert.equal(appendReceiptNotes('Bring bags\n\nReceipt subtotal: $12.00','Receipt subtotal: $12.00'),'Bring bags\n\nReceipt subtotal: $12.00');

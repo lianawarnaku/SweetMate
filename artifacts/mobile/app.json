@@ -15,8 +15,9 @@
       "buildNumber": "1",
       "icon": "./assets/images/sweetmate-icon.png",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "SweetMate uses your photo library only when you choose a profile photo.",
-        "ITSAppUsesNonExemptEncryption": false
+        "NSPhotoLibraryUsageDescription": "SweetMate accesses only the photos you choose for a profile image or receipt.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "Allow SweetMate to scan receipts and read expense details on your device."
       },
       "deploymentTarget": "16.4"
     },
@@ -102,6 +103,14 @@
               }
             }
           ]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SweetMate accesses only the photos you choose for a profile image or receipt.",
+          "cameraPermission": "Allow SweetMate to scan receipts and read expense details on your device.",
+          "microphonePermission": false
         }
       ]
     ],

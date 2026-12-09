@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "How SweetMate handles account, household, Google sign-in, and optional Google and Apple Calendar connections.",
+  description: "How SweetMate handles household information, calendar connections, receipt scanning, and optional analytics.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -45,6 +45,36 @@ export default function PrivacyPage() {
           completion state you choose. These records belong to your account and
           are not shown to household members. They are separate from shared chores
           and from imported Google Calendar, Google Tasks, and Apple Calendar entries.
+        </p>
+
+        <h2>Optional receipt scanning</h2>
+        <p>
+          In app versions offering receipt scanning, you can scan a receipt or
+          select a photo to suggest a merchant, date, and total for an IOU,
+          and add detected subtotals to its notes. Apple
+          devices use Vision and VisionKit; Android devices use Google ML Kit,
+          with camera/photo selection as a fallback where needed. Receipt images
+          and recognized text are processed on the device, not sent to an
+          external receipt-recognition service. Android’s document scanner may
+          download components through Google Play services before first use.
+        </p>
+        <p>
+          You review and can correct the suggestions before applying them to an
+          unsaved IOU. Submitting the IOU then stores and shares those confirmed
+          expense fields and notes under the same access controls and optional name-sharing
+          choices as other expenses. The feature does not upload or attach the
+          receipt image. SweetMate deletes its temporary image copy after review,
+          cancellation, or a handled failure; interrupted sessions or scanner/OS
+          caches may remain until later cache cleanup. Original photos in your
+          library are not deleted. Unconfirmed recognized text is not included
+          in SweetMate’s optional name-sharing analytics.
+        </p>
+        <p>
+          On Android, Google ML Kit can collect technical information such as
+          device and app information, installation identifiers, performance, and
+          diagnostic data. This SDK processing is separate from SweetMate’s
+          optional Product analytics and Crash reporting switches. Google describes
+          its SDK data handling in its <a href="https://developers.google.com/ml-kit/android-data-disclosure">ML Kit data disclosure</a>.
         </p>
 
         <h2>Location</h2>

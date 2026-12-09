@@ -547,3 +547,22 @@ console.log("expense UI callback and modal-handoff state tests passed (native iP
   radios[0].props.onPress();
   assert.equal(state.mode, 'equal', 'Switching back to Equal also works before entering a total');
 }
+
+// The actual receipt handoff only edits reviewed fields, never payer/share terms.
+{
+ let receiptApply:ts.Expression|undefined;
+ function findReceipt(node:ts.Node){
+  if(ts.isJsxSelfClosingElement(node)&&node.tagName.getText(parsed)==='ReceiptImport')receiptApply=attributeExpression(node.attributes,'onApply');
+  ts.forEachChild(node,findReceipt);
+ }
+ findReceipt(parsed);assert(receiptApply);
+ const changes:Record<string,unknown>={};
+ const exports:any={};
+ runInNewContext(ts.transpileModule(`exports.apply=${receiptApply.getText(parsed)}; exports.canSubmit=()=>(${initializers.get('canSubmit')!.getText(parsed)});`,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{
+  exports,appendReceiptNotes:(existing:string,notes:string)=>[existing,notes].filter(Boolean).join("\n\n"),setExpNotes:(update:any)=>{changes.notes=update("Existing note");},setExpTitle:(value:string)=>changes.title=value,setExpTotalAmount:(value:string)=>changes.total=value,setExpDate:(value:string)=>changes.date=value,
+  formBusy:false,receiptReviewOpen:true,formValidationMessage:null,
+ });
+ exports.apply({merchant:'Market',total:'42.75',date:'2026-12-09',notes:'Receipt subtotal: $40.00'});
+ assert.deepEqual(changes,{title:'Market',total:'42.75',date:'2026-12-09',notes:'Existing note\n\nReceipt subtotal: $40.00'});
+ assert.equal(exports.canSubmit(),false,'an IOU cannot be submitted while receipt review/capture is open');
+}

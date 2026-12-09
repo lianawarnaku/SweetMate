@@ -1,3 +1,5 @@
+import { appendReceiptNotes } from "@/lib/receipt";
+import { ReceiptImport } from "@/components/ReceiptImport";
 import { FormDisclosure, FormRowGroup } from "@/components/FormDisclosure";
 import { CalendarDateField } from "@/components/CalendarDateField";
 import { ExpenseNetBalances } from "@/components/ExpenseNetBalances";
@@ -272,6 +274,7 @@ export default function ExpensesScreen() {
   const [expenseSource, setExpenseSource] = useState<PendingIouDraft["source"]>();
   const [expNotes, setExpNotes] = useState("");
   const [expDate, setExpDate] = useState(todayInputValue);
+  const [receiptReviewOpen, setReceiptReviewOpen] = useState(false);
 
   // Consume a pre-filled IOU draft handed off from the Shopping tab. When
   // present, populate the builder state and pop the modal, then clear the
@@ -595,7 +598,7 @@ export default function ExpensesScreen() {
     : financialFieldsLocked ? null
     : !validExpenseDate ? "Enter a valid date as YYYY-MM-DD."
     : !allocationValidation.valid ? allocationValidation.reason : null;
-  const canSubmit = !formBusy && !formValidationMessage;
+  const canSubmit = !formBusy && !receiptReviewOpen && !formValidationMessage;
 
 
   // ── Toggle participant ─────────────────────────────────────────────────────
@@ -1399,6 +1402,9 @@ export default function ExpensesScreen() {
               {recoveryWarning ? <InlineFeedback message={recoveryWarning} /> : null}
               {financialFieldsLocked ? <InlineFeedback message="Financial terms are locked to preserve this expense’s record. You can still update the title, category, and notes." /> : null}
               {!financialFieldsLocked && editingExpense?.shoppingSource ? <InlineFeedback message="The purchase total is linked to Shopping. The payer and shares can be edited until a repayment is recorded." /> : null}
+              {!purchaseTotalLocked && <ReceiptImport visible={showExpenseModal} disabled={formBusy} scope={`${householdId}:${currentUserId}:${expenseDraftId}`} onReviewChange={setReceiptReviewOpen}
+                onApply={review => { setExpTitle(review.merchant); setExpTotalAmount(review.total); setExpDate(review.date); setExpNotes(notes => appendReceiptNotes(notes, review.notes)); }} />}
+              {!receiptReviewOpen && <>
               {/* Title */}
               <View>
                 <Text
@@ -1844,10 +1850,11 @@ export default function ExpensesScreen() {
                 </TouchableOpacity>
               ) : null}
 
+              </>}
             </ScrollView>
 
             {/* Sticky footer with the primary action */}
-            <GlassActionBar
+            {!receiptReviewOpen && <GlassActionBar
               style={[styles.iouFooter, { marginBottom: Math.max(insets.bottom, 12) }]}
             >
               {formValidationMessage ? <Text accessibilityLiveRegion="polite" style={[styles.validationHint, { color: colors.mutedForeground }]}>{formValidationMessage}</Text> : null}
@@ -1875,7 +1882,7 @@ export default function ExpensesScreen() {
                   {submittingIou ? "Saving…" : queuedIou || pendingExpenseSet.has(expenseDraftId) ? "Waiting to sync" : editingExpenseId ? "Save Changes" : "Send IOU"}
                 </Text>
               </TouchableOpacity>
-            </GlassActionBar>
+            </GlassActionBar>}
           </KeyboardAvoidingView>
         </Animated.View>
         {Platform.OS === "ios" && <InputAccessoryView nativeID="iou-keyboard-done">

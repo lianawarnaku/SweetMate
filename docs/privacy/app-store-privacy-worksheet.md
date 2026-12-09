@@ -114,3 +114,14 @@ paid service, or native release settings were changed. Website rendered HTML
 checks: 11 passed; static export checks: 9 passed. Workspace typecheck and all
 159 mobile test programs passed, including per-account Apple cache deletion.
 The native cache-cleanup correction is prepared for the next requested phone build.
+
+
+## Prepared iOS receipt scanning — December 9
+
+Vision/VisionKit recognize user-selected receipt images locally. Temporary images
+and raw OCR text are not uploaded; reviewed merchant/date/total and subtotal notes use the existing
+expense submission and consent paths. Camera/photo purpose strings include receipt
+scanning. No new collected data type is introduced by local OCR alone. Existing
+expense/optional-name analytics declarations still apply to confirmed saved fields.
+Native compilation and physical-device camera/cleanup tests remain required before
+release; no App Store Connect change or TestFlight build was started.
