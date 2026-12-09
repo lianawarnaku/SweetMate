@@ -161,7 +161,7 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
           const remaining = progress ? Math.ceil(progress.remainingMs / 60000) : 0;
           const timeLabel = scheduleTimeLabel(item, timezone);
           const liveLabel = progress ? `Happening now · ${remaining >= 60 ? `${Math.ceil(remaining / 60)}h` : `${remaining}m`} left` : null;
-          return <MyDayRow key={item.id} completed={Boolean(item.app_completed_at)} departing={feedback.completingIds.has(item.id)}>
+          return <MyDayRow motionKey={`schedule:${saveScope}:${item.id}`} key={item.id} completed={Boolean(item.app_completed_at)} departing={feedback.completingIds.has(item.id)}>
             <ScheduleCheck item={item} now={now} pending={updatingIds.has(item.id) || retryPendingIds.has(item.id)} disabled={saving}
               onPress={() => void update(item, { completed: !item.app_completed_at })} />
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={`View details: ${item.title}`}
@@ -196,7 +196,7 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 16 }}>
             {selectedItem && <>
               <Text style={[styles.meta, { color: colors.foreground }]}>{scheduleDateLabel(selectedItem, timezone)} · {scheduleTimeLabel(selectedItem, timezone)}</Text>
-              <CompletionMotion completed={Boolean(selectedItem.app_completed_at)} style={styles.row}>
+              <CompletionMotion motionKey={`schedule-detail:${saveScope}:${selectedItem.id}`} completed={Boolean(selectedItem.app_completed_at)} style={styles.row}>
                 <ScheduleCheck item={selectedItem} now={now} pending={updatingIds.has(selectedItem.id) || retryPendingIds.has(selectedItem.id)} disabled={saving} onPress={() => void update(selectedItem, { completed: !selectedItem.app_completed_at })} />
                 <Text style={[styles.meta, { color: colors.foreground }]}>{selectedItem.app_completed_at ? "Completed in SweetMate" : "Mark complete in SweetMate"}</Text>
               </CompletionMotion>

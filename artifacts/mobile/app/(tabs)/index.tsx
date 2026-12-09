@@ -331,6 +331,7 @@ function ChoreRow({
   );
   const timezone = useAppContextSelector((context) => context.householdTimezone);
   const overdue = isChoreOverdue(chore, new Date(), timezone);
+  const motionActor = useAppContextSelector(context => `${context.currentUserId}:${context.householdId}`);
   const burstRef = useRef<CheckboxConfettiHandle>(null);
   const handleCheckPress = () => {
     if (!chore.completed) burstRef.current?.celebrate();
@@ -346,7 +347,7 @@ function ChoreRow({
     : colors.mutedForeground;
 
   return (
-    <MyDayRow completed={chore.completed} departing={departing}>
+    <MyDayRow motionKey={`home-chore:${motionActor}:${chore.id}`} completed={chore.completed} departing={departing}>
       <TouchableOpacity
         style={styles.checkBox}
         onPress={handleCheckPress}
@@ -1363,6 +1364,7 @@ export default function MyChoresScreen() {
                     const burstRef = React.createRef<CheckboxConfettiHandle>();
                     return (
                     <CompletionMotion
+                      motionKey={`home-shopping:${currentUserId}:${householdId}:${item.id}`}
                       key={item.id}
                       completed={item.completed}
                       departing={shoppingFeedback.completingIds.has(item.id)}

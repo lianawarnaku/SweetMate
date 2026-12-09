@@ -1031,6 +1031,7 @@ export default function GroupChoresScreen() {
                         return (
                           <CompletionMotion
                             key={chore.id}
+                            motionKey={`group-chore:${currentUserId}:${householdId}:${chore.id}`}
                             completed={chore.completed}
                             style={{ position: "relative", minWidth: 0 }}
                           >

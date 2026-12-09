@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
+// @ts-ignore Node executes TypeScript test modules directly.
+import * as completionTransition from "./completionTransition.ts";
 
 const code = ts.transpileModule(readFileSync(resolve(process.cwd(), "components/CompletionMotion.tsx"), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: false, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
@@ -39,6 +41,7 @@ function fixture(initialReduced = false) {
       withSequence: (...values: number[]) => { sequences.push(values); return values[0]; },
     },
     "@/hooks/useAccessibilityPreferences": { useAccessibilityPreferences: () => ({ reduceMotion: reduced }) },
+    "@/lib/completionTransition": completionTransition,
     "@/constants/colors": { useTheme: () => ({ mutedForeground: "#888" }) },
   };
   const exports: any = {};
@@ -46,9 +49,10 @@ function fixture(initialReduced = false) {
   return {
     sequences,
     reduceMotion: () => { reduced = true; },
-    render: (completed: boolean, departing = false) => {
+    unmount: () => { for (const slot of slots) slot?.cleanup?.(); },
+    render: (completed: boolean, departing = false, motionKey?: string) => {
       cursor = 0;
-      const row = exports.CompletionMotion({ completed, departing, children: "Item" });
+      const row = exports.CompletionMotion({ completed, departing, motionKey, children: "Item" });
       while (effects.length) effects.shift()!();
       return { layout: row.props.layout, motion: row.props.style[1]() };
     },
@@ -79,3 +83,21 @@ fresh.reduceMotion();
 fresh.render(false); fresh.render(true);
 assert.equal(fresh.sequences.length, 2, "turning Reduce Motion on also stops future celebrations");
 console.log("Shared completion motion tests passed: visible row feedback, history, rerenders, undo, repeat completion and Reduce Motion.");
+
+const before = fixture(); before.render(false, false, "remount-test"); before.unmount();
+const after = fixture(); after.render(true, false, "remount-test");
+assert.equal(after.sequences.length, 1, "recreated completed rows retain their completion jiggle");
+after.render(true, false, "remount-test");
+assert.equal(after.sequences.length, 1, "handoff is consumed exactly once");
+const other = fixture(); other.render(true, false, "different-row");
+assert.equal(other.sequences.length, 0, "separate rows do not inherit a celebration");
+completionTransition.rememberDetachedCompletion("stale", false, 1000);
+assert.equal(completionTransition.takeDetachedCompletion("stale", true, 1801), false);
+completionTransition.rememberDetachedCompletion("undo", true, 1000);
+assert.equal(completionTransition.takeDetachedCompletion("undo", false, 1001), false);
+completionTransition.rememberDetachedCompletion("recent", false, 1000);
+assert.equal(completionTransition.takeDetachedCompletion("recent", true, 1001), true);
+assert.equal(completionTransition.takeDetachedCompletion("recent", true, 1002), false);
+const reducedBefore = fixture(); reducedBefore.render(false, false, "reduced-remount"); reducedBefore.unmount();
+const reducedAfter = fixture(true); reducedAfter.render(true, false, "reduced-remount");
+assert.equal(reducedAfter.sequences.length, 0, "remount handoffs respect Reduce Motion");

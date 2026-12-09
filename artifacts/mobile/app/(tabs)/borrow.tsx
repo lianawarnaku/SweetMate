@@ -470,7 +470,7 @@ export default function BorrowScreen() {
                   onToggle={() => setShowAllReturned(false)}
                 />
               ) : null}
-              <CompletionMotion completed={borrow.returned}>
+              <CompletionMotion motionKey={`borrow:${currentUserId}:${householdId}:${borrow.id}`} completed={borrow.returned}>
               <Surface
                 style={[
                   styles.borrowCard,

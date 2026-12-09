@@ -675,7 +675,7 @@ export default function ShoppingScreen() {
                               : `${itemAssignees.length} people`;
                           return (
                             <ScaleDecoratorCompat>
-                              <CompletionMotion completed={item.completed}>
+                              <CompletionMotion motionKey={`shopping:${currentUserId}:${householdId}:${item.id}`} completed={item.completed}>
                               <TouchableOpacity
                                 activeOpacity={1}
                                 onPress={() => openItemActions(item.id)}

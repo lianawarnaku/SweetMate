@@ -6,12 +6,13 @@ import { useTheme } from "@/constants/colors";
 import { radii, spacing, typography } from "@/constants/designTokens";
 
 /** Chores and imported items share the same dimensions, including large text. */
-export function MyDayRow({ completed, departing = false, children, ...props }: ViewProps & {
+export function MyDayRow({ completed, departing = false, motionKey, children, ...props }: ViewProps & {
   completed: boolean;
   departing?: boolean;
+  motionKey?: string;
 }) {
   const colors = useTheme();
-  return <CompletionMotion completed={completed} departing={departing}>
+  return <CompletionMotion motionKey={motionKey} completed={completed} departing={departing}>
     <Surface {...props} level="subtle" style={[myDayRowStyles.card, { borderColor: colors.border }, props.style]}>
       {children}
     </Surface>

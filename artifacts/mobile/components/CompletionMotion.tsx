@@ -1,3 +1,4 @@
+import { rememberDetachedCompletion, takeDetachedCompletion } from "@/lib/completionTransition";
 import React, { useEffect, useMemo, useRef } from "react";
 import {
   StyleSheet,
@@ -27,12 +28,14 @@ import { useTheme } from "@/constants/colors";
 type CompletionMotionProps = ViewProps & {
   completed: boolean;
   departing?: boolean;
+  motionKey?: string;
 };
 
 /** Local feedback follows data changes; mounting completed history stays still. */
 export function CompletionMotion({
   completed,
   departing = false,
+  motionKey,
   children,
   style,
   ...props
@@ -49,7 +52,8 @@ export function CompletionMotion({
   );
 
   useEffect(() => {
-    const newlyCompleted = completed && !previousCompleted.current;
+    const remountedCompletion = motionKey ? takeDetachedCompletion(motionKey, completed) : false;
+    const newlyCompleted = completed && (!previousCompleted.current || remountedCompletion);
     previousCompleted.current = completed;
     cancelAnimation(wobble);
     cancelAnimation(departure);
@@ -74,20 +78,21 @@ export function CompletionMotion({
       );
     }
     return () => {
+      if (motionKey) rememberDetachedCompletion(motionKey, completed);
       cancelAnimation(wobble);
       cancelAnimation(departure);
     };
-  }, [completed, departing, reduceMotion, wobble, departure]);
+  }, [completed, departing, reduceMotion, wobble, departure, motionKey]);
 
   const motionStyle = useAnimatedStyle(() => {
     const phases = [0, 0.32, 0.5, 0.69, 0.84, 1];
-    const angle = interpolate(wobble.value, phases, [0, -1.2, 0.85, -0.45, 0.18, 0]);
+    const angle = interpolate(wobble.value, phases, [0, -1.6, 1.1, -0.6, 0.25, 0]);
     const x = interpolate(wobble.value, phases, [1, 1.02, 0.99, 1.008, 0.997, 1]);
     const y = interpolate(wobble.value, phases, [1, 0.94, 1.04, 0.98, 1.009, 1]);
     return {
       opacity: baseOpacity * interpolate(departure.value, [0, 0.18, 1], [1, 1, 0]),
       transform: [
-        { translateX: interpolate(wobble.value, phases, [0, -2, 1.5, -0.8, 0.3, 0]) + interpolate(departure.value, [0, 0.35, 1], [0, -3, 38]) },
+        { translateX: interpolate(wobble.value, phases, [0, -3.5, 2.5, -1.2, 0.5, 0]) + interpolate(departure.value, [0, 0.35, 1], [0, -3, 38]) },
         { translateY: interpolate(wobble.value, phases, [0, -2, 1, -0.5, 0.2, 0]) - departure.value * 6 },
         { rotate: (angle + interpolate(departure.value, [0, 0.4, 1], [0, -0.5, 1.6])) + "deg" },
         { scaleX: x * interpolate(departure.value, [0, 0.25, 1], [1, 1.015, 0.82]) },
@@ -97,7 +102,7 @@ export function CompletionMotion({
   }, [baseOpacity]);
 
   return (
-    <Animated.View {...props} layout={layout} style={[style, motionStyle]}>
+    <Animated.View {...props} testID={props.testID ?? (motionKey ? `completion-row:${motionKey}` : undefined)} layout={layout} style={[style, motionStyle]}>
       {children}
     </Animated.View>
   );

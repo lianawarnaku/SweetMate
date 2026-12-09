@@ -996,7 +996,7 @@ export default function ExpensesScreen() {
               const completeForMe = relevantToMe && (item.settled || mySharePaid);
               const personalLabel = expensePersonalLabel(item, currentUserId);
               return (
-                <CompletionMotion completed={completeForMe}>
+                <CompletionMotion motionKey={`expense:${currentUserId}:${householdId}:${item.id}`} completed={completeForMe}>
                 <TouchableOpacity
                   activeOpacity={0.8}
                   delayLongPress={450}
