@@ -23,3 +23,5 @@ assert.deepEqual(count(source,new Date('2026-12-08T05:00:00Z')),[0,1], 'new day 
 assert.equal(timeline.at(-1)?.props.ready,false,'expired cached timeline asks to reopen the app');
 assert(!JSON.stringify(timeline).includes('Private'),'shared payload contains no item titles');
 console.log('My Sweet widget ownership, calendar/personal completion, undo, retention and timeline checks passed.');
+
+assert.deepEqual(count({...source,calendarEnabled:false,items:[{...item,source:"apple-event",app_completed_at:now.toISOString()}]}),[1,2], "Apple events count without Google enabled");

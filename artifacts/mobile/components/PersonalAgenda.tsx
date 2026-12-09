@@ -191,7 +191,7 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
       <KeyboardAvoidingView behavior={KEYBOARD_BEHAVIOR} style={[styles.overlay, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
         <GlassModalBackdrop onPress={close} accessibilityLabel="Close item details" />
         <GlassModalSurface style={styles.sheet}>
-          <Text style={[styles.meta, { color: colors.mutedForeground }]}>{selectedItem?.source === "personal-task" ? "Personal task · Only you" : isTask ? "Google Task" : "Google Calendar event"}</Text>
+          <Text style={[styles.meta, { color: colors.mutedForeground }]}>{selectedItem?.source === "personal-task" ? "Personal task · Only you" : isTask ? "Google Task" : selectedItem?.source === "apple-event" ? "Apple Calendar event · This device" : "Google Calendar event"}</Text>
           <Text accessibilityRole="header" style={[styles.modalTitle, { color: colors.foreground }]}>{selectedItem?.title}</Text>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 16 }}>
             {selectedItem && <>

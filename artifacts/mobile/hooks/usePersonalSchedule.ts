@@ -1,3 +1,4 @@
+import { useAppleCalendar } from "@/hooks/useAppleCalendar";
 import { googleCalendarConnectionState } from "@/lib/googleCalendarConnectionState";
 import { usePrivatePersonalTasks } from "@/hooks/usePrivatePersonalTasks";
 import { saveFeedback, saveRequest } from "@/lib/saveFeedback";
@@ -24,6 +25,7 @@ export async function googleScheduleRequest(path: string, body?: unknown) {
 }
 export function usePersonalSchedule(userId: string | null, householdId: string | null) {
   const nativeTasks=usePrivatePersonalTasks(userId);
+  const appleCalendar = useAppleCalendar(userId, householdId);
   const subscribeConnection = useCallback((listener: () => void) => googleCalendarConnectionState.subscribe(userId, listener), [userId]);
   const readConnection = useCallback(() => googleCalendarConnectionState.getSnapshot(userId), [userId]);
   const connection = useSyncExternalStore(subscribeConnection, readConnection, readConnection);
@@ -120,6 +122,7 @@ export function usePersonalSchedule(userId: string | null, householdId: string |
   }, [householdId, scope, refresh, sync]);
   const updateTask = useCallback(async (id: string, update: TaskScheduleUpdate): Promise<void> => {
     if (current.current !== scope) throw Object.assign(new Error("The schedule account changed."), { name: "AbortError" });
+    if (id.startsWith("apple:")) { if(typeof update.completed!=="boolean" || Object.keys(update).some(key=>key!=="completed")) throw new Error("Edit Apple events in Apple Calendar."); await saveFeedback.run(scope, `schedule:${id}`, "Apple Calendar", () => updateTask(id,update), () => appleCalendar.complete(id,update.completed!), "The Apple event checkmark could not be saved."); return; }
     if (id.startsWith("personal:")) { if(typeof update.completed!=="boolean")throw new Error("Edit this personal task using its time picker.");await nativeTasks.complete(id,update.completed);return; }
     if (typeof update.completed === "boolean" && Object.keys(update).every(key => key === "completed")) {
       const snapshot = stateRef.current;
@@ -134,9 +137,10 @@ export function usePersonalSchedule(userId: string | null, householdId: string |
       task_period: update.period ?? null, time_start: update.start ?? null, time_end: update.end ?? null, clear_time: update.clearTime ?? false });
     if (error) throw error;
     await refresh();
-  }, [refresh, userId, householdId, scope, nativeTasks.complete]);
+  }, [refresh, userId, householdId, scope, nativeTasks.complete, appleCalendar.complete]);
   const sources = useCallback(async (): Promise<ScheduleSources> => googleScheduleRequest("sources"), []);
-  return { userId, saveScope: scope, items: [...(!disconnected && inScope ? state!.items : EMPTY),...nativeTasks.items], personalTasks: nativeTasks, prefs: !disconnected && inScope ? state!.prefs : null,
+  const syncAll = useCallback(async (day?: string) => { await Promise.all([sync(day), appleCalendar.refresh(day)]); }, [sync, appleCalendar.refresh]);
+  return { userId, saveScope: scope, items: [...(!disconnected && inScope ? state!.items : EMPTY),...nativeTasks.items,...appleCalendar.items], appleCalendar, personalTasks: nativeTasks, prefs: !disconnected && inScope ? state!.prefs : null,
     configured: !disconnected && inScope && state!.prefs !== null,
-    loading: !disconnected && loading, error: disconnected ? null : error, ready: inScope || Boolean(disconnected && userId && householdId), refresh, sync, sources, configure, updateTask };
+    loading: !disconnected && loading, error: disconnected ? null : error, ready: inScope || Boolean(disconnected && userId && householdId), refresh, sync: syncAll, sources, configure, updateTask };
 }

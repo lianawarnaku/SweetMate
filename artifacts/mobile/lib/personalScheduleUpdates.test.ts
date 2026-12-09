@@ -25,6 +25,8 @@ function fixture() {
   const useState = (initial: any) => { const index = cursor++; if (!(index in state)) state[index] = typeof initial === "function" ? initial() : initial; return [state[index], (value: any) => { state[index] = typeof value === "function" ? value(state[index]) : value; }]; };
   let connectionSnapshot = { connected: null as boolean | null, revision: 0 };
   const personalItems: any[] = [];
+  const appleItems: any[] = [];
+  const appleCompletions: any[] = [];
   const react = { useSyncExternalStore: (_subscribe: any, read: any) => read(), useState, useRef: (value: any) => useState(() => ({ current: value }))[0], useEffect: () => {}, useCallback: (fn: any) => fn };
   const read = (table: string, user: string, household: string, after?: string, count = 250) => {
     queries.push(table);
@@ -41,6 +43,7 @@ function fixture() {
     return builder;
   };
   const modules: Record<string, any> = {
+    "@/hooks/useAppleCalendar": { useAppleCalendar: () => ({ items: appleItems, ready: true, enabled: appleItems.length > 0, complete: async (id: string, checked: boolean) => { appleCompletions.push({id,checked}); }, refresh: async () => {} }) },
     "@/hooks/usePrivatePersonalTasks":{usePrivatePersonalTasks:()=>({items:personalItems,rows:[],complete:async()=>{},error:null,ready:true})},
     react, "react-native": { AppState: {}, Platform: { OS: "ios" } },
     "@/lib/scheduleCompletionQueue": { ScheduleCompletionQueue },
@@ -63,7 +66,8 @@ function fixture() {
   };
   const exports: any = {};
   runInNewContext(code, { exports, process: { env: { EXPO_PUBLIC_SUPABASE_URL: "http://local-fixture" } }, fetch: async () => ({ ok: true, json: async () => ({}) }), require: (name: string) => { assert(name in modules, name); return modules[name]; } });
-  return { writes, queries, configurations,
+  return { writes, queries, configurations, appleCompletions,
+    addApple: () => appleItems.push({ ...base, id: "apple:calendar:one:", source: "apple-event" }),
     setConnected: (connected: boolean) => { connectionSnapshot = { connected, revision: connectionSnapshot.revision + 1 }; },
     addPersonal: () => personalItems.push({ ...base, id: "personal:one", source: "personal-task" }),
     render: (user = "me", household = "home") => { cursor = 0; return exports.usePersonalSchedule(user, household); },
@@ -164,4 +168,13 @@ console.log("Household schedule setup, immediate switch isolation, stale reads/p
   await f.render().refresh();
   api = f.render();
   assert.equal(api.items.find((item: any) => item.id === "event").title, "Updated event title");
+}
+
+{
+  const f = await loaded(); f.addApple(); f.setConnected(false);
+  const schedule = f.render();
+  assert(schedule.items.some((item: any) => item.source === 'apple-event'), 'disconnecting Google keeps Apple imports');
+  await schedule.updateTask('apple:calendar:one:', {completed:true});
+  assert.equal(f.appleCompletions.length, 1, 'Apple completion routes to the local connector');
+  assert.equal(f.writes.length, 0, 'Apple completion never calls the Google schedule RPC');
 }

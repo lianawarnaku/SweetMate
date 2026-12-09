@@ -1,5 +1,5 @@
 export interface PersonalScheduleItem {
-  id: string; user_id: string; source: "google-event" | "google-task" | "personal-task"; resource_id: string; provider_id: string; title: string;
+  id: string; user_id: string; source: "google-event" | "google-task" | "personal-task" | "apple-event"; resource_id: string; provider_id: string; title: string;
   starts_at: string | null; ends_at: string | null; starts_on: string | null; ends_on: string | null;
   busy: boolean; link: string | null; app_completed_at: string | null;
   override_start: string | null; override_end: string | null; period_override: "morning" | "night" | null;
@@ -65,7 +65,7 @@ export function scheduleDateLabel(item: PersonalScheduleItem, timezone: string):
   if (!first) return "No date";
   let last = first;
   if (start && end) last = scheduleDateKey(new Date(Math.max(Date.parse(start), Date.parse(end) - 1)), timezone);
-  else if (item.source === "google-event" && item.ends_on) {
+  else if ((item.source === "google-event" || item.source === "apple-event") && item.ends_on) {
     const inclusiveEnd = new Date(`${item.ends_on}T12:00:00Z`);
     inclusiveEnd.setUTCDate(inclusiveEnd.getUTCDate() - 1);
     last = inclusiveEnd.toISOString().slice(0, 10);

@@ -60,7 +60,7 @@
       [
         "expo-calendar",
         {
-          "calendarPermission": "SweetMate does not create calendar events for chores.",
+          "calendarPermission": "Allow SweetMate to import events from your selected calendars into My Sweet. SweetMate will not add, change, or delete your calendar events.",
           "remindersPermission": "Allow SweetMate to add your assigned chores to Apple Reminders."
         }
       ],

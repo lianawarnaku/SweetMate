@@ -30,7 +30,7 @@ export function mySweetWidgetSnapshot(source: MySweetWidgetSource, now: Date): M
       ? householdDateKey(new Date(c.completedAt), source.timezone) === day
       : choreScheduledDate(c, source.timezone) === day))));
   const schedule = [...new Map(scheduleItemsForDay(source.items.filter(item =>
-    item.user_id === source.userId && (item.source === "personal-task" || source.calendarEnabled)),
+    item.user_id === source.userId && (item.source === "personal-task" || item.source === "apple-event" || source.calendarEnabled)),
     scheduleDateKey(now, source.agendaTimezone), source.agendaTimezone).map(item => [item.id, item])).values()];
   const total = chores.length + schedule.length;
   const completed = chores.filter(c => c.completed).length + schedule.filter(i => Boolean(i.app_completed_at)).length;

@@ -1,3 +1,4 @@
+import { AppleCalendarControls } from "@/components/AppleCalendarControls";
 import { choreDefinitionId } from "@/lib/choreIdentity";
 import { GlassButton } from "@/components/GlassButton";
 import * as Crypto from "expo-crypto";
@@ -866,7 +867,7 @@ export default function MyChoresScreen() {
   const hiddenEarlierChoreCount = filter === "today" ? filtered.length - displayedChores.length : 0;
   const agendaTimezone = personalSchedule.prefs?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? householdTimezone;
   const agendaDay = scheduleDateKey(filter === "today" ? lifecycleNow : selectedDate, agendaTimezone);
-  const showPersonalAgenda = (personalSchedule.prefs?.enabled === true || personalSchedule.items.some(item=>item.source==="personal-task")) && (filter === "today" || filter === "day");
+  const showPersonalAgenda = (personalSchedule.prefs?.enabled === true || personalSchedule.appleCalendar?.enabled === true || personalSchedule.items.some(item=>item.source==="personal-task")) && (filter === "today" || filter === "day");
   const requestedAgendaDay = useRef<string | null>(null);
   useEffect(() => {
     if (!showPersonalAgenda || personalSchedule.loading || requestedAgendaDay.current === `${householdId}:${currentUserId}:${agendaDay}`) return;
@@ -887,7 +888,7 @@ export default function MyChoresScreen() {
   const caughtUp = isHomeCaughtUp({
     chores: focusChores,
     shoppingItems: personalShoppingItems,
-    scheduleItems: personalSchedule.prefs?.enabled ? [
+    scheduleItems: personalSchedule.items.length ? [
       ...scheduleItemsForDay(personalSchedule.items, todayScheduleDay, agendaTimezone),
       ...(filter === "day" ? scheduleItemsForDay(personalSchedule.items, agendaDay, agendaTimezone) : []),
     ] : [],
@@ -1235,6 +1236,7 @@ export default function MyChoresScreen() {
             </HomeCalendarSection>
 
             <GoogleScheduleControls key={`google-schedule:${householdId}:${currentUserId}`} placement="home" schedule={personalSchedule} householdId={householdId} day={agendaDay} />
+            <AppleCalendarControls key={`apple-home:${householdId}:${currentUserId}`} placement="home" connection={personalSchedule.appleCalendar} googleConnected={personalSchedule.prefs?.enabled === true} />
 
             <CollapsibleSectionHeader
               title={showPersonalAgenda ? "My Day" : "My Chores"}

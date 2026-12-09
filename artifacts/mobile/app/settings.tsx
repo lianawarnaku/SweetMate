@@ -1,3 +1,4 @@
+import { AppleCalendarControls } from "@/components/AppleCalendarControls";
 import type { Href } from "expo-router";
 import { NotificationPreferencesPanel, MemberNotificationBell, useMemberNotificationStatuses } from "@/components/NotificationControls";
 import { HouseholdInvitationControls } from "@/components/HouseholdInvitationControls";
@@ -486,6 +487,7 @@ export default function SettingsScreen() {
                 disabled={googleCalendarBusy || googleConnection.checking} onPress={() => void toggleGoogleCalendar()} /> : null}
               {googleConnection.error ? <Text accessibilityRole="alert" style={[styles.secondaryText, { color: colors.destructive }]}>{googleConnection.error}</Text> : null}
             </View>
+            <View style={styles.googleSection}><Text style={[styles.subheading,{color:colors.foreground}]}>Apple Calendar</Text><AppleCalendarControls key={`apple-calendar:${currentUserId}:${householdId}`} connection={personalSchedule.appleCalendar} googleConnected={googleCalendarConnected === true} /></View>
             <GlassButton disabled={!dirty || !name.trim() || savingProfile} onPress={() => void save()} style={styles.saveBtn}>
               {savingProfile ? <ActivityIndicator color={colors.actionForeground} /> : <Text style={[styles.saveBtnText, { color: colors.actionForeground }]}>Save profile</Text>}
             </GlassButton>

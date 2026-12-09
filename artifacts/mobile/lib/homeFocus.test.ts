@@ -42,3 +42,5 @@ assert(isHomeCaughtUp({ chores: [{ completed: false, skippedAt: "2030-01-01" }],
 assert(!isHomeCaughtUp({ ...caughtUpState, scheduleItems: [{ source: "google-event", app_completed_at: null }] }), "an unchecked imported event must block the caught-up summary now that events are checkable");
 assert(isHomeCaughtUp({ ...caughtUpState, scheduleItems: [{ source: "google-event", app_completed_at: "2030-01-01T10:00:00Z" }] }), "checked events count as complete");
 console.log("Caught-up summary completion/undo regression tests passed for chores, shopping and personal tasks.");
+
+assert(!isHomeCaughtUp({ ...caughtUpState, scheduleItems: [{ source: "apple-event", app_completed_at: null }] }), "unchecked Apple imports block caught-up summary");

@@ -34,7 +34,7 @@ export function selectUpNextChore<T extends FocusCandidate>(chores: readonly T[]
 export function isHomeCaughtUp({ chores, shoppingItems, scheduleItems }: {
   chores: readonly { completed: boolean; skippedAt?: string }[];
   shoppingItems: readonly { completed: boolean }[];
-  scheduleItems: readonly { source: "google-task" | "google-event" | "personal-task"; app_completed_at: string | null }[];
+  scheduleItems: readonly { source: "google-task" | "google-event" | "personal-task" | "apple-event"; app_completed_at: string | null }[];
 }): boolean {
   return !chores.some(chore => !chore.completed && !chore.skippedAt)
     && !shoppingItems.some(item => !item.completed)

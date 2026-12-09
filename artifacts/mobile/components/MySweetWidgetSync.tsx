@@ -24,7 +24,7 @@ export function MySweetWidgetSync({ userId }: { userId: string | null }) {
         chores, items: personalSchedule.items, userId: currentUserId, householdId,
         timezone: householdTimezone, agendaTimezone: personalSchedule.prefs?.timezone ?? householdTimezone,
         calendarEnabled: personalSchedule.prefs?.enabled === true,
-        ready: Boolean(userId && currentUserId === userId && !householdLoading && personalSchedule.ready && personalSchedule.personalTasks.ready && !personalSchedule.error && !personalSchedule.personalTasks.error),
+        ready: Boolean(userId && currentUserId === userId && !householdLoading && personalSchedule.ready && personalSchedule.personalTasks.ready && personalSchedule.appleCalendar.ready && !personalSchedule.error && !personalSchedule.personalTasks.error),
       };
       const signature = JSON.stringify(source);
       if (!force && signature === lastSnapshot.current) return;
@@ -36,6 +36,6 @@ export function MySweetWidgetSync({ userId }: { userId: string | null }) {
     update();
     const subscription = AppState.addEventListener('change', status => { if (status === 'active') update(true); });
     return () => subscription.remove();
-  }, [userId, chores, currentUserId, householdId, householdTimezone, householdLoading, personalSchedule.items, personalSchedule.ready, personalSchedule.error, personalSchedule.personalTasks.ready, personalSchedule.personalTasks.error, personalSchedule.prefs]);
+  }, [userId, chores, currentUserId, householdId, householdTimezone, householdLoading, personalSchedule.items, personalSchedule.ready, personalSchedule.error, personalSchedule.personalTasks.ready, personalSchedule.personalTasks.error, personalSchedule.prefs, personalSchedule.appleCalendar.ready]);
   return null;
 }

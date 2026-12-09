@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { AppleCalendarStore, appleScheduleItem, type AppleCalendarEvent, type AppleCalendarAdapter } from './appleCalendar.ts';
+import { scheduleDateLabel, scheduleItemsForDay } from './personalSchedule.ts';
+const now = new Date('2026-12-09T17:00:00Z');
+const base: AppleCalendarEvent = { id:'event',calendarId:'icloud',title:'Appointment',startDate:'2026-12-09T18:00:00Z',endDate:'2026-12-09T19:00:00Z' };
+const memory = new Map<string,string>();
+const storage = { getItem:async(key:string)=>memory.get(key)??null, setItem:async(key:string,value:string)=>{memory.set(key,value);} };
+function fixture(scope='me:home') {
+  let granted = true, failEvents = false, requestCount = 0;
+  let rows: AppleCalendarEvent[] = [base];
+  let held: null | ((events:AppleCalendarEvent[])=>void) = null, hold = false;
+  const ranges: Array<[Date,Date]> = [];
+  const adapter: AppleCalendarAdapter = {
+    supported:true, permission:async request=>{if(request)requestCount++;return {granted,canAskAgain:true};},
+    calendars:async()=>[{id:'icloud',title:'Personal',account:'iCloud'},{id:'gmail',title:'Work',account:'Google'}],
+    events:async(_ids,start,end)=>{ranges.push([start,end]);if(failEvents)throw new Error('offline');if(hold)return new Promise(resolve=>{held=resolve;});return rows;},
+  };
+  const store=new AppleCalendarStore(scope.split(':')[0],scope,adapter,storage,()=>now);
+  return {store,adapter,ranges,get requests(){return requestCount;},deny:()=>{granted=false;},setRows:(events:AppleCalendarEvent[])=>{rows=events;},fail:()=>{failEvents=true;},hold:()=>{hold=true;},release:()=>{held?.(rows);},hasHeld:()=>Boolean(held)};
+}
+const f=fixture();await f.store.initialize();
+assert.equal(f.requests,0,'initializing cannot prompt for permission');
+assert.equal(f.store.getSnapshot().enabled,false);
+await f.store.connect();await f.store.configure(['icloud']);
+assert.equal(f.store.getSnapshot().items.length,1);
+const id=f.store.getSnapshot().items[0].id;
+await f.store.complete(id,true);
+assert.equal(f.store.getSnapshot().items[0].app_completed_at,now.toISOString());
+f.setRows([{...base,title:'Changed in Apple',startDate:'2026-12-09T20:00:00Z',endDate:'2026-12-09T21:00:00Z'}]);
+await f.store.refresh();
+assert.equal(f.store.getSnapshot().items[0].title,'Changed in Apple');
+assert.equal(f.store.getSnapshot().items[0].id,id,'moving a nonrecurring event preserves its local checkmark');
+assert.equal(f.store.getSnapshot().items[0].app_completed_at,now.toISOString());
+const restarted=fixture();await restarted.store.initialize();
+assert.equal(restarted.store.getSnapshot().items[0].app_completed_at,now.toISOString(),'checkmarks survive restart');
+await f.store.complete(id,false);assert.equal(f.store.getSnapshot().items[0].app_completed_at,null);
+f.setRows([]);await f.store.refresh();assert.equal(f.store.getSnapshot().items.length,0,'deleted source events disappear after successful refresh');
+f.setRows([base]);await f.store.refresh();f.fail();await f.store.refresh();
+assert.equal(f.store.getSnapshot().items.length,1,'transient failures retain cached events');assert(f.store.getSnapshot().error);
+f.deny();await f.store.refresh();assert.equal(f.store.getSnapshot().items.length,0,'revoked access hides cached imports');assert.equal(f.store.getSnapshot().enabled,false);
+const raced=fixture('racer:home');await raced.store.connect();await raced.store.configure(['icloud']);raced.hold();
+const refresh=raced.store.refresh();for(let i=0;i<12&&!raced.hasHeld();i++)await Promise.resolve();assert(raced.hasHeld());
+await raced.store.disconnect();raced.release();await refresh;
+assert.equal(raced.store.getSnapshot().items.length,0,'late fetches cannot restore disconnected events');
+assert.equal(raced.store.getSnapshot().enabled,false);
+const other=fixture('other:home');await other.store.initialize();assert.equal(other.store.getSnapshot().items.length,0,'account caches are isolated');
+const otherHome=fixture('me:another-home');await otherHome.store.initialize();assert.equal(otherHome.store.getSnapshot().enabled,false,'household selections are isolated');
+const revokedRestart=fixture('me:home');revokedRestart.deny();await revokedRestart.store.initialize();assert.equal(revokedRestart.store.getSnapshot().items.length,0);
+const selection=fixture('selection:home');await selection.store.connect();await selection.store.configure(['icloud']);await selection.store.configure(['gmail']);assert.equal(selection.store.getSnapshot().items.length,0,'deselected calendar events disappear');
+const future=fixture('future:home');await future.store.connect();await future.store.configure(['icloud']);await future.store.refresh('2027-06-09');assert(future.ranges.some(([a,b])=>+a<Date.parse('2027-06-09')&&+b>Date.parse('2027-06-09')),'navigating outside the cached dates reads the selected date');
+const recurring={...base,recurrenceRule:{frequency:'weekly'},originalStartDate:base.startDate};
+const one=appleScheduleItem(recurring,'me',{})!;
+const two=appleScheduleItem({...recurring,startDate:'2026-12-16T18:00:00Z',endDate:'2026-12-16T19:00:00Z',originalStartDate:'2026-12-16T18:00:00Z'},'me',{[one.id]:now.toISOString()})!;
+assert.notEqual(one.id,two.id);assert.equal(two.app_completed_at,null,'completing one recurrence cannot complete the next');
+assert.equal(appleScheduleItem({...recurring,isDetached:true,startDate:'2026-12-09T20:00:00Z',endDate:'2026-12-09T21:00:00Z'},'me',{})!.id,one.id,'a moved occurrence keeps its original occurrence key');
+const allDay=appleScheduleItem({...base,allDay:true,timeZone:'America/New_York',startDate:'2026-03-08T05:00:00Z',endDate:'2026-03-10T04:00:00Z'},'me',{})!;
+assert.equal(allDay.starts_on,'2026-03-08');assert.equal(allDay.ends_on,'2026-03-10');
+assert.equal(scheduleItemsForDay([allDay],'2026-03-09','America/New_York').length,1);
+assert.equal(scheduleItemsForDay([allDay],'2026-03-10','America/New_York').length,0,'all-day end dates stay exclusive over DST');
+assert.match(scheduleDateLabel(allDay,'America/New_York'),/Mar 9/);
+assert.equal(appleScheduleItem({...base,status:'canceled'},'me',{}),null);
+assert.equal(appleScheduleItem({...base,startDate:'invalid'},'me',{}),null);
+const rollback=fixture('rollback:home');await rollback.store.connect();await rollback.store.configure(['icloud']);
+const broken=new AppleCalendarStore('rollback','rollback:home',rollback.adapter,{...storage,setItem:async()=>{throw new Error('disk full');}},()=>now);
+await broken.initialize();await assert.rejects(broken.complete(broken.getSnapshot().items[0].id,true));
+assert.equal(broken.getSnapshot().items[0].app_completed_at,null,'storage failure restores the prior checkmark');
+console.log('Apple imports pass permissions, local persistence, recurrence, edits/deletion, timezone, refresh failure, isolation, disconnect races and checkmark rollback tests.');
+const denied=fixture('denied:home');denied.deny();await assert.rejects(denied.store.connect(),/full calendar access/);assert.equal(denied.store.getSnapshot().items.length,0);
+const unsupported=new AppleCalendarStore('web','web:home',{...denied.adapter,supported:false},storage,()=>now);await unsupported.initialize();await assert.rejects(unsupported.connect(),/iPhone and iPad/);
+const inFlight=fixture('inflight:home');await inFlight.store.connect();await inFlight.store.configure(['icloud']);inFlight.hold();const reading=inFlight.store.refresh();for(let i=0;i<12&&!inFlight.hasHeld();i++)await Promise.resolve();await inFlight.store.complete(inFlight.store.getSnapshot().items[0].id,true);inFlight.release();await reading;assert.equal(inFlight.store.getSnapshot().items[0].app_completed_at,now.toISOString(),'refresh in flight cannot overwrite a local completion');
