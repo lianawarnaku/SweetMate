@@ -196,22 +196,17 @@ export function resolveThemeTokens(mode: AppearanceMode, scheme: ColorScheme) {
   const dark = mode === "dark";
   const darkAnchor = "#121214";
   const lightAnchor = "#FAFAFC";
-  const pastelInk: Record<ColorScheme, string> = {
-    mono: "#F5F5F7", pinkWhite: "#F9DCE8", blueWhite: "#D8EEFC", brown: "#F0E2CC",
+  const pairs = {
+    mono: { light: "#F5F5F7", dark: "#35353C" },
+    pinkWhite: { light: "#F8D9E7", dark: "#B51C61" },
+    blueWhite: { light: "#DCE7F3", dark: "#17304F" },
+    brown: { light: "#EBDDCD", dark: "#593B2B" },
   };
-  const ink = pastelInk[scheme];
-  const tintedWhite = (alpha: number) => `rgba(${parseHex(scheme === "mono" ? "#FFFFFF" : ink)!.join(",")},${alpha})`;
-  const onAction = dark && scheme !== "mono" ? ink : "#FFFFFF";
-  const accent = dark && scheme !== "mono" ? ink :
-    scheme === "mono"
-      ? dark
-        ? "#F2F2F5"
-        : "#1A1A1D"
-      : blendHex(
-          palette.primary,
-          dark ? lightAnchor : darkAnchor,
-          dark ? 0.14 : 0.18,
-        );
+  const pair = pairs[scheme];
+  const colored = scheme !== "mono";
+  const tintedWhite = (alpha: number) => `rgba(255,255,255,${alpha})`;
+  const onAction = "#FFFFFF";
+  const accent = colored ? pair.dark : dark ? "#F2F2F5" : "#1A1A1D";
   const accentSecond =
     scheme === "mono"
       ? dark
@@ -238,13 +233,19 @@ export function resolveThemeTokens(mode: AppearanceMode, scheme: ColorScheme) {
   // without native glass. Do not derive this from the content card palette.
   const controlSurfaceOpaque = dark ? "#18181B" : "#FDFDFE";
   const destructiveSurfaceOpaque = dark ? "#311B1F" : "#FFF0F2";
-  const textPrimary = dark ? ink : "#1A1A1D";
+  const textPrimary = dark ? "#F5F5F7" : "#1A1A1D";
   const textSecondary = dark ? tintedWhite(0.60) : "rgba(0,0,0,0.55)";
   const divider = dark ? tintedWhite(0.10) : "rgba(0,0,0,0.09)";
   const destructive = dark ? "#FF5A65" : "#C93444";
 
   return {
     mode,
+    accentLight: pair.light,
+    accentDark: pair.dark,
+    coloredRows: colored,
+    rowBackground: colored ? pair.light : card,
+    rowForeground: colored ? "#211E21" : textPrimary,
+    rowSecondaryForeground: colored ? "#51464C" : textSecondary,
     surfaceSubtle,
     surface,
     surfaceElevated,
@@ -268,22 +269,22 @@ export function resolveThemeTokens(mode: AppearanceMode, scheme: ColorScheme) {
     glassHighlight: "transparent",
     backdrop: dark ? "rgba(0,0,0,0.48)" : "rgba(10,10,14,0.30)",
     text: textPrimary,
-    tint: accent,
+    tint: colored && dark ? pair.light : accent,
     background,
     foreground: textPrimary,
     card,
     cardForeground: textPrimary,
-    primary: accent,
+    primary: colored && dark ? pair.light : accent,
     primaryForeground: dark ? "#111114" : "#FFFFFF",
     // Keep monochrome action fills subdued; the bright accent is for text/icons.
     action: dark && scheme === "mono" ? "#35353C" : actionFill(accent, onAction),
     actionForeground: onAction,
-    focusRing: dark && scheme === "mono" ? "#85858F" : accent,
+    focusRing: dark && scheme === "mono" ? "#85858F" : colored && dark ? pair.light : accent,
     secondary: dark ? tintedWhite(0.10) : "rgba(0,0,0,0.06)",
     secondaryForeground: textPrimary,
     muted: dark ? tintedWhite(0.07) : "rgba(0,0,0,0.05)",
     mutedForeground: textSecondary,
-    accentForeground: dark ? "#111114" : "#FFFFFF",
+    accentForeground: colored ? "#FFFFFF" : dark ? "#111114" : "#FFFFFF",
     destructiveForeground: dark ? "#111114" : "#FFFFFF",
     success: dark ? "#4BD56B" : "#237A42",
     warning: dark ? "#F2B84B" : "#9A6108",
@@ -294,3 +295,18 @@ export function resolveThemeTokens(mode: AppearanceMode, scheme: ColorScheme) {
 }
 
 export type ThemeTokens = ReturnType<typeof resolveThemeTokens>;
+
+/** Light item surfaces have their own readable ink; page/sheet copy stays neutral. */
+export function taskRowTheme(theme: ThemeTokens, completed = false): ThemeTokens {
+  if (!theme.coloredRows || completed) return theme;
+  return { ...theme,
+    foreground: theme.rowForeground, text: theme.rowForeground, textPrimary: theme.rowForeground,
+    cardForeground: theme.rowForeground, secondaryForeground: theme.rowForeground,
+    mutedForeground: theme.rowSecondaryForeground, textSecondary: theme.rowSecondaryForeground,
+    primary: theme.accentDark, primaryForeground: "#FFFFFF", tint: theme.accentDark,
+    card: theme.rowBackground, cardSubtle: theme.rowBackground,
+    border: "rgba(33,30,33,0.14)", divider: "rgba(33,30,33,0.14)",
+    muted: "rgba(33,30,33,0.07)", secondary: "rgba(33,30,33,0.07)",
+    success: "#237A42", warning: "#704B00", destructive: "#B42338",
+  };
+}

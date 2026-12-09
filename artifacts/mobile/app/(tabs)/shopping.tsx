@@ -1,3 +1,4 @@
+import { taskRowTheme } from "@/constants/themeTokens";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as Crypto from "expo-crypto";
@@ -67,6 +68,7 @@ const SHOPPING_COMPLETION_LAYOUT = LinearTransition.duration(240).easing(
 
 export default function ShoppingScreen() {
   const colors = useTheme();
+  const baseColors = colors;
   const insets = useSafeAreaInsets();
   const { scrollBottomPadding } = useFloatingActionMetrics();
   const {
@@ -659,6 +661,7 @@ export default function ShoppingScreen() {
                         onDragEnd={({ data }) => handleItemDragEnd(list.id, data)}
                         activationDistance={14}
                         renderItem={({ item, drag, isActive }: RenderItemParams<ShoppingItem>) => {
+                          const colors = taskRowTheme(baseColors, item.completed);
                           const assigneeIds = normalizeAssignees(item);
                           const itemAssignees = assigneeIds
                             .map((id) => roommates.find((r) => r.id === id))
@@ -685,11 +688,11 @@ export default function ShoppingScreen() {
                                 accessibilityLabel={item.name}
                                 accessibilityHint="Tap for Shopping item actions"
                                 style={[
-                                  styles.shopItem,
+                                  styles.shopItem, { borderRadius: 16, marginVertical: 4 },
                                   {
                                     borderTopColor: colors.border,
                                     opacity: item.completed ? 0.55 : isActive ? 0.9 : 1,
-                                    backgroundColor: isActive ? colors.muted : "transparent",
+                                    backgroundColor: isActive && !colors.coloredRows ? colors.muted : colors.card,
                                   },
                                 ]}
                               >

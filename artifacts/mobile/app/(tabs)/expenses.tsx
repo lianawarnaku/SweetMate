@@ -1,3 +1,4 @@
+import { taskRowTheme } from "@/constants/themeTokens";
 import { ExpenseNetBalances } from "@/components/ExpenseNetBalances";
 import { expensePairBalances } from "@/lib/expenseNetting";
 import { OutstandingItemsSection } from "@/components/OutstandingItemsSection";
@@ -130,6 +131,7 @@ function buildEvenSplits(
 
 export default function ExpensesScreen() {
   const colors = useTheme();
+  const baseColors = colors;
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const { scrollBottomPadding } = useFloatingActionMetrics();
@@ -992,6 +994,7 @@ export default function ExpensesScreen() {
               const mySharePaid = item.paidBy !== currentUserId && myShare > 0 && expenseRemainingCents(item, currentUserId) === 0;
               const relevantToMe = item.paidBy === currentUserId || myShare > 0;
               const completeForMe = relevantToMe && (item.settled || mySharePaid);
+              const colors = taskRowTheme(baseColors, completeForMe);
               const personalLabel = expensePersonalLabel(item, currentUserId);
               return (
                 <CompletionMotion completed={completeForMe}>
@@ -1009,7 +1012,7 @@ export default function ExpensesScreen() {
                 >
                   <Surface
                     style={[
-                      styles.expenseCard,
+                      styles.expenseCard, { backgroundColor: colors.card },
                       {
                         borderColor: colors.border,
                       },

@@ -1,3 +1,4 @@
+import { taskRowTheme } from "../constants/themeTokens.ts";
 import * as setupChips from "./setupChips.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -41,6 +42,7 @@ function fixture(initialUser = "avery") {
     if (name === "expo-crypto") return { randomUUID: () => `draft-${++id}` };
     if (name === "react-native-safe-area-context") return { useSafeAreaInsets: () => ({ top: 24, bottom: 20 }) };
     if (name === "@/context/AppContext") return { useAppContextSelector: (select: any) => select(context) };
+    if (name === "@/constants/themeTokens") return { taskRowTheme };
     if (name === "@/constants/colors") return { useTheme: () => ({ primary: "#fff" }) };
     if (name === "@/lib/borrowValidation") return validation;
     if (name === "@/lib/borrowDates") return { borrowDateInput, borrowDaysUntil };

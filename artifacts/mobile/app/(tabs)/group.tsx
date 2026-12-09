@@ -1,3 +1,4 @@
+import { taskRowTheme } from "@/constants/themeTokens";
 import { dueDateForScheduledDate } from "@/lib/choreSchedule";
 import { choreDueLabel } from "@/lib/choreDueLabel";
 import { useModalDismissal } from "@/hooks/useModalDismissal";
@@ -113,6 +114,7 @@ function buildMonthGrid(monthAnchor: Date): { date: Date; inMonth: boolean }[][]
 export default function GroupChoresScreen() {
   const { showPopup } = useAppPopup();
   const colors = useTheme();
+  const baseColors = colors;
   const isFocused = useIsFocused();
   const { nudgeId } = useLocalSearchParams<{ nudgeId?: string }>();
   const insets = useSafeAreaInsets();
@@ -1023,6 +1025,7 @@ export default function GroupChoresScreen() {
                         </TouchableOpacity>
                       ) : null}
                       {visibleChores.map((chore, index) => {
+                        const colors = taskRowTheme(baseColors, chore.completed);
                         const overdue =
                           isChoreOverdue(chore, lifecycleNow, householdTimezone);
                         const isPickedUp = pickedUpChores.has(chore.id);
@@ -1058,7 +1061,7 @@ export default function GroupChoresScreen() {
                           accessibilityState={{ checked: chore.completed }}
                           aria-checked={chore.completed}
                           accessibilityLabel={`${chore.title}. ${chore.skippedAt ? "Skipped turn. No obligation." : chore.completed ? "Completed." : "Not completed."} ${canManageChore(chore) ? "Double tap to update completion, or use the more actions button to manage." : "Double tap to update completion."}`}
-                          style={styles.choreRow}
+                          style={[styles.choreRow, { backgroundColor: colors.card, borderRadius: 16, marginVertical: 4 }]}
                         >
                           {/* Status icon */}
                           {chore.skippedAt ? <Feather name="skip-forward" size={22} color={colors.mutedForeground} /> : <GlassCheckCircle
