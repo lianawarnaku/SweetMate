@@ -26,7 +26,7 @@ export function GlassCheckCircle({
   size?: number;
 }) {
   const colors = useTheme();
-  const activeColor = colors.coloredRows ? (state === "overdue" ? "#704B00" : colors.accentDark) : state === "overdue" ? colors.primary : colors.success;
+  const activeColor = state === "overdue" ? colors.primary : colors.success;
   const active = state !== "idle";
   const { reduceMotion } = useAccessibilityPreferences();
   const previousState = useRef(state);
@@ -67,7 +67,7 @@ export function GlassCheckCircle({
           width: size,
           height: size,
           borderRadius: size / 2,
-          borderColor: active ? activeColor : colors.coloredRows ? colors.accentDark : colors.mutedForeground,
+          borderColor: active ? activeColor : colors.mutedForeground,
         },
       ]}
     >
@@ -85,7 +85,7 @@ export function GlassCheckCircle({
           {
             borderRadius: size / 2,
             overflow: "hidden",
-            backgroundColor: colors.coloredRows && state === "checked" ? activeColor : active
+            backgroundColor: active
               ? activeColor + "26"
               : colors.foreground + "09",
           },
@@ -96,7 +96,7 @@ export function GlassCheckCircle({
           <Feather
             name={state === "overdue" ? "alert-circle" : "check"}
             size={Math.max(11, size * 0.5)}
-            color={colors.coloredRows && state === "checked" ? "#FFFFFF" : activeColor}
+            color={activeColor}
           />
         </Animated.View>
       ) : null}

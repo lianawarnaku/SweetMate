@@ -9,7 +9,7 @@ import * as schedule from "./personalSchedule.ts";
 import { ScheduleCompletionQueue } from "./scheduleCompletionQueue.ts";
 import { householdDueDate } from "./choreTimezone.ts";
 import { withAlpha } from "./contrast.ts";
-import { taskRowTheme, resolveThemeTokens } from "../constants/themeTokens.ts";
+import { resolveThemeTokens } from "../constants/themeTokens.ts";
 
 type Element = { type: string | ((props: any) => Element); props: Record<string, any> };
 const compiled = ts.transpileModule(readFileSync(resolve(process.cwd(), "components/PersonalAgenda.tsx"), "utf8"), {
@@ -56,7 +56,6 @@ function fixture(count = 2, customItems?: schedule.PersonalScheduleItem[]) {
     "@/components/CompletionMotion": { CompletionMotion: "CompletionMotion", CompletionText: "CompletionText" },
     "@/hooks/useCompletionFeedback": { useCompletionFeedback: () => ({ completingIds, holdCompletion: (id: string) => completingIds.add(id), cancelCompletion: (id: string) => completingIds.delete(id) }) },
     "@/lib/haptics": { success: () => haptics.push("success"), error: () => haptics.push("error"), tapLight: () => haptics.push("tap") },
-    "@/constants/themeTokens": { taskRowTheme },
     "@/constants/colors": { useTheme: () => resolveThemeTokens("dark", "mono") },
     "@/hooks/useAccessibilityPreferences": { useAccessibilityPreferences: () => ({ reduceMotion: true }) },
     "@/lib/keyboard": { KEYBOARD_BEHAVIOR: undefined }, "@/lib/choreTimezone": { householdDueDate },

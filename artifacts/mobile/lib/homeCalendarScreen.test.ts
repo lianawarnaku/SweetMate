@@ -1,4 +1,3 @@
-import { taskRowTheme } from "../constants/themeTokens.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
@@ -46,7 +45,6 @@ function fixture(savedList = false, savedDismissal = false, reduceMotion = false
     "@/components/AppPopupProvider": { useAppPopup: () => ({ showPopup: () => {} }) },
     "@/components/MyDayRow": { MyDayRow: "MyDayRow", myDayRowStyles: {} },
     "@/context/AppContext": { useAppContextSelector: (select: any) => select(context) },
-    "@/constants/themeTokens": { taskRowTheme },
     "@/constants/colors": { useTheme: () => ({ primary: "#ffffff" }) },
     "@/constants/designTokens": { spacing: { md: 12, lg: 16 }, motion: { standard: 220 }, radii: { card: 22 }, typography: {} },
     "@/constants/featureAvailability": { isPointsVisible: () => false },

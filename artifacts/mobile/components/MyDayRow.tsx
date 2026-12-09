@@ -1,4 +1,3 @@
-import { taskRowTheme } from "@/constants/themeTokens";
 import React from "react";
 import { StyleSheet, type ViewProps } from "react-native";
 import { CompletionMotion } from "@/components/CompletionMotion";
@@ -11,9 +10,9 @@ export function MyDayRow({ completed, departing = false, children, ...props }: V
   completed: boolean;
   departing?: boolean;
 }) {
-  const colors = taskRowTheme(useTheme(), completed);
+  const colors = useTheme();
   return <CompletionMotion completed={completed} departing={departing}>
-    <Surface {...props} level="subtle" style={[myDayRowStyles.card, { backgroundColor: colors.card, borderColor: colors.border }, props.style]}>
+    <Surface {...props} level="subtle" style={[myDayRowStyles.card, { borderColor: colors.border }, props.style]}>
       {children}
     </Surface>
   </CompletionMotion>;

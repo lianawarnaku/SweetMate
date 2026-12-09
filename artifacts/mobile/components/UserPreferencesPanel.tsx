@@ -11,9 +11,9 @@ import { SmoothPressable } from "@/components/SmoothPressable";
 
 const SCHEME_LABELS: Record<ColorScheme, string> = {
   mono: "Black & White",
-  brown: "Brown",
+  brown: "Beige",
   pinkWhite: "Pink",
-  blueWhite: "Navy",
+  blueWhite: "Baby Blue",
 };
 
 export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean } = {}) {
@@ -59,10 +59,10 @@ export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean 
               <View
                 style={[
                   styles.schemeSwatch,
-                  { backgroundColor: palette.accentLight, borderColor: palette.border },
+                  { backgroundColor: palette.background, borderColor: palette.border },
                 ]}
               >
-                <View style={[styles.schemeSwatchPrimary, { backgroundColor: palette.accentDark }]} />
+                <View style={[styles.schemeSwatchPrimary, { backgroundColor: palette.primary }]} />
               </View>
               <Text style={[styles.schemeLabel, { color: colors.foreground }]}>
                 {SCHEME_LABELS[scheme]}

@@ -1,4 +1,3 @@
-import { taskRowTheme } from "@/constants/themeTokens";
 import { useModalDismissal } from "@/hooks/useModalDismissal";
 import { compareScheduleItems } from "@/lib/privatePersonalTasks";
 import { saveFeedback } from "@/lib/saveFeedback";
@@ -29,7 +28,7 @@ function ScheduleCheck({ item, now, pending, disabled, onPress, style }: {
   item: PersonalScheduleItem; now: number; pending: boolean; disabled: boolean;
   onPress: () => void; style?: StyleProp<ViewStyle>;
 }) {
-  const colors = taskRowTheme(useTheme(), Boolean(item.app_completed_at));
+  const colors = useTheme();
   const progress = scheduleItemCompletionProgress(item, now);
   const timed = Boolean(scheduleItemTimes(item).start && scheduleItemTimes(item).end);
   const center = SCHEDULE_CHECK_SIZE / 2;
@@ -157,7 +156,6 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
         <View style={styles.periodTitle}><Feather name={part === "anytime" ? "clock" : part === "morning" ? "sunrise" : "moon"} size={17} color={colors.mutedForeground} /><Text accessibilityRole="header" style={[styles.heading, { color: colors.foreground }]}>{part === "anytime" ? "Any time" : part === "morning" ? "Day" : "Night"}</Text></View>
         {dayChores.map((chore) => <React.Fragment key={chore.id}>{renderChore(chore)}</React.Fragment>)}
         {personal.map((item) => {
-          const rowColors = taskRowTheme(colors, Boolean(item.app_completed_at));
           const progress = scheduleItemProgress(item, now);
           const remaining = progress ? Math.ceil(progress.remainingMs / 60000) : 0;
           const timeLabel = scheduleTimeLabel(item, timezone);
@@ -170,12 +168,12 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
               disabled={saving} activeOpacity={0.75} style={styles.eventButton} onPress={() => open(item)}>
               <View style={myDayRowStyles.copy}>
                 <CompletionText completed={Boolean(item.app_completed_at)} numberOfLines={1}
-                  style={[myDayRowStyles.title, { color: item.app_completed_at ? rowColors.mutedForeground : rowColors.foreground }]}>{item.title}</CompletionText>
+                  style={[myDayRowStyles.title, { color: item.app_completed_at ? colors.mutedForeground : colors.foreground }]}>{item.title}</CompletionText>
                 <View style={myDayRowStyles.meta}>
-                  <Text numberOfLines={1} style={[myDayRowStyles.metadataText, { color: rowColors.mutedForeground }]}>{timeLabel}{item.source === "personal-task" ? " · Personal" : ""}{liveLabel ? ` · ${liveLabel}` : ""}</Text>
+                  <Text numberOfLines={1} style={[myDayRowStyles.metadataText, { color: colors.mutedForeground }]}>{timeLabel}{item.source === "personal-task" ? " · Personal" : ""}{liveLabel ? ` · ${liveLabel}` : ""}</Text>
                 </View>
               </View>
-              <View style={myDayRowStyles.trailing}><Feather name="chevron-right" size={16} color={rowColors.mutedForeground} /></View>
+              <View style={myDayRowStyles.trailing}><Feather name="chevron-right" size={16} color={colors.mutedForeground} /></View>
             </TouchableOpacity>
           </MyDayRow>;
         })}

@@ -1,4 +1,3 @@
-import { taskRowTheme } from "@/constants/themeTokens";
 import { choreDefinitionId } from "@/lib/choreIdentity";
 import { GlassButton } from "@/components/GlassButton";
 import * as Crypto from "expo-crypto";
@@ -334,7 +333,7 @@ function ChoreRow({
   onManage,
   departing = false,
 }: ChoreRowProps) {
-  const colors = taskRowTheme(useTheme(), chore.completed);
+  const colors = useTheme();
   const pointsEnabled = useAppContextSelector(
     (context) => isPointsVisible(context.pointsEnabled),
   );

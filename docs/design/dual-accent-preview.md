@@ -15,17 +15,3 @@ rows with dark readable text, dark accent for controls with white content,
 neutral page backgrounds/body copy/settings groups, semantic warning/error colors.
 Keep monochrome and saved palette IDs compatible. Previews contain synthetic data
 and are design fragments, not production app screenshots.
-
-Implementation applied after checkpoint `04e89d4`: My Sweet chores, personal and
-imported schedule rows, Group chores, Shopping, Borrow and Expenses use the light
-row surface with dark ink. Completed rows remain neutral. Dark action fills use
-white labels; page copy and settings groups remain neutral. Appearance swatches
-show each pair and use Pink, Navy and Brown labels without changing saved IDs.
-Checkboxes follow the selected accent; confetti keeps its existing equal
-white/selected-accent mix. Monochrome is unchanged.
-
-Validation: workspace typecheck, all 156 mobile test programs, palette row/action
-contrast checks in both token appearances, web export, and actual local Group
-row/settings inspection. Native rendering remains to be checked on the phone.
-Revert only the implementation commit to restore the checkpoint design while
-retaining the earlier behavior fixes and saved previews.

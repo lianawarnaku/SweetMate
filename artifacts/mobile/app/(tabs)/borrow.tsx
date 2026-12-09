@@ -1,4 +1,3 @@
-import { taskRowTheme } from "@/constants/themeTokens";
 import { OutstandingItemsSection } from "@/components/OutstandingItemsSection";
 import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import { borrowDateInput, borrowDaysUntil } from "@/lib/borrowDates";
@@ -85,7 +84,6 @@ function parseDateInput(value: string, endOfDay = false) {
 
 export default function BorrowScreen() {
   const colors = useTheme();
-  const baseColors = colors;
   const insets = useSafeAreaInsets();
   const { scrollBottomPadding } = useFloatingActionMetrics();
   const {
@@ -412,7 +410,6 @@ export default function BorrowScreen() {
           )
         }
         renderItem={({ item: borrow, index }) => {
-          const colors = taskRowTheme(baseColors, borrow.returned);
           const showReturnedHeader =
             returnedBorrows.length > 0 &&
             index === activeBorrows.length &&
@@ -474,7 +471,7 @@ export default function BorrowScreen() {
               <CompletionMotion completed={borrow.returned}>
               <Surface
                 style={[
-                  styles.borrowCard, { backgroundColor: colors.card },
+                  styles.borrowCard,
                   {
                     borderColor: colors.border,
                     opacity: borrow.returned ? 0.65 : 1,
