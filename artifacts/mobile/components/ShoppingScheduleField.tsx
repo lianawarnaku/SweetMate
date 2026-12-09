@@ -1,11 +1,11 @@
+import { CalendarDateField } from "@/components/CalendarDateField";
 import React, { useState } from "react";
 import { Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { GlassButton } from "@/components/GlassButton";
 import { useTheme } from "@/constants/colors";
-import { localDateKey } from "@/lib/calendarItems";
 import { householdDateKey } from "@/lib/choreTimezone";
-import { formatShoppingSchedule, shoppingMonthDays, shoppingTimeFromClock, type ShoppingSchedule } from "@/lib/shoppingSchedule";
+import { formatShoppingSchedule, shoppingTimeFromClock, type ShoppingSchedule } from "@/lib/shoppingSchedule";
 
 export function ShoppingScheduleField({ value, onChange, onEditingChange, timezone, disabled = false }: {
   value?: ShoppingSchedule; disabled?: boolean;
@@ -16,7 +16,6 @@ export function ShoppingScheduleField({ value, onChange, onEditingChange, timezo
   const colors = useTheme();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState("");
-  const [month, setMonth] = useState(new Date());
   const [hour, setHour] = useState("9");
   const [minute, setMinute] = useState("00");
   const [period, setPeriod] = useState<"AM" | "PM">("AM");
@@ -27,7 +26,7 @@ export function ShoppingScheduleField({ value, onChange, onEditingChange, timezo
     Keyboard.dismiss();
     const day = value?.date ?? householdDateKey(new Date(), timezone);
     const [h, m] = (value?.time ?? "09:00").split(":").map(Number);
-    setDate(day); setMonth(new Date(`${day}T12:00:00`));
+    setDate(day);
     setHour(String(h % 12 || 12)); setMinute(String(m).padStart(2, "0")); setPeriod(h >= 12 ? "PM" : "AM");
     setError(null); setOpen(true); onEditingChange(true);
   };
@@ -37,7 +36,6 @@ export function ShoppingScheduleField({ value, onChange, onEditingChange, timezo
     onChange({ date, time }); close();
   };
   const input = [styles.clockInput, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.cardElevated }];
-  const days = shoppingMonthDays(month);
   return <View style={styles.root}>
     <View style={styles.buttonRow}>
       <GlassButton tone="neutral" disabled={disabled} onPress={edit} accessibilityLabel={value ? "Change shopping calendar date and time" : "Add shopping to calendar"} style={styles.calendarButton}>
@@ -50,21 +48,7 @@ export function ShoppingScheduleField({ value, onChange, onEditingChange, timezo
       </TouchableOpacity>}
     </View>
     {open && <View style={[styles.picker, { borderColor: colors.border }]}>
-      <View style={styles.monthHeader}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Previous shopping month" onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1, 12))} style={styles.clear}><Feather name="chevron-left" size={19} color={colors.foreground} /></TouchableOpacity>
-        <Text accessibilityRole="header" style={[styles.buttonText, { color: colors.foreground, flex: 1, textAlign: "center" }]}>{month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Next shopping month" onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1, 12))} style={styles.clear}><Feather name="chevron-right" size={19} color={colors.foreground} /></TouchableOpacity>
-      </View>
-      <View style={styles.week}>{["M", "T", "W", "T", "F", "S", "S"].map((day, index) => <Text key={index} style={[styles.weekday, { color: colors.mutedForeground }]}>{day}</Text>)}</View>
-      {Array.from({ length: 6 }, (_, row) => <View key={row} style={styles.week}>
-        {days.slice(row * 7, row * 7 + 7).map(day => {
-          const key = localDateKey(day), selected = key === date;
-          return <TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`Schedule shopping on ${day.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`}
-            onPress={() => setDate(key)} style={[styles.day, { backgroundColor: selected ? colors.action : "transparent" }]}>
-            <Text style={[styles.dayText, { color: selected ? colors.actionForeground : day.getMonth() === month.getMonth() ? colors.foreground : colors.mutedForeground }]}>{day.getDate()}</Text>
-          </TouchableOpacity>;
-        })}
-      </View>)}
+      <CalendarDateField accessibilityLabel="Shopping date" value={date} onChange={setDate} today={householdDateKey(new Date(), timezone)} disabled={disabled} />
       <View style={styles.clock}>
         <Text style={[styles.buttonText, { color: colors.foreground }]}>Time</Text>
         <TextInput accessibilityLabel="Shopping hour" value={hour} onChangeText={setHour} keyboardType="number-pad" maxLength={2} selectTextOnFocus selectionColor={colors.foreground} style={input} />

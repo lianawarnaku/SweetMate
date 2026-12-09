@@ -1,3 +1,5 @@
+import { FormDisclosure } from "@/components/FormDisclosure";
+import { CalendarDateField } from "@/components/CalendarDateField";
 import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import { isPointsVisible } from "@/constants/featureAvailability";
 import { Feather } from "@expo/vector-icons";
@@ -87,7 +89,6 @@ export function ManualChoreForm({
       ? initialAssigneeId!
       : currentUserId;
   const identityId = initialChore ? choreDefinitionId(initialChore) : undefined;
-  const [showDetails, setShowDetails] = useState(Boolean(initialChore));
   const today = householdDateKey(new Date(), householdTimezone);
   const tomorrow = advanceScheduledDate(today, "daily");
   const [title, setTitle] = useState(initialDefinition?.title ?? initialChore?.title ?? "");
@@ -242,19 +243,7 @@ export function ManualChoreForm({
         style={[styles.input, { color: colors.foreground, backgroundColor: colors.secondary, borderColor: colors.border }]}
       />
 
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityState={{ expanded: showDetails }}
-        aria-expanded={showDetails}
-        onPress={() => setShowDetails((current) => !current)}
-        style={[styles.detailsToggle, { borderColor: colors.border }]}
-      >
-        <Text style={[styles.chipText, { color: colors.foreground }]}>
-          {showDetails ? "Hide details" : "Assignment, date & more"}
-        </Text>
-        <Feather name={showDetails ? "chevron-up" : "chevron-down"} size={18} color={colors.mutedForeground} />
-      </TouchableOpacity>
-      {showDetails ? <>
+      <FormDisclosure title="Assigned to" summary={assignmentMode === "round-robin" ? "Round robin" : roommates.find(member => member.id === assigneeId)?.name ?? "Choose person"}>
       <Text style={[styles.label, { color: colors.mutedForeground }]}>Assignment</Text>
       <View style={styles.wrap}>
         {(["specific-person", "round-robin"] as const).map((mode) => (
@@ -319,6 +308,8 @@ export function ManualChoreForm({
         </>
       )}
 
+      </FormDisclosure>
+      <FormDisclosure title="When & repeat" summary={`${dueDateInput === today ? "Today" : dueDateInput} · ${RECURRENCES.find(option => option.value === recurrence)?.label ?? recurrence}`}>
       <Text style={[styles.label, { color: colors.mutedForeground }]}>Schedule</Text>
       <View style={styles.wrap}>
         {RECURRENCES.map((option) => (
@@ -371,16 +362,10 @@ export function ManualChoreForm({
           </TouchableOpacity>
         ))}
       </View>
-      <TextInput
-        value={dueDateInput}
-        onChangeText={setDueDateInput}
-        placeholder="YYYY-MM-DD"
-        placeholderTextColor={colors.mutedForeground}
-        autoCapitalize="none"
-        keyboardType="numbers-and-punctuation"
-        style={[styles.input, { color: colors.foreground, backgroundColor: colors.secondary, borderColor: colors.border }]}
-      />
+      <CalendarDateField accessibilityLabel="First due date" value={dueDateInput} onChange={setDueDateInput} today={today} />
 
+      </FormDisclosure>
+      <FormDisclosure title="More details" summary={CATEGORIES.find(option => option.key === category)?.label}>
       <Text style={[styles.label, { color: colors.mutedForeground }]}>Category</Text>
       <View style={styles.wrap}>
         {CATEGORIES.map((option) => (
@@ -416,6 +401,8 @@ export function ManualChoreForm({
         </>
       )}
 
+      </FormDisclosure>
+      <FormDisclosure title="Add a note" summary={notes.trim() ? "Added" : "Optional"}>
       <Text style={[styles.label, { color: colors.mutedForeground }]}>Notes (optional)</Text>
       <TextInput
         value={notes}
@@ -426,7 +413,7 @@ export function ManualChoreForm({
         style={[styles.input, styles.notes, { color: colors.foreground, backgroundColor: colors.secondary, borderColor: colors.border }]}
       />
 
-      </> : null}
+      </FormDisclosure>
 
       {error ? <InlineFeedback message={error} tone="error" /> : null}
       <TouchableOpacity

@@ -1,3 +1,5 @@
+import { FormDisclosure } from "@/components/FormDisclosure";
+import { CalendarDateField } from "@/components/CalendarDateField";
 import { ExpenseNetBalances } from "@/components/ExpenseNetBalances";
 import { expensePairBalances } from "@/lib/expenseNetting";
 import { OutstandingItemsSection } from "@/components/OutstandingItemsSection";
@@ -1273,7 +1275,7 @@ export default function ExpensesScreen() {
                           <Text style={[styles.label, { color: colors.mutedForeground }]}>Amount paid · remaining ${centsToDollars(myRemaining).toFixed(2)}</Text>
                           <TextInput accessibilityLabel="Repayment amount" keyboardType="decimal-pad" editable={!busy} value={detailConfirmation.amount ?? ""} onChangeText={(amount) => setDetailConfirmation((current) => current ? { ...current, amount } : null)} style={[styles.input, { color: colors.foreground, backgroundColor: colors.muted, borderColor: colors.border }]} />
                           <Text style={[styles.label, { color: colors.mutedForeground }]}>Date paid</Text>
-                          <TextInput accessibilityLabel="Repayment date" autoCapitalize="none" editable={!busy} value={detailConfirmation.date ?? ""} onChangeText={(date) => setDetailConfirmation((current) => current ? { ...current, date } : null)} placeholder="YYYY-MM-DD" placeholderTextColor={colors.mutedForeground} style={[styles.input, { color: colors.foreground, backgroundColor: colors.muted, borderColor: colors.border }]} />
+                          <CalendarDateField accessibilityLabel="Repayment date" value={detailConfirmation.date ?? ""} onChange={(date) => setDetailConfirmation((current) => current ? { ...current, date } : null)} disabled={busy} />
                           {repaymentProblem ? <InlineFeedback tone="warning" message={repaymentProblem} /> : null}
                         </View> : null}
                         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
@@ -1420,84 +1422,6 @@ export default function ExpensesScreen() {
                 />
               </View>
 
-              {/* Category */}
-              <View>
-                <Text
-                  style={[styles.label, { color: colors.mutedForeground }]}
-                >
-                  Category
-                </Text>
-                <View style={styles.roommateRow}>
-                  {EXPENSE_CATEGORIES.map((cat) => {
-                    const selected = expCategory === cat.key;
-                    return (
-                      <TouchableOpacity
-                        key={cat.key}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Category: ${cat.label}`}
-                        accessibilityState={{ selected }}
-                        style={[
-                          styles.chip,
-                          setupChipColors(colors, selected),
-                        ]}
-                        disabled={formBusy}
-                        onPress={() => setExpCategory(cat.key)}
-                      >
-                        <Feather
-                          name={cat.icon}
-                          size={12}
-                          color={colors.foreground}
-                        />
-                        <Text
-                          style={[setupChipText, { color: colors.foreground }]}
-                        >
-                          {cat.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-
-              {/* Paid by */}
-              <View>
-                <Text
-                  style={[styles.label, { color: colors.mutedForeground }]}
-                >
-                  Who paid?
-                </Text>
-                <View style={styles.roommateRow}>
-                  {expensePeople.map((r) => (
-                    <TouchableOpacity
-                      key={r.id}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: expPaidBy === r.id, disabled: financialFieldsLocked || formBusy }}
-                      style={[
-                        styles.roommateChip,
-                        setupChipColors(colors, expPaidBy === r.id),
-                      ]}
-                      disabled={financialFieldsLocked || formBusy}
-                      onPress={() => setExpPaidBy(r.id)}
-                    >
-                      <RoommateAvatar
-                        name={r.name}
-                        color={r.color}
-                        size={20}
-                        imageUri={r.avatarUri}
-                      />
-                      <Text
-                        style={[setupChipText, { color: colors.foreground }]}
-                      >
-                        {r.id === currentUserId ? "You" : r.name}
-                      </Text>
-                      {expPaidBy === r.id && <Feather name="check" size={14} color={colors.foreground} />}
-                    </TouchableOpacity>
-                  ))}
-                  {otherPersonButton("payer")}
-                </View>
-                {guestEntry("payer")}
-              </View>
-
               {/* Total amount */}
               <View>
                 <Text
@@ -1580,60 +1504,48 @@ export default function ExpensesScreen() {
                 ) : null}
               </View>
 
+              <FormDisclosure title="Paid by" summary={expensePeople.find(person => person.id === expPaidBy)?.name ?? "Choose person"}>
+              {/* Paid by */}
               <View>
-                <Text style={[styles.label, { color: colors.mutedForeground }]}>
-                  Notes
+                <Text
+                  style={[styles.label, { color: colors.mutedForeground }]}
+                >
+                  Who paid?
                 </Text>
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: colors.muted,
-                      color: colors.foreground,
-                      borderColor: colors.border,
-                      minHeight: 72,
-                      textAlignVertical: "top",
-                    },
-                  ]}
-                  multiline
-                  placeholder="Add a note"
-                  placeholderTextColor={colors.mutedForeground}
-                  editable={!formBusy}
-                  value={expNotes}
-                  onChangeText={setExpNotes}
-                />
+                <View style={styles.roommateRow}>
+                  {expensePeople.map((r) => (
+                    <TouchableOpacity
+                      key={r.id}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: expPaidBy === r.id, disabled: financialFieldsLocked || formBusy }}
+                      style={[
+                        styles.roommateChip,
+                        setupChipColors(colors, expPaidBy === r.id),
+                      ]}
+                      disabled={financialFieldsLocked || formBusy}
+                      onPress={() => setExpPaidBy(r.id)}
+                    >
+                      <RoommateAvatar
+                        name={r.name}
+                        color={r.color}
+                        size={20}
+                        imageUri={r.avatarUri}
+                      />
+                      <Text
+                        style={[setupChipText, { color: colors.foreground }]}
+                      >
+                        {r.id === currentUserId ? "You" : r.name}
+                      </Text>
+                      {expPaidBy === r.id && <Feather name="check" size={14} color={colors.foreground} />}
+                    </TouchableOpacity>
+                  ))}
+                  {otherPersonButton("payer")}
+                </View>
+                {guestEntry("payer")}
               </View>
 
-              <View>
-                <Text style={[styles.label, { color: colors.mutedForeground }]}>
-                  Date
-                </Text>
-                <TextInput inputAccessoryViewID={Platform.OS === "ios" ? "iou-keyboard-done" : undefined} returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()}
-                  accessibilityLabel="Expense date"
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: colors.muted,
-                      color: colors.foreground,
-                      borderColor: validExpenseDate
-                        ? colors.border
-                        : colors.destructive,
-                    },
-                  ]}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor={colors.mutedForeground}
-                  editable={!financialFieldsLocked && !formBusy}
-                  value={expDate}
-                  onChangeText={setExpDate}
-                  autoCapitalize="none"
-                />
-                {!validExpenseDate ? (
-                  <Text style={{ color: colors.destructive, fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 12 }}>
-                    Enter a valid date as YYYY-MM-DD.
-                  </Text>
-                ) : null}
-              </View>
-
+              </FormDisclosure>
+              <FormDisclosure title="Split with" summary={expParticipants.map(id => expensePeople.find(person => person.id === id)?.name ?? "Guest").join(", ") || "Choose people"}>
               {/* Split between */}
               <View>
                 <Text
@@ -1676,8 +1588,10 @@ export default function ExpensesScreen() {
                 {guestEntry("split")}
               </View>
 
+              </FormDisclosure>
               {editingExpense?.recurring ? <InlineFeedback message="This older IOU keeps its recurring label. Automatic repeat expenses are currently unavailable." /> : null}
 
+              <FormDisclosure title="Split method" summary={allocationMode === "equal" ? "Equal" : "Custom amounts"}>
               {/* Allocation mode */}
               {expParticipants.length > 0 && totalCents !== null ? (
                 <View>
@@ -1716,6 +1630,14 @@ export default function ExpensesScreen() {
                 </View>
               ) : null}
 
+              </FormDisclosure>
+              {totalCents !== null && totalCents > 0 && expParticipants.length > 0 ? <>
+              {allocationMode === "equal" ? <Text style={{color:colors.mutedForeground,fontFamily:"Inter_400Regular",fontSize:13}}>{(() => {
+                const shares = expParticipants.map(id => parseAllocationToCents(displayedSplits[id] ?? "") ?? 0);
+                const low = Math.min(...shares), high = Math.max(...shares);
+                return low === high ? `Equal split · $${centsToDollars(low).toFixed(2)} each` : `Equal split · $${centsToDollars(low).toFixed(2)}–$${centsToDollars(high).toFixed(2)} each`;
+              })()}</Text> : null}
+              <FormDisclosure key={`allocations:${allocationMode}`} defaultOpen={allocationMode === "exact"} title="Split breakdown" summary={`${expParticipants.length} people · $${centsToDollars(allocatableTotalCents ?? 0).toFixed(2)} total`}>
               {/* Per-person allocation */}
               {expParticipants.length > 0 && (
                 <View>
@@ -1830,7 +1752,88 @@ export default function ExpensesScreen() {
                 </View>
               )}
 
-              {!financialFieldsLocked && !allocationValidation.valid ? (
+              </FormDisclosure>
+              </> : null}
+              <FormDisclosure title="Category & date" summary={`${EXPENSE_CATEGORIES.find(option => option.key === expCategory)?.label ?? expCategory} · ${expDate === todayInputValue() ? "Today" : expDate}`}>
+              {/* Category */}
+              <View>
+                <Text
+                  style={[styles.label, { color: colors.mutedForeground }]}
+                >
+                  Category
+                </Text>
+                <View style={styles.roommateRow}>
+                  {EXPENSE_CATEGORIES.map((cat) => {
+                    const selected = expCategory === cat.key;
+                    return (
+                      <TouchableOpacity
+                        key={cat.key}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Category: ${cat.label}`}
+                        accessibilityState={{ selected }}
+                        style={[
+                          styles.chip,
+                          setupChipColors(colors, selected),
+                        ]}
+                        disabled={formBusy}
+                        onPress={() => setExpCategory(cat.key)}
+                      >
+                        <Feather
+                          name={cat.icon}
+                          size={12}
+                          color={colors.foreground}
+                        />
+                        <Text
+                          style={[setupChipText, { color: colors.foreground }]}
+                        >
+                          {cat.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View>
+                <Text style={[styles.label, { color: colors.mutedForeground }]}>
+                  Date
+                </Text>
+                <CalendarDateField accessibilityLabel="Expense date" value={expDate} onChange={setExpDate} disabled={financialFieldsLocked || formBusy} />
+                {!validExpenseDate ? (
+                  <Text style={{ color: colors.destructive, fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 12 }}>
+                    Enter a valid date as YYYY-MM-DD.
+                  </Text>
+                ) : null}
+              </View>
+
+              </FormDisclosure>
+              <FormDisclosure title="Add a note" summary={expNotes.trim() ? "Added" : "Optional"}>
+              <View>
+                <Text style={[styles.label, { color: colors.mutedForeground }]}>
+                  Notes
+                </Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: colors.muted,
+                      color: colors.foreground,
+                      borderColor: colors.border,
+                      minHeight: 72,
+                      textAlignVertical: "top",
+                    },
+                  ]}
+                  multiline
+                  placeholder="Add a note"
+                  placeholderTextColor={colors.mutedForeground}
+                  editable={!formBusy}
+                  value={expNotes}
+                  onChangeText={setExpNotes}
+                />
+              </View>
+
+              </FormDisclosure>
+              {!financialFieldsLocked && totalCents !== null && expParticipants.length > 0 && !allocationValidation.valid ? (
                 <InlineFeedback message={allocationValidation.reason ?? "Check the split amounts."} tone="warning" />
               ) : null}
               {iouSubmitError ? <InlineFeedback message={iouSubmitError} tone="error" /> : null}
@@ -2012,7 +2015,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   input: {
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 11,

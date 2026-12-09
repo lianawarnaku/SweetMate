@@ -62,6 +62,8 @@ let cursor = 0;
 const inserted: any[] = [];
 const created: any[] = [];
 const imports: Record<string, any> = {
+  "@/components/FormDisclosure": { FormDisclosure: "FormDisclosure" },
+  "@/components/CalendarDateField": { CalendarDateField: "CalendarDateField" },
   "@/lib/setupChips": setupChips,
   react: {
     createElement: (type: any, props: any, ...children: any[]) => ({ type, props: { ...props, children } }),
@@ -105,7 +107,7 @@ const renderForm = () => { cursor = 0; return exports.ManualChoreForm({ onCreate
 function nodes(tree: any): any[] {
   if (!tree || typeof tree !== "object") return [];
   if (Array.isArray(tree)) return tree.flatMap(nodes);
-  return [tree, ...nodes(tree.props?.children)];
+  return tree.type === "FormDisclosure" ? [tree] : [tree, ...nodes(tree.props?.children)];
 }
 let tree = renderForm();
 strict.equal(nodes(tree).filter(node => node.type === "TextInput").length, 1, "new chore starts with just the title field");

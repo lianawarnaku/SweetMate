@@ -1,3 +1,5 @@
+import { FormDisclosure } from "@/components/FormDisclosure";
+import { CalendarDateField } from "@/components/CalendarDateField";
 import { OutstandingItemsSection } from "@/components/OutstandingItemsSection";
 import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import { borrowDateInput, borrowDaysUntil } from "@/lib/borrowDates";
@@ -681,7 +683,7 @@ export default function BorrowScreen() {
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             <Text style={[styles.sheetTitle, { color: colors.foreground, flex: 1 }]}>
-              {editingId ? "Edit Borrowing Record" : "Log Borrowing Transaction"}
+              {editingId ? "Edit borrowing" : "Log borrowing"}
             </Text>
             <TouchableOpacity onPress={closeModal} disabled={saving} accessibilityState={{ disabled: saving }} accessibilityRole="button" accessibilityLabel="Close borrowing editor" style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
               <Feather name="x" size={20} color={colors.mutedForeground} />
@@ -709,6 +711,7 @@ export default function BorrowScreen() {
             onChangeText={setItem}
           />
 
+              <FormDisclosure title="Owner" summary={borrowedFrom === OTHER_BORROW_OWNER ? externalOwnerName || "Other" : roommates.find(person => person.id === borrowedFrom)?.name ?? "Choose person"}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>
             Owner
           </Text>
@@ -752,6 +755,8 @@ export default function BorrowScreen() {
               style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]} />
           </>}
 
+              </FormDisclosure>
+              <FormDisclosure title="Borrower" summary={roommates.find(person => person.id === borrowedBy)?.name ?? "Choose person"}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>
             Borrower
           </Text>
@@ -783,52 +788,20 @@ export default function BorrowScreen() {
             ))}
           </View>
 
+              </FormDisclosure>
+              <FormDisclosure title="Dates" summary={`${borrowedDate} · Due ${dueDate || "No date"}`}>
           <View style={styles.dateRow}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.label, { color: colors.mutedForeground }]}>Borrowed date</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
-                editable={!saving}
-                accessibilityLabel="Borrowed date"
-                value={borrowedDate}
-                onChangeText={setBorrowedDate}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.mutedForeground}
-              />
+              <CalendarDateField accessibilityLabel="Borrowed date" value={borrowedDate} onChange={setBorrowedDate} disabled={saving} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.label, { color: colors.mutedForeground }]}>Due date</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
-                editable={!saving}
-                accessibilityLabel="Borrowing due date"
-                value={dueDate}
-                onChangeText={setDueDate}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.mutedForeground}
-              />
+              <CalendarDateField accessibilityLabel="Borrowing due date" value={dueDate} onChange={setDueDate} disabled={saving} optional />
             </View>
           </View>
 
-          <Text style={[styles.label, { color: colors.mutedForeground }]}>
-            Notes (optional)
-          </Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: colors.secondary,
-                color: colors.foreground,
-                borderColor: colors.border,
-              },
-            ]}
-            editable={!saving}
-            placeholder="Any details..."
-            placeholderTextColor={colors.mutedForeground}
-            value={notes}
-            onChangeText={setNotes}
-          />
-
+              </FormDisclosure>
           <View
             style={[
               styles.privacyRow,
@@ -857,6 +830,27 @@ export default function BorrowScreen() {
             />
           </View>
 
+              <FormDisclosure title="Add a note" summary={notes.trim() ? "Added" : "Optional"}>
+          <Text style={[styles.label, { color: colors.mutedForeground }]}>
+            Notes (optional)
+          </Text>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.secondary,
+                color: colors.foreground,
+                borderColor: colors.border,
+              },
+            ]}
+            editable={!saving}
+            placeholder="Any details..."
+            placeholderTextColor={colors.mutedForeground}
+            value={notes}
+            onChangeText={setNotes}
+          />
+
+              </FormDisclosure>
           </ScrollView>
           {formError && (
             <InlineFeedback message={formError} tone="error" />
@@ -1013,7 +1007,7 @@ const styles = StyleSheet.create({
   sheetTitle: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 20, marginBottom: 12 },
   label: { fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 13, marginTop: 8, marginBottom: 6 },
   input: {
-    borderRadius: 10,
+    borderRadius: 14,
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 10,
