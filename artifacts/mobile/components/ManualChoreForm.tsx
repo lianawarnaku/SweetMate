@@ -194,7 +194,7 @@ export function ManualChoreForm({
       : savedId !== null;
     if (!saved) {
       submittingRef.current = false;
-      setError("The chore could not be created. Check the assignment and try again.");
+      setError(initialChore ? "This chore could not be updated. It may have been completed or changed. Close this form and check its current status." : "The chore could not be created. Check the assignment and try again.");
       return;
     }
     if (initialChore) {

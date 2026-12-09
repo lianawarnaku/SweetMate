@@ -1,0 +1,198 @@
+{
+  "householdId": "0b901289-ba58-4f2e-8edb-d89e73d967da",
+  "householdName": "Regression · Six Sweetmates",
+  "checks": [
+    {
+      "name": "Liana: membership and household isolation",
+      "status": "pass"
+    },
+    {
+      "name": "Liana: create/edit/complete/undo chore and retry",
+      "status": "pass"
+    },
+    {
+      "name": "Liana: preferred/avoid days, updates and invalid overlap",
+      "status": "pass"
+    },
+    {
+      "name": "Liana: personal task time, isolation, edit and stale revision",
+      "status": "pass"
+    },
+    {
+      "name": "Liana: expense edit, partial/full repayment, idempotency and History state",
+      "status": "pass"
+    },
+    {
+      "name": "Liana: shared borrowing create/edit/return/undo",
+      "status": "pass"
+    },
+    {
+      "name": "Liana: reciprocal net settlement, replay and undo",
+      "status": "pass"
+    },
+    {
+      "name": "Liana: outstanding reminder defaults, snooze privacy and opt-out",
+      "status": "pass"
+    },
+    {
+      "name": "Sumi: membership and household isolation",
+      "status": "pass"
+    },
+    {
+      "name": "Sumi: create/edit/complete/undo chore and retry",
+      "status": "pass"
+    },
+    {
+      "name": "Sumi: preferred/avoid days, updates and invalid overlap",
+      "status": "pass"
+    },
+    {
+      "name": "Sumi: personal task time, isolation, edit and stale revision",
+      "status": "pass"
+    },
+    {
+      "name": "Sumi: expense edit, partial/full repayment, idempotency and History state",
+      "status": "pass"
+    },
+    {
+      "name": "Sumi: shared borrowing create/edit/return/undo",
+      "status": "pass"
+    },
+    {
+      "name": "Sumi: reciprocal net settlement, replay and undo",
+      "status": "pass"
+    },
+    {
+      "name": "Sumi: outstanding reminder defaults, snooze privacy and opt-out",
+      "status": "pass"
+    },
+    {
+      "name": "Roha: membership and household isolation",
+      "status": "pass"
+    },
+    {
+      "name": "Roha: create/edit/complete/undo chore and retry",
+      "status": "pass"
+    },
+    {
+      "name": "Roha: preferred/avoid days, updates and invalid overlap",
+      "status": "pass"
+    },
+    {
+      "name": "Roha: personal task time, isolation, edit and stale revision",
+      "status": "pass"
+    },
+    {
+      "name": "Roha: expense edit, partial/full repayment, idempotency and History state",
+      "status": "pass"
+    },
+    {
+      "name": "Roha: shared borrowing create/edit/return/undo",
+      "status": "pass"
+    },
+    {
+      "name": "Roha: reciprocal net settlement, replay and undo",
+      "status": "pass"
+    },
+    {
+      "name": "Roha: outstanding reminder defaults, snooze privacy and opt-out",
+      "status": "pass"
+    },
+    {
+      "name": "Esha: membership and household isolation",
+      "status": "pass"
+    },
+    {
+      "name": "Esha: create/edit/complete/undo chore and retry",
+      "status": "pass"
+    },
+    {
+      "name": "Esha: preferred/avoid days, updates and invalid overlap",
+      "status": "pass"
+    },
+    {
+      "name": "Esha: personal task time, isolation, edit and stale revision",
+      "status": "pass"
+    },
+    {
+      "name": "Esha: expense edit, partial/full repayment, idempotency and History state",
+      "status": "pass"
+    },
+    {
+      "name": "Esha: shared borrowing create/edit/return/undo",
+      "status": "pass"
+    },
+    {
+      "name": "Esha: reciprocal net settlement, replay and undo",
+      "status": "pass"
+    },
+    {
+      "name": "Esha: outstanding reminder defaults, snooze privacy and opt-out",
+      "status": "pass"
+    },
+    {
+      "name": "Shay: membership and household isolation",
+      "status": "pass"
+    },
+    {
+      "name": "Shay: create/edit/complete/undo chore and retry",
+      "status": "pass"
+    },
+    {
+      "name": "Shay: preferred/avoid days, updates and invalid overlap",
+      "status": "pass"
+    },
+    {
+      "name": "Shay: personal task time, isolation, edit and stale revision",
+      "status": "pass"
+    },
+    {
+      "name": "Shay: expense edit, partial/full repayment, idempotency and History state",
+      "status": "pass"
+    },
+    {
+      "name": "Shay: shared borrowing create/edit/return/undo",
+      "status": "pass"
+    },
+    {
+      "name": "Shay: reciprocal net settlement, replay and undo",
+      "status": "pass"
+    },
+    {
+      "name": "Shay: outstanding reminder defaults, snooze privacy and opt-out",
+      "status": "pass"
+    },
+    {
+      "name": "Safa: membership and household isolation",
+      "status": "pass"
+    },
+    {
+      "name": "Safa: create/edit/complete/undo chore and retry",
+      "status": "pass"
+    },
+    {
+      "name": "Safa: preferred/avoid days, updates and invalid overlap",
+      "status": "pass"
+    },
+    {
+      "name": "Safa: personal task time, isolation, edit and stale revision",
+      "status": "pass"
+    },
+    {
+      "name": "Safa: expense edit, partial/full repayment, idempotency and History state",
+      "status": "pass"
+    },
+    {
+      "name": "Safa: shared borrowing create/edit/return/undo",
+      "status": "pass"
+    },
+    {
+      "name": "Safa: reciprocal net settlement, replay and undo",
+      "status": "pass"
+    },
+    {
+      "name": "Safa: outstanding reminder defaults, snooze privacy and opt-out",
+      "status": "pass"
+    }
+  ]
+}

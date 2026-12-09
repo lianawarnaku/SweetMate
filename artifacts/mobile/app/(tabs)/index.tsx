@@ -216,7 +216,7 @@ function TodayFocusCard({
             <Text style={[styles.todayTitle, { color: colors.foreground }]}>
               {allDone
                 ? "You're all caught up"
-                : `${remainingCount} ${remainingCount === 1 ? "chore" : "chores"} need attention`}
+                : `${remainingCount} ${remainingCount === 1 ? "chore needs" : "chores need"} attention`}
             </Text>
           </View>
           <Text style={[styles.todayProgressCount, { color: colors.mutedForeground }]}>

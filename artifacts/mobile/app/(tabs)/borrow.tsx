@@ -603,6 +603,8 @@ export default function BorrowScreen() {
                         ? { backgroundColor: colors.muted, borderColor: colors.border }
                         : { backgroundColor: colors.success + "18", borderColor: colors.success + "44" },
                     ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${returnLabel}: ${borrow.item}`}
                     onPress={() => handleReturn(borrow.id)}
                     disabled={returnActionDisabled}
                   >
@@ -819,8 +821,8 @@ export default function BorrowScreen() {
               </Text>
               <Text style={[styles.privacyDescription, { color: colors.mutedForeground }]}>
                 {editingId
-                  ? "Visibility is fixed after an entry is created."
-                  : "Only you can see this in your personal borrowing log."}
+                  ? `${privateEntry ? "Only you can see this entry." : "Your household can see this entry."} Visibility is fixed after creation.`
+                  : privateEntry ? "Only you can see this in your personal borrowing log." : "Your household can see this borrowing entry."}
               </Text>
             </View>
             <AppSwitch

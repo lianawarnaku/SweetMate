@@ -1421,6 +1421,7 @@ export default function ExpensesScreen() {
                       borderColor: colors.border,
                     },
                   ]}
+                  accessibilityLabel="Expense description"
                   placeholder="e.g. Groceries run"
                   placeholderTextColor={colors.mutedForeground}
                   editable={!formBusy}
@@ -1454,6 +1455,7 @@ export default function ExpensesScreen() {
                   </Text>
                   <TextInput inputAccessoryViewID={Platform.OS === "ios" ? "iou-keyboard-done" : undefined} returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()}
                     style={[styles.amountInput, { color: colors.foreground }]}
+                    accessibilityLabel="Total expense amount"
                     placeholder="0.00"
                     placeholderTextColor={colors.mutedForeground}
                     editable={!purchaseTotalLocked && !formBusy}

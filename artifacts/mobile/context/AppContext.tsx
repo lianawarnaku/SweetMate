@@ -14,7 +14,7 @@ import { useChoreLifecycleNow } from "@/hooks/useChoreLifecycleNow";
 import { choreDefinitionId, definitionFromChore, sameChore } from "@/lib/choreIdentity";
 import { activeChores } from "@/lib/choreLifecycle";
 import { setShoppingCompletion } from "@/lib/shoppingCompletion";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "@/lib/householdStorage";
 import React, {
   createContext,
   useCallback,

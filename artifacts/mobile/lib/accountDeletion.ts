@@ -1,5 +1,5 @@
 import { oauthBrowserUrl } from "./oauthBrowserUrl";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "./householdStorage";
 import * as ExpoLinking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { supabase } from "./supabase";
