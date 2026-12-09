@@ -196,22 +196,18 @@ export function resolveThemeTokens(mode: AppearanceMode, scheme: ColorScheme) {
   const dark = mode === "dark";
   const darkAnchor = "#121214";
   const lightAnchor = "#FAFAFC";
-  const pastelInk: Record<ColorScheme, string> = {
-    mono: "#F5F5F7", pinkWhite: "#F9DCE8", blueWhite: "#D8EEFC", brown: "#F0E2CC",
+  const strongAccent: Record<ColorScheme, string> = {
+    mono: "#F2F2F5", pinkWhite: "#E52B83", blueWhite: "#17304F", brown: "#593B2B",
   };
-  const ink = pastelInk[scheme];
-  const tintedWhite = (alpha: number) => `rgba(${parseHex(scheme === "mono" ? "#FFFFFF" : ink)!.join(",")},${alpha})`;
-  const onAction = dark && scheme !== "mono" ? ink : "#FFFFFF";
-  const accent = dark && scheme !== "mono" ? ink :
-    scheme === "mono"
-      ? dark
-        ? "#F2F2F5"
-        : "#1A1A1D"
-      : blendHex(
-          palette.primary,
-          dark ? lightAnchor : darkAnchor,
-          dark ? 0.14 : 0.18,
-        );
+  // Lighter ink keeps small selected icons legible on the black page;
+  // filled actions and confetti retain the stronger chosen hue.
+  const selectedInk: Record<ColorScheme, string> = {
+    mono: "#F2F2F5", pinkWhite: "#F07AAC", blueWhite: "#8AA8CC", brown: "#BC9578",
+  };
+  const tintedWhite = (alpha: number) => `rgba(255,255,255,${alpha})`;
+  const onAction = "#FFFFFF";
+  const accent = scheme === "mono" ? dark ? "#F2F2F5" : "#1A1A1D" : strongAccent[scheme];
+  const selected = dark ? selectedInk[scheme] : actionFill(accent);
   const accentSecond =
     scheme === "mono"
       ? dark
@@ -238,7 +234,7 @@ export function resolveThemeTokens(mode: AppearanceMode, scheme: ColorScheme) {
   // without native glass. Do not derive this from the content card palette.
   const controlSurfaceOpaque = dark ? "#18181B" : "#FDFDFE";
   const destructiveSurfaceOpaque = dark ? "#311B1F" : "#FFF0F2";
-  const textPrimary = dark ? ink : "#1A1A1D";
+  const textPrimary = dark ? "#F5F5F7" : "#1A1A1D";
   const textSecondary = dark ? tintedWhite(0.60) : "rgba(0,0,0,0.55)";
   const divider = dark ? tintedWhite(0.10) : "rgba(0,0,0,0.09)";
   const destructive = dark ? "#FF5A65" : "#C93444";
@@ -268,17 +264,17 @@ export function resolveThemeTokens(mode: AppearanceMode, scheme: ColorScheme) {
     glassHighlight: "transparent",
     backdrop: dark ? "rgba(0,0,0,0.48)" : "rgba(10,10,14,0.30)",
     text: textPrimary,
-    tint: accent,
+    tint: selected,
     background,
     foreground: textPrimary,
     card,
     cardForeground: textPrimary,
-    primary: accent,
+    primary: selected,
     primaryForeground: dark ? "#111114" : "#FFFFFF",
     // Keep monochrome action fills subdued; the bright accent is for text/icons.
     action: dark && scheme === "mono" ? "#35353C" : actionFill(accent, onAction),
     actionForeground: onAction,
-    focusRing: dark && scheme === "mono" ? "#85858F" : accent,
+    focusRing: dark && scheme === "mono" ? "#85858F" : selected,
     secondary: dark ? tintedWhite(0.10) : "rgba(0,0,0,0.06)",
     secondaryForeground: textPrimary,
     muted: dark ? tintedWhite(0.07) : "rgba(0,0,0,0.05)",

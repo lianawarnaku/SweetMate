@@ -111,7 +111,7 @@ assert(
     group.includes("state={chore.completed ? \"checked\" : overdue ? \"overdue\" : \"idle\"}") &&
     borrowing.includes("backgroundColor: colors.primary + \"12\"") &&
     borrowing.includes("borderColor: colors.border") &&
-    glassCheckCircle.includes('state === "overdue" ? colors.primary : colors.success'),
+    glassCheckCircle.includes('state === "overdue" ? colors.primary : colors.action'),
   "overdue indicators must use the app accent without overdue row outlines or strikethrough",
 );
 assert(

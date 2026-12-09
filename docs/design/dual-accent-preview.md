@@ -15,3 +15,13 @@ rows with dark readable text, dark accent for controls with white content,
 neutral page backgrounds/body copy/settings groups, semantic warning/error colors.
 Keep monochrome and saved palette IDs compatible. Previews contain synthetic data
 and are design fragments, not production app screenshots.
+
+## Focused accents selected
+
+The owner rejected the applied dual-accent rows. Commit `fdbd700` reverts
+`75abef6` independently, preserving the earlier fixes and previews. The replacement
+uses neutral rows, cards, page copy and settings groups. Hot pink (#E52B83),
+navy (#17304F) and brown (#593B2B) appear in filled actions, completion checks
+and the existing half-white/half-accent confetti. Selected icons/controls use
+a readable matching tone on black; action labels are white. Existing palette
+IDs are retained, with Navy/Brown labels in appearance settings.
