@@ -147,7 +147,7 @@ export default function BorrowScreen() {
         !isHistoricalResolution(borrow.returnedAt),
     );
     return {
-      activeBorrows: active,
+      activeBorrows: active.sort((a, b) => Number(a.returned) - Number(b.returned)),
       returnedBorrows: history,
       overdue: active.filter((borrow) => !borrow.returned && isBeforeLocalCalendarDay(borrow.dueDate)),
     };

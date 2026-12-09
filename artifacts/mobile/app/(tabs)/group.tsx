@@ -506,10 +506,9 @@ export default function GroupChoresScreen() {
       : viewerFirstRoommates;
     const sections = sectionMembers.map((roommate) => ({
       roommate,
-      // Keep occurrence identity and position stable when completion changes;
-      // the selected row can then visibly transition to its completed style.
+      // Keep unfinished work first; preserve due-date order within each section.
       chores: (choresByRoommate.get(roommate.id) ?? []).sort((a, b) =>
-        a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id),
+        Number(a.completed) - Number(b.completed) || a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id),
       ),
     }));
     return choreView === "archived"
