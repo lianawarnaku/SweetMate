@@ -29,3 +29,22 @@ f.render('checked');assert.equal(f.bursts.length,2,'re-completing celebrates aga
 f.reduce();f.render('idle');f.render('checked');assert.equal(f.bursts.length,2,'Reduce Motion suppresses bursts');
 const history=fixture();history.render('checked');assert.equal(history.bursts.length,0,'completed history mounts silently');
 const overdue=fixture();overdue.render('overdue');overdue.render('checked');assert.equal(overdue.bursts.length,1);
+
+// Render the actual burst with a chosen accent: every shape is split 50/50.
+const burstSource = readFileSync('components/CheckboxConfetti.tsx','utf8') + '\nexports.renderBurst = Burst;';
+const burstJs = ts.transpileModule(burstSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+const makeNode=(type:any,props:any)=>({type,props});
+const burstModules:any={
+ react:{useRef:(value:any)=>({current:value}),useEffect:()=>{}},
+ 'react/jsx-runtime':{jsx:makeNode,jsxs:makeNode},
+ 'react-native':{Animated:{Value:class{interpolate(value:any){return value;}},View:'Animated.View'},View:'View',StyleSheet:{create:(x:any)=>x}},
+ 'react-native-screens':{},'@/hooks/useAccessibilityPreferences':{},'@/context/AppContext':{},'@/lib/checkboxConfetti':{},'@/constants/colors':{},
+};
+const burstExports:any={};runInNewContext(burstJs,{exports:burstExports,require:(name:string)=>{assert(name in burstModules,name);return burstModules[name];}});
+for(const accent of ['#E52B83','#17304F','#593B2B']){
+ const tree=burstExports.renderBurst({x:50,y:100,accent});const pieces=tree.props.children;
+ assert.equal(pieces.length,48);
+ const colors=pieces.map((piece:any)=>piece.props.style.borderBottomColor??piece.props.style.backgroundColor);
+ assert.equal(colors.filter((c:string)=>c==='#FFFFFF').length,24);
+ assert.equal(colors.filter((c:string)=>c===accent).length,24);
+}

@@ -21,3 +21,20 @@ and listener cleanup. Workspace typecheck and the full mobile suite passed.
 Native phone appearance, modal layering and rapid-tap visual acceptance await an
 explicitly requested new TestFlight build; build 69 does not contain this change.
 No native build was started for this task.
+
+## Reference-led revision
+
+Owner rejected the initial multicolor preview and supplied a Mobbin Life Reset
+completion animation. Reviewed its live animation: mixed small confetti shapes
+scatter and flutter down over roughly two seconds. Revised the prepared native
+burst to 48 pieces: exactly 24 white and 24 using the selected theme accent,
+including triangles, circles, squares and rectangles. Faster initial scatter,
+1.65-second fluttering fall, with cleanup at 1.75 seconds. Removed the separate
+full-screen all-tasks-complete shower from My Sweet and Group so the final task
+uses the same checkbox-origin treatment. Reduce Motion remains respected.
+
+Typecheck and full 156-program mobile suite passed; the actual Burst render test
+also verifies the exact white/accent split for pink, navy and brown inputs.
+The stronger palette/color-placement mockups are proposals only; no app-wide
+theme token changes were applied. Native appearance remains untested on a phone
+until a new build is explicitly requested.
