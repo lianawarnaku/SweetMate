@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
+const source=readFileSync('components/ChoreChartPreview.tsx','utf8');
+const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
+let cursor=0;const slots:any[]=[];const jsx=(type:any,props:any)=>({type,props});
+const task=(id:string)=>({id,title:id,frequency:'weekly',difficulty:2,timeOfDay:'morning',dates:['2026-12-14'],workload:2});
+const modules:any={react:{useState:(initial:any)=>{const i=cursor++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return [slots[i],(value:any)=>{slots[i]=typeof value==='function'?value(slots[i]):value;}];},useMemo:(fn:any)=>fn()},'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':{StyleSheet:{create:(s:any)=>s,hairlineWidth:1},Text:'Text',View:'View',TouchableOpacity:'TouchableOpacity'},'@expo/vector-icons':{Feather:'Feather'},'@/components/GlassButton':{GlassButton:'GlassButton'},'@/constants/colors':{useTheme:()=>({})},'@/lib/choreChart':{averageWeeklyWorkloads:()=>({me:2,other:2}),frequencyLabel:()=> 'Weekly'},'@/lib/choreChartSchedule':{choreChartWeekStart:()=> '2026-12-07'},'@/lib/choreTimezone':{householdDateKey:()=> '2026-12-09'},'@/lib/choreChartPreview':{proposedChartPreviewAnchors:()=>[],previewDateAfter:()=> '2026-12-14',proposedChartRotationWindow:()=>({weekCount:2,complete:true}),nextChartPreviewWeek:(n:number,max:number)=>n===max?0:n+1,proposedChartPreviewWeek:()=>({startsOn:'2026-12-14',endsOn:'2026-12-20',members:[{memberId:'other',workload:2,tasks:[task('Other weekly chore')]},{memberId:'me',workload:2,tasks:[task('My weekly chore')]}]})}};
+const exports:any={};runInNewContext(compiled,{exports,require:(name:string)=>{assert(name in modules,name);return modules[name];}});
+const props={currentUserId:'me',members:[{id:'other',name:'Sumi'},{id:'me',name:'Liana'}],chores:[],now:new Date('2026-12-09T12:00:00Z'),householdId:'home',timezone:'UTC',payload:{assignments:[{memberId:'other',taskIds:['Other chore']},{memberId:'me',taskIds:['My chore']}],generatedTasks:[task('Other chore'),task('My chore')]}};
+const render=()=>{cursor=0;return exports.ChoreChartPreview(props);};
+function nodes(v:any):any[]{if(!v||typeof v!=='object')return [];if(Array.isArray(v))return v.flatMap(nodes);return [v,...nodes(v.props?.children)];}
+const action=(tree:any,label:string)=>{const match=nodes(tree).find(n=>n.props?.accessibilityLabel===label);assert(match,label);return match;};
+let tree=render();
+assert.equal(action(tree,'Liana, you, 1 chores').props.accessibilityState.expanded,true);
+assert.equal(action(tree,'Sumi, 1 chores').props.accessibilityState.expanded,false);
+assert(nodes(tree).some(n=>n.props?.children==='My chore'));
+assert(!nodes(tree).some(n=>n.props?.children==='Other chore'));
+const headers=nodes(tree).filter(n=>n.props?.accessibilityState?.expanded!==undefined);assert.equal(headers[0].props.accessibilityLabel,'Liana, you, 1 chores','your card appears first');
+action(tree,'Sumi, 1 chores').props.onPress();tree=render();assert(nodes(tree).some(n=>n.props?.children==='Other chore'));
+action(tree,'Liana, you, 1 chores').props.onPress();tree=render();assert(!nodes(tree).some(n=>n.props?.children==='My chore'));
+action(tree,'See next week').props.onPress();tree=render();assert.equal(action(tree,'Liana, you, 1 chores').props.accessibilityState.expanded,false,'manual card collapse persists during week navigation');assert(nodes(tree).some(n=>n.props?.children==='Other weekly chore'));
+action(tree,'Show just my assignments').props.onPress();tree=render();assert(!nodes(tree).some(n=>n.props?.accessibilityLabel==='Sumi, 1 chores'));
+action(tree,'Liana, you, 1 chores').props.onPress();tree=render();assert(nodes(tree).some(n=>n.props?.children==='My weekly chore'));
+action(tree,'Back to starting assignments').props.onPress();tree=render();assert(nodes(tree).some(n=>n.props?.children==='My chore'));
+console.log('Preview cards open only yours by default, support independent toggles, retain state between weeks and filter without changing assignments.');

@@ -53,10 +53,10 @@ export function ChoreChartPreviewSheet({ visible, payload, members, chores, now,
           {approvalSuccess ? <ChoreChartApprovalSuccess onComplete={onSuccessComplete} /> : <>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>Chore chart preview</Text>
           <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: actionHeight + 24 }]} showsVerticalScrollIndicator>
-            <ChartApprovalStatus chartId={chartId} members={members} approvals={approvals} currentUserId={currentUserId} />
+            <ChartApprovalStatus compact chartId={chartId} members={members} approvals={approvals} currentUserId={currentUserId} />
             <Text style={[styles.meta, { color: colors.mutedForeground }]}>{notice}</Text>
             {payload && <WhyThisSplit payload={payload} members={members} chores={chores} now={now} householdId={householdId} timezone={timezone} dayPreferences={dayPreferences} onReviewPreferences={onReviewPreferences} />}
-            {payload && <ChoreChartPreview embedded payload={payload} members={members} chores={chores} now={now} householdId={householdId} timezone={timezone} dayPreferences={dayPreferences} />}
+            {payload && <ChoreChartPreview currentUserId={currentUserId} embedded payload={payload} members={members} chores={chores} now={now} householdId={householdId} timezone={timezone} dayPreferences={dayPreferences} />}
           </ScrollView>
           <GlassActionBar onLayout={({ nativeEvent }) => setActionHeight(nativeEvent.layout.height)} style={[styles.actionBar, { bottom: Math.max(insets.bottom, 16), left: Math.max(insets.left, 20), right: Math.max(insets.right, 20) }]} >
           {error && <Text accessibilityRole="alert" style={[styles.meta, { color: colors.destructive }]}>{error}</Text>}
