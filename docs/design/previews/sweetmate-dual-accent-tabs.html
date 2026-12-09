@@ -1,0 +1,116 @@
+<div id="sm-dual-preview">
+<style>
+#sm-dual-preview {--du-light:#F8D9E7;--du-dark:#B51C61;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;}
+#sm-dual-preview .du-options {display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
+#sm-dual-preview .du-options button {border:1px solid light-dark(#c8c8cb,#555);background:transparent;color:light-dark(#222,#eee);border-radius:22px;padding:10px 15px;font:inherit;font-size:13px;display:flex;align-items:center;gap:9px;}
+#sm-dual-preview .du-options button[aria-pressed="true"] {background:var(--du-dark);color:#fff;border-color:var(--du-dark);}
+#sm-dual-preview .du-swatch {height:15px;width:15px;border-radius:50%;display:inline-block;}
+#sm-dual-preview .du-legend {text-align:center;font-size:12px;color:light-dark(#555,#bbb);margin-bottom:18px;}
+#sm-dual-preview .du-stage {padding:18px 8px;}
+#sm-dual-preview .du-phone {box-sizing:border-box;width:min(100%,384px);margin:auto;background:#090909;color:#f5f5f6;border-radius:30px;position:relative;overflow:visible;}
+#sm-dual-preview .du-status {padding:17px 22px 4px;display:flex;justify-content:space-between;font-size:12px;}
+#sm-dual-preview .du-toolbar {padding:12px 17px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+#sm-dual-preview .du-title {font-size:22px;font-weight:500;margin:0;}
+#sm-dual-preview .du-icon {background:transparent;border:0;color:#eee;min-width:44px;min-height:44px;border-radius:50%;display:grid;place-items:center;}
+#sm-dual-preview svg {width:19px;height:19px;flex-shrink:0;}
+#sm-dual-preview .du-body {padding:0 18px 18px;min-height:440px;}
+#sm-dual-preview .du-sub {font-size:12px;color:#aaa;margin:2px 0 18px;}
+#sm-dual-preview .du-label {font-size:12px;color:#b7b7be;letter-spacing:.6px;margin:22px 0 10px;display:flex;justify-content:space-between;}
+#sm-dual-preview .du-filterbar {display:flex;gap:8px;flex-wrap:wrap;margin:14px 0;}
+#sm-dual-preview .du-filter {background:#242427;color:#d7d7db;padding:10px 15px;border-radius:22px;font-size:12px;}
+#sm-dual-preview .du-filter.selected {background:var(--du-dark);color:#fff;}
+#sm-dual-preview .du-row {display:flex;align-items:center;gap:10px;box-sizing:border-box;padding:12px 10px;border-radius:18px;background:var(--du-light);color:#211e21;margin-top:10px;min-height:72px;}
+#sm-dual-preview .du-row.done {background:#1d1d21;color:#aaa;}
+#sm-dual-preview .du-row.done .du-name {text-decoration:line-through;}
+#sm-dual-preview .du-name {font-size:14px;font-weight:500;}
+#sm-dual-preview .du-meta {font-size:12px;color:#51464c;margin-top:5px;}
+#sm-dual-preview .done .du-meta {color:#a4a4ab;}
+#sm-dual-preview .du-copy {flex:1;min-width:0;}
+#sm-dual-preview .du-check {flex-shrink:0;width:44px;height:44px;border:0;background:transparent;color:var(--du-dark);border-radius:50%;display:grid;place-items:center;}
+#sm-dual-preview .du-ring {height:24px;width:24px;border:1.7px solid currentColor;border-radius:50%;display:grid;place-items:center;box-sizing:border-box;}
+#sm-dual-preview .done .du-check {color:#fff;}
+#sm-dual-preview .done .du-ring {background:var(--du-dark);border-color:var(--du-dark);}
+#sm-dual-preview .du-ring svg {height:13px;width:13px;}
+#sm-dual-preview .du-row-icon {height:38px;width:38px;flex-shrink:0;border-radius:13px;color:var(--du-dark);display:grid;place-items:center;}
+#sm-dual-preview .du-button {border:0;background:var(--du-dark);color:#fff;border-radius:15px;padding:12px 16px;font:inherit;font-size:13px;min-height:44px;}
+#sm-dual-preview .du-smallbutton {border:0;background:var(--du-dark);color:#fff;border-radius:12px;padding:9px 12px;font:inherit;font-size:12px;min-height:44px;}
+#sm-dual-preview .du-add {display:flex;justify-content:flex-end;margin-top:20px;}
+#sm-dual-preview .du-add button {height:46px;width:46px;padding:0;display:grid;place-items:center;border-radius:50%;}
+#sm-dual-preview .du-nav {display:flex;justify-content:space-around;gap:2px;padding:10px 6px 17px;border-top:1px solid #252529;}
+#sm-dual-preview .du-nav button {border:0;background:transparent;color:#aaa;padding:5px 2px;font:inherit;font-size:10px;min-height:54px;min-width:48px;display:flex;flex-direction:column;align-items:center;gap:5px;border-radius:12px;}
+#sm-dual-preview .du-nav button[aria-current="page"] {background:var(--du-light);color:var(--du-dark);}
+#sm-dual-preview .du-hero {background:var(--du-light);color:#211e21;border-radius:20px;padding:18px;margin:16px 0;}
+#sm-dual-preview .du-hero .du-meta {margin-top:7px;}
+#sm-dual-preview .du-total {font-size:32px;font-weight:500;font-variant-numeric:tabular-nums;margin:8px 0;}
+#sm-dual-preview .du-grouphead {display:flex;align-items:center;gap:12px;margin:10px 0 18px;}
+#sm-dual-preview .du-grouphead svg {width:54px;height:54px;color:#eee;}
+#sm-dual-preview .du-neutral {background:#1a1a1e;border-radius:18px;padding:0 14px;margin:12px 0;}
+#sm-dual-preview .du-setting {display:flex;align-items:center;gap:11px;padding:13px 0;min-height:44px;}
+#sm-dual-preview .du-setting + .du-setting {border-top:1px solid #323237;}
+#sm-dual-preview .du-setting .du-row-icon {background:var(--du-light);}
+#sm-dual-preview .du-setting .du-meta {color:#b1b1b8;}
+#sm-dual-preview .du-arrow {color:#aaa;}
+#sm-dual-preview .du-switch {height:30px;width:49px;border:0;border-radius:20px;background:#4b4b53;padding:3px;display:flex;align-items:center;flex-shrink:0;}
+#sm-dual-preview .du-switch[aria-checked="true"] {background:var(--du-dark);justify-content:flex-end;}
+#sm-dual-preview .du-switch span {height:24px;width:24px;border-radius:50%;background:#fff;}
+#sm-dual-preview .du-danger {color:#ff7d8b;background:transparent;border:0;padding:13px 0;font:inherit;font-size:13px;}
+#sm-dual-preview .du-warning {display:inline-block;background:#ffe9b5;color:#704b00;padding:5px 8px;border-radius:8px;font-size:11px;margin-top:6px;}
+#sm-dual-preview .du-piece {position:absolute;pointer-events:none;z-index:9;}
+#sm-dual-preview .du-footer-note {margin:16px 0 0;font-size:12px;color:#aaa;}
+</style>
+<div class="du-options" role="group" aria-label="Dual accent palettes">
+<button type="button" data-palette="pink" aria-pressed="true" class="cursor-interaction"><span class="du-swatch" style="background:#F8D9E7"></span><span class="du-swatch" style="background:#B51C61"></span>Pink</button>
+<button type="button" data-palette="navy" aria-pressed="false" class="cursor-interaction"><span class="du-swatch" style="background:#DCE7F3"></span><span class="du-swatch" style="background:#17304F"></span>Navy</button>
+<button type="button" data-palette="brown" aria-pressed="false" class="cursor-interaction"><span class="du-swatch" style="background:#EBDDCD"></span><span class="du-swatch" style="background:#593B2B"></span>Brown</button>
+</div>
+<div class="du-legend" aria-live="polite">Light rows · Dark controls</div>
+<div class="du-stage viz-dotted-background">
+<div class="du-phone" aria-label="SweetMate dual accent screen preview">
+<div class="du-status"><span>9:41</span><span>● ▰</span></div>
+<div class="du-toolbar"><h2 class="du-title">My Sweet</h2><button class="du-icon cursor-interaction" type="button" aria-label="Open Settings"><i data-lucide="settings" aria-hidden="true"></i></button></div>
+<div class="du-body"></div>
+<nav class="du-nav" aria-label="SweetMate tabs"></nav>
+</div>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('sm-dual-preview'),phone=root.querySelector('.du-phone'),body=root.querySelector('.du-body'),title=root.querySelector('.du-title'),settings=root.querySelector('.du-toolbar button');
+const palettes={pink:{light:'#F8D9E7',dark:'#B51C61'},navy:{light:'#DCE7F3',dark:'#17304F'},brown:{light:'#EBDDCD',dark:'#593B2B'}};
+const tabs=[['home','house','My Sweet'],['group','users','Group'],['expenses','wallet','Expenses'],['shopping','shopping-bag','Shopping'],['borrow','repeat-2','Borrow']];
+let palette='pink',page='home',notifications=true,borrowing=false;
+const completed={},paid={};
+const saved=window.openai?.widgetState?.privateContent;
+function restore(s){if(palettes[s?.palette])palette=s.palette;if(['home','group','expenses','shopping','borrow','settings'].includes(s?.page))page=s.page;if(s?.completed&&typeof s.completed==='object')Object.assign(completed,s.completed);if(typeof s?.borrowing==='boolean')borrowing=s.borrowing;if(typeof s?.notifications==='boolean')notifications=s.notifications;}
+restore(saved);
+const icon=name=>'<i data-lucide="'+name+'" aria-hidden="true"></i>';
+function persist(){window.openai?.setWidgetState({modelContent:{palette,page},privateContent:{palette,page,completed,borrowing,notifications}}).catch(()=>{});}
+function burst(x,y){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const f=n=>n-Math.floor(n),accent=palettes[palette].dark;
+for(let i=0;i<48;i++){const dx=(f(i*.618034)*2-1)*(100+i%5*14),rise=45+f((i+1)*.754878)*115,fall=100+f((i+1)*.438579)*130,spin=(i%2?-1:1)*(190+f(i*.56984)*450),shape=Math.floor(i/2)%4,size=4+i%3;const p=document.createElement('span');p.className='du-piece';p.setAttribute('aria-hidden','true');Object.assign(p.style,{left:(x-size/2)+'px',top:(y-size/2)+'px',width:size+'px',height:(shape===1?size*1.8:size)+'px',background:i%2===0?'#fff':accent,borderRadius:shape===2?'50%':'0'});if(shape===3)p.style.clipPath='polygon(50% 0,100% 100%,0 100%)';phone.appendChild(p);
+const pts=[[0,0,0,.5,0],[.025,dx*.115,-rise*.156,.6,1],[.12,dx*.55,-rise*.75,1,1],[.3,dx*.82,-rise,.35,1],[.5,dx*.94,-rise*.65,.8,1],[.72,dx*1.016,fall*.1,.4,1],[1,dx*1.08,fall,.7,0]];const a=p.animate(pts.map(([t,px,py,s,o])=>({offset:t,transform:`translate(${px}px,${py}px) rotate(${spin*t}deg) scaleX(${s})`,opacity:o})),{duration:1650,easing:'linear',fill:'forwards'});a.onfinish=()=>p.remove();}}
+function heading(text,count=''){const h=document.createElement('div');h.className='du-label';h.innerHTML='<span>'+text+'</span><span>'+count+'</span>';body.appendChild(h);}
+function taskList(items){items.slice().sort((a,b)=>Number(Boolean(completed[a.id]))-Number(Boolean(completed[b.id]))).forEach(item=>{
+ const done=Boolean(completed[item.id]),row=document.createElement('div');row.className='du-row'+(done?' done':'');row.innerHTML='<button type="button" class="du-check cursor-interaction" role="checkbox" aria-checked="'+done+'" aria-label="'+(done?'Mark incomplete: ':'Complete: ')+item.title+'"><span class="du-ring">'+(done?icon('check'):'')+'</span></button><div class="du-copy"><div class="du-name">'+item.title+'</div><div class="du-meta">'+(done?'Completed':item.meta)+'</div></div>';
+ row.querySelector('button').addEventListener('click',e=>{const r=e.currentTarget.querySelector('.du-ring').getBoundingClientRect(),h=phone.getBoundingClientRect();completed[item.id]=!done;render();if(!done)burst(r.left+r.width/2-h.left,r.top+r.height/2-h.top);persist();});body.appendChild(row);
+});}
+function filters(a,b){const d=document.createElement('div');d.className='du-filterbar';d.innerHTML='<span class="du-filter selected">'+a+'</span><span class="du-filter">'+b+'</span>';body.appendChild(d);}
+function summary(main,sub,amount){const h=document.createElement('div');h.className='du-hero';h.innerHTML='<div class="du-name">'+main+'</div>'+(amount?'<div class="du-total">'+amount+'</div>':'')+'<div class="du-meta">'+sub+'</div>';body.appendChild(h);}
+function addButton(label){const d=document.createElement('div');d.className='du-add';d.innerHTML='<button type="button" class="du-button cursor-interaction" aria-label="'+label+'">'+icon('plus')+'</button>';d.querySelector('button').addEventListener('click',()=>{d.querySelector('button').innerHTML=icon('check');if(globalThis.lucide)lucide.createIcons();});body.appendChild(d);}
+function detailRow(id,name,meta,amount,action){const r=document.createElement('div');r.className='du-row'+(paid[id]?' done':'');r.innerHTML='<span class="du-row-icon">'+icon(page==='borrow'?'package':'receipt')+'</span><div class="du-copy"><div class="du-name">'+name+'</div><div class="du-meta">'+(paid[id]?(page==='borrow'?'Returned':'Settled'):meta)+'</div>'+(amount?'<div class="du-name" style="margin-top:8px">'+amount+'</div>':'')+'</div><button type="button" class="du-smallbutton cursor-interaction">'+(paid[id]?'Undo':action)+'</button>';r.querySelector('button').addEventListener('click',()=>{paid[id]=!paid[id];render();});body.appendChild(r);}
+function setting(iconName,name,meta,kind){const row=document.createElement('div');row.className='du-setting';row.innerHTML='<span class="du-row-icon">'+icon(iconName)+'</span><div class="du-copy"><div class="du-name">'+name+'</div>'+(meta?'<div class="du-meta">'+meta+'</div>':'')+'</div>'+(kind?'<button type="button" role="switch" aria-label="'+name+'" aria-checked="'+(kind==='borrowing'?borrowing:notifications)+'" class="du-switch cursor-interaction"><span></span></button>':'<span class="du-arrow">'+icon('chevron-right')+'</span>');if(kind)row.querySelector('button').addEventListener('click',()=>{if(kind==='borrowing')borrowing=!borrowing;else notifications=!notifications;render();persist();});return row;}
+function render(){
+const p=palettes[palette];root.style.setProperty('--du-light',p.light);root.style.setProperty('--du-dark',p.dark);root.querySelectorAll('[data-palette]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.palette===palette)));root.querySelector('.du-legend').textContent='Light '+p.light+' · Dark '+p.dark;
+title.textContent=page==='settings'?'Settings':tabs.find(t=>t[0]===page)[2];settings.setAttribute('aria-label',page==='settings'?'Back to My Sweet':'Open Settings');settings.innerHTML=icon(page==='settings'?'x':'settings');body.innerHTML='';
+if(page==='home'){body.innerHTML='<div class="du-sub">Tuesday, December 8</div>';filters('Today','Completed');heading('MY DAY');taskList([{id:'h1',title:'Quick clean',meta:'Daily · Before 6 PM'},{id:'h2',title:'Google Calendar task',meta:'Anytime · Private'},{id:'h3',title:'Water the plants',meta:'Personal · 5 PM'}]);addButton('Add task');}
+if(page==='group'){body.innerHTML='<div class="du-grouphead">'+icon('house')+'<div><div class="du-name">The Sweet House</div><div class="du-sub" style="margin:6px 0 0">This week · 3 sweetmates</div></div></div>';filters('Chores','Past chores');heading('LIANA','2 tasks');taskList([{id:'g1',title:'Clean the kitchen',meta:'Today · 10 points'},{id:'g2',title:'Take out recycling',meta:'Today · 5 points'}]);heading('ALEX','1 task');taskList([{id:'g3',title:'Vacuum shared spaces',meta:'Tomorrow · 10 points'}]);}
+if(page==='expenses'){summary('Your household balance','Sample balances · The Sweet House','$24.00');filters('Outstanding','History');heading('SHARED EXPENSES');detailRow('e1','Groceries','You owe Alex','$18.00','Record paid');detailRow('e2','Cleaning supplies','You owe Sam','$6.00','Record paid');addButton('Add expense');}
+if(page==='shopping'){body.innerHTML='<div class="du-sub">Shared with The Sweet House</div>';filters('Shared groceries','My list');heading('TO BUY');taskList([{id:'s1',title:'Oat milk',meta:'2 cartons · Added by Alex'},{id:'s2',title:'Dish soap',meta:'1 bottle · Added by you'},{id:'s3',title:'Bananas',meta:'6 · Added by Sam'}]);addButton('Add shopping item');}
+if(page==='borrow'){body.innerHTML='<div class="du-sub">Keep track of what comes back</div>';filters('Borrowed','Returned');heading('OUTSTANDING');const items=[['b1','Portable charger','From Alex · Return Friday'],['b2','Blue sweater','From Sam · Return Sunday']];items.sort((a,b)=>Number(Boolean(paid[a[0]]))-Number(Boolean(paid[b[0]]))).forEach(a=>detailRow(a[0],a[1],a[2],'','Returned'));const note=document.createElement('div');note.className='du-footer-note';note.textContent='Automatic reminders: '+(borrowing?'On':'Off');body.appendChild(note);addButton('Add borrowed item');}
+if(page==='settings'){summary('Liana W','The Sweet House');heading('PREFERENCES');let group=document.createElement('div');group.className='du-neutral';group.appendChild(setting('palette','Display preferences',palette==='pink'?'Pink · Light + dark accents':palette==='navy'?'Navy · Light + dark accents':'Brown · Light + dark accents'));group.appendChild(setting('calendar-days','Google Calendar','Connected · Private imports'));body.appendChild(group);heading('NOTIFICATIONS');group=document.createElement('div');group.className='du-neutral';group.appendChild(setting('bell','Household notifications','Nudges from sweetmates','notifications'));group.appendChild(setting('repeat-2','Borrowing reminders','Optional weekly reminders','borrowing'));body.appendChild(group);heading('ACCOUNT');group=document.createElement('div');group.className='du-neutral';group.appendChild(setting('shield-check','Privacy & diagnostics','Manage optional sharing'));body.appendChild(group);const del=document.createElement('button');del.type='button';del.className='du-danger cursor-interaction';del.textContent='Delete account';del.addEventListener('click',()=>{del.textContent='Preview only · no account changes';});body.appendChild(del);}
+root.querySelectorAll('.du-nav button').forEach(b=>{if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(globalThis.lucide)lucide.createIcons();
+}
+tabs.forEach(([id,ico,label])=>{const b=document.createElement('button');b.type='button';b.className='cursor-interaction';b.dataset.page=id;b.innerHTML=icon(ico)+'<span>'+label+'</span>';b.addEventListener('click',()=>{page=id;render();persist();});root.querySelector('.du-nav').appendChild(b);});
+settings.addEventListener('click',()=>{page=page==='settings'?'home':'settings';render();persist();});root.querySelectorAll('[data-palette]').forEach(b=>b.addEventListener('click',()=>{palette=b.dataset.palette;render();persist();}));
+render();window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals?.widgetState?.privateContent){restore(e.detail.globals.widgetState.privateContent);render();}});
+})();
+</script>
+</div>

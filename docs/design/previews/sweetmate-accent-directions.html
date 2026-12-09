@@ -1,0 +1,84 @@
+<div id="sweetmate-directions">
+<style>
+#sweetmate-directions {--sm-accent:#E52B83;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;}
+#sweetmate-directions .sm-palette {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 0 16px;color:light-dark(#202020,#eee);}
+#sweetmate-directions .sm-palette button {font:inherit;font-size:13px;border:1px solid light-dark(#ccc,#555);color:inherit;background:transparent;border-radius:20px;padding:10px 16px;}
+#sweetmate-directions .sm-palette button[aria-pressed="true"] {background:color-mix(in srgb,var(--sm-accent) 80%,#000);color:#fff;border-color:var(--sm-accent);}
+#sweetmate-directions .sm-stage {min-height:650px;padding:16px 8px 60px;box-sizing:border-box;}
+#sweetmate-directions .sm-phone {width:min(100%,370px);box-sizing:border-box;margin:auto;position:relative;background:#080808;color:#f7f7f7;border-radius:28px;overflow:visible;--sm-fill:color-mix(in srgb,var(--sm-accent) 80%,#000);}
+#sweetmate-directions .sm-status {padding:16px 22px 8px;display:flex;justify-content:space-between;font-size:12px;}
+#sweetmate-directions .sm-head {padding:16px 20px 20px;border-radius:28px 28px 0 0;}
+#sweetmate-directions .sm-welcome {display:flex;align-items:center;justify-content:space-between;font-size:19px;font-weight:500;gap:12px;}
+#sweetmate-directions .sm-welcome .sm-icons {display:flex;gap:12px;}
+#sweetmate-directions svg {width:18px;height:18px;flex-shrink:0;}
+#sweetmate-directions .sm-month {margin-top:22px;font-size:12px;color:#c2c2c7;}
+#sweetmate-directions .sm-week {display:grid;grid-template-columns:repeat(7,1fr);margin-top:14px;gap:4px;}
+#sweetmate-directions .sm-date {font-size:12px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;color:#aaa;}
+#sweetmate-directions .sm-date b {font-weight:400;color:#eee;border-radius:18px;width:30px;height:30px;display:grid;place-items:center;}
+#sweetmate-directions .sm-date.today b {background:var(--sm-fill);color:#fff;}
+#sweetmate-directions .sm-content {padding:0 18px;}
+#sweetmate-directions .sm-section {font-size:12px;letter-spacing:1px;margin:18px 0 14px;color:#b6b6bd;}
+#sweetmate-directions .sm-filters {display:flex;gap:8px;margin-top:4px;}
+#sweetmate-directions .sm-filter {font-size:12px;border:0;border-radius:20px;padding:10px 14px;background:#202023;color:#ddd;}
+#sweetmate-directions .sm-filter.selected {background:var(--sm-fill);color:#fff;}
+#sweetmate-directions .sm-row {border:1px solid #29292c;border-radius:17px;padding:10px 10px;display:flex;align-items:center;gap:10px;min-height:66px;box-sizing:border-box;margin-top:10px;}
+#sweetmate-directions .sm-check {display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;border:0;background:transparent;color:#999;border-radius:50%;}
+#sweetmate-directions .sm-ring {display:grid;place-items:center;width:23px;height:23px;border:1.7px solid currentColor;border-radius:50%;box-sizing:border-box;}
+#sweetmate-directions .sm-ring svg {width:13px;height:13px;}
+#sweetmate-directions .sm-check[aria-checked="true"] {color:#fff;}
+#sweetmate-directions .sm-check[aria-checked="true"] .sm-ring {background:var(--sm-fill);border-color:var(--sm-accent);}
+#sweetmate-directions .sm-task {font-size:14px;font-weight:500;}
+#sweetmate-directions .sm-meta {font-size:12px;color:#aaa;margin-top:5px;}
+#sweetmate-directions .sm-row[data-done="true"] .sm-task {text-decoration:line-through;color:#aaa;}
+#sweetmate-directions .sm-add {display:flex;justify-content:flex-end;margin-top:16px;}
+#sweetmate-directions .sm-add button {width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:0;background:var(--sm-fill);color:#fff;}
+#sweetmate-directions .sm-tabs {display:flex;justify-content:space-around;gap:6px;padding:20px 12px 18px;border-bottom-left-radius:28px;border-bottom-right-radius:28px;}
+#sweetmate-directions .sm-tab {display:flex;flex-direction:column;align-items:center;gap:7px;color:#999;font-size:10px;}
+#sweetmate-directions .sm-tab.active {color:#fff;}
+#sweetmate-directions .sm-count {font-size:12px;color:#aaa;float:right;letter-spacing:0;}
+#sweetmate-directions .sm-piece {position:absolute;pointer-events:none;z-index:9;}
+#sweetmate-directions [data-variant="Colored task rows"] .sm-row {background:color-mix(in srgb,var(--sm-accent) 24%,#080808);border-color:transparent;}
+#sweetmate-directions [data-variant="Colored task rows"] .sm-row[data-done="true"] {background:#151518;}
+#sweetmate-directions [data-variant="Colored task rows"] .sm-filter.selected {background:#eee;color:#111;}
+#sweetmate-directions [data-variant="Bold header"] .sm-head {background:var(--sm-fill);}
+#sweetmate-directions [data-variant="Bold header"] .sm-month,#sweetmate-directions [data-variant="Bold header"] .sm-date {color:#eee;}
+#sweetmate-directions [data-variant="Bold header"] .sm-date.today b {background:#fff;color:#111;}
+#sweetmate-directions [data-variant="Bold header"] .sm-filter.selected {background:#eee;color:#111;}
+@media(prefers-reduced-motion:reduce){#sweetmate-directions .sm-piece {display:none;}}
+</style>
+<div class="sm-palette" role="group" aria-label="Proposed accent palette">
+<button type="button" class="cursor-interaction" data-accent="#E52B83" aria-pressed="true">Hot pink</button>
+<button type="button" class="cursor-interaction" data-accent="#17304F" aria-pressed="false">Dark navy</button>
+<button type="button" class="cursor-interaction" data-accent="#593B2B" aria-pressed="false">Dark brown</button>
+</div>
+<div class="viz-carousel viz-dotted-background" aria-label="SweetMate color placement options">
+<section class="sm-stage" data-variant="Focused accents" aria-label="Focused accents"><div class="sm-phone"></div></section>
+<section class="sm-stage" data-variant="Colored task rows" aria-label="Colored task rows" hidden><div class="sm-phone"></div></section>
+<section class="sm-stage" data-variant="Bold header" aria-label="Bold header" hidden><div class="sm-phone"></div></section>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('sweetmate-directions');
+let accent='#E52B83';const choices=['#E52B83','#17304F','#593B2B'];
+const saved=window.openai?.widgetState?.privateContent;if(choices.includes(saved?.accent))accent=saved.accent;
+const titles=['Quick clean','Google Calendar task','Water the plants'];
+const states=[[false,false,false],[false,false,false],[false,false,false]];
+if(Array.isArray(saved?.states)&&saved.states.length===3)saved.states.forEach((s,i)=>{if(Array.isArray(s)&&s.length===3)states[i]=s.map(Boolean);});
+function icons(){if(globalThis.lucide)lucide.createIcons();}
+function persist(){window.openai?.setWidgetState({modelContent:{accent},privateContent:{accent,states}}).catch(()=>{});}
+function paint(){root.style.setProperty('--sm-accent',accent);root.querySelectorAll('[data-accent]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.accent===accent)));root.querySelectorAll('.sm-phone').forEach((phone,j)=>{phone.querySelectorAll('.sm-row').forEach((row,i)=>{row.dataset.done=String(states[j][i]);const b=row.querySelector('button');b.setAttribute('aria-checked',String(states[j][i]));b.setAttribute('aria-label',(states[j][i]?'Mark incomplete: ':'Complete: ')+titles[i]);row.querySelector('.sm-ring').innerHTML=states[j][i]?'<i data-lucide="check" aria-hidden="true"></i>':'';});phone.querySelector('.sm-count').textContent=states[j].filter(Boolean).length+'/3';});icons();}
+function burst(button,phone){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const r=button.querySelector('.sm-ring').getBoundingClientRect(),h=phone.getBoundingClientRect();const x=r.left+r.width/2-h.left,y=r.top+r.height/2-h.top,f=n=>n-Math.floor(n);
+for(let i=0;i<48;i++){const dx=(f(i*.618034)*2-1)*(100+i%5*14),rise=45+f((i+1)*.754878)*115,fall=100+f((i+1)*.438579)*130,spin=(i%2?-1:1)*(190+f(i*.56984)*450),shape=Math.floor(i/2)%4,size=4+i%3;const p=document.createElement('span');p.className='sm-piece';p.setAttribute('aria-hidden','true');Object.assign(p.style,{left:(x-size/2)+'px',top:(y-size/2)+'px',width:size+'px',height:(shape===1?size*1.8:size)+'px',background:i%2===0?'#fff':accent,borderRadius:shape===2?'50%':'0'});if(shape===3)p.style.clipPath='polygon(50% 0,100% 100%,0 100%)';phone.appendChild(p);
+const pts=[[0,0,0,.5,0],[.025,dx*.115,-rise*.156,.6,1],[.12,dx*.55,-rise*.75,1,1],[.3,dx*.82,-rise,.35,1],[.5,dx*.94,-rise*.65,.8,1],[.72,dx*1.016,fall*.1,.4,1],[1,dx*1.08,fall,.7,0]];const a=p.animate(pts.map(([t,px,py,s,o])=>({offset:t,transform:`translate(${px}px,${py}px) rotate(${spin*t}deg) scaleX(${s})`,opacity:o})),{duration:1650,easing:'linear',fill:'forwards'});a.onfinish=()=>p.remove();}}
+root.querySelectorAll('.sm-phone').forEach((phone,j)=>{
+phone.innerHTML='<div class="sm-status"><span>9:41</span><span>● ▰</span></div><div class="sm-head"><div class="sm-welcome"><span>Welcome home, Liana</span><span class="sm-icons"><i data-lucide="house" aria-hidden="true"></i><i data-lucide="settings" aria-hidden="true"></i></span></div><div class="sm-month">December 2026</div><div class="sm-week"></div></div><div class="sm-content"><div class="sm-filters"><span class="sm-filter selected">Today</span><span class="sm-filter">Completed</span></div><div class="sm-section">MY DAY <span class="sm-count" aria-live="polite">0/3</span></div><div class="sm-rows"></div><div class="sm-add"><button type="button" aria-label="Add sample task" class="cursor-interaction"><i data-lucide="plus" aria-hidden="true"></i></button></div></div><div class="sm-tabs"></div>';
+['S','M','T','W','T','F','S'].forEach((d,i)=>{const day=document.createElement('div');day.className='sm-date'+(i===2?' today':'');day.innerHTML='<span>'+d+'</span><b>'+(6+i)+'</b>';phone.querySelector('.sm-week').appendChild(day);});
+titles.forEach((title,i)=>{const row=document.createElement('div');row.className='sm-row';row.innerHTML='<button type="button" role="checkbox" class="sm-check cursor-interaction"><span class="sm-ring"></span></button><div><div class="sm-task"></div><div class="sm-meta">Today · '+(i===1?'Anytime':'Daily')+'</div></div>';row.querySelector('.sm-task').textContent=title;row.querySelector('button').addEventListener('click',e=>{states[j][i]=!states[j][i];paint();if(states[j][i])burst(e.currentTarget,phone);persist();});phone.querySelector('.sm-rows').appendChild(row);});
+[['house','My Sweet'],['users','Group'],['wallet','Expenses'],['shopping-bag','Shopping'],['repeat-2','Borrow']].forEach(([icon,label],i)=>{const tab=document.createElement('span');tab.className='sm-tab'+(i===0?' active':'');tab.innerHTML='<i data-lucide="'+icon+'" aria-hidden="true"></i><span>'+label+'</span>';phone.querySelector('.sm-tabs').appendChild(tab);});
+phone.querySelector('.sm-add button').addEventListener('click',()=>{const i=states[j].findIndex(v=>!v);if(i<0){states[j]=[false,false,false];paint();}else{const button=phone.querySelectorAll('.sm-check')[i];button.click();}persist();});
+});
+root.querySelectorAll('[data-accent]').forEach(b=>b.addEventListener('click',()=>{accent=b.dataset.accent;paint();persist();}));
+paint();window.addEventListener('openai:set_globals',e=>{const s=e.detail?.globals?.widgetState?.privateContent;if(choices.includes(s?.accent)){accent=s.accent;paint();}});
+})();
+</script>
+</div>
