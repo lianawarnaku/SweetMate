@@ -523,7 +523,6 @@ export default function ShoppingScreen() {
           <EmptyState
             icon="shopping-cart"
             title="No lists yet"
-            subtitle="Tap + to create your first shopping list"
           />
         </View>
       ) : (
