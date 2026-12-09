@@ -74,6 +74,7 @@ export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean 
           );
         })}
       </View>
+      {!embedded && (
       <View style={[styles.preferenceRow, { borderTopColor: colors.border }]}>
         <Text style={[styles.preferenceLabel, { color: colors.foreground }]}>
           Show Roommate Activity
@@ -84,6 +85,7 @@ export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean 
           onValueChange={setRoommateActivityEnabled}
         />
       </View>
+      )}
       {LEADERBOARD_ENABLED && (
         <View style={[styles.preferenceRow, { borderTopColor: colors.border }]}>
           <Text style={[styles.preferenceLabel, { color: colors.foreground }]}>
@@ -96,6 +98,7 @@ export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean 
           />
         </View>
       )}
+      {!embedded && (
       <View style={[styles.preferenceRow, { borderTopColor: colors.border }]}>
         <Text style={[styles.preferenceLabel, { color: colors.foreground }]}>
           Show House Monitor
@@ -106,6 +109,7 @@ export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean 
           onValueChange={setPlantEnabled}
         />
       </View>
+      )}
       {availableAppTabs(pointsEnabled).filter((tab) => hiddenTabs.includes(tab.id)).map((tab) => (
         <SmoothPressable
           key={tab.id}
