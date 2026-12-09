@@ -13,7 +13,7 @@ import { MyDayRow, myDayRowStyles } from "@/components/MyDayRow";
 import { CompletionMotion, CompletionText } from "@/components/CompletionMotion";
 import { useCompletionFeedback } from "@/hooks/useCompletionFeedback";
 import { success as hapticSuccess, error as hapticError, tapLight } from "@/lib/haptics";
-import { GlassCheckCircle } from "@/components/GlassCheckCircle";
+import { GlassCheckCircle, type CheckboxConfettiHandle } from "@/components/GlassCheckCircle";
 import { useTheme } from "@/constants/colors";
 import { useAccessibilityPreferences } from "@/hooks/useAccessibilityPreferences";
 import { KEYBOARD_BEHAVIOR } from "@/lib/keyboard";
@@ -29,6 +29,7 @@ function ScheduleCheck({ item, now, pending, disabled, onPress, style }: {
   onPress: () => void; style?: StyleProp<ViewStyle>;
 }) {
   const colors = useTheme();
+  const burstRef = useRef<CheckboxConfettiHandle>(null);
   const progress = scheduleItemCompletionProgress(item, now);
   const timed = Boolean(scheduleItemTimes(item).start && scheduleItemTimes(item).end);
   const center = SCHEDULE_CHECK_SIZE / 2;
@@ -38,9 +39,9 @@ function ScheduleCheck({ item, now, pending, disabled, onPress, style }: {
     accessibilityLabel={`${item.app_completed_at ? "Mark incomplete" : "Complete"} in SweetMate: ${item.title}`}
     accessibilityHint={item.app_completed_at ? "Completed in SweetMate." : timed ? `Time block ${Math.round(progress * 100)} percent elapsed. Completion is tracked in SweetMate.` : "Completion is tracked in SweetMate."}
     aria-checked={Boolean(item.app_completed_at)} aria-busy={pending} accessibilityState={{ checked: Boolean(item.app_completed_at), busy: pending, disabled }}
-    disabled={disabled} onPress={onPress} activeOpacity={0.75} hitSlop={4} style={[styles.check, style]}>
+    disabled={disabled} onPress={() => { if (!item.app_completed_at) burstRef.current?.celebrate(); onPress(); }} activeOpacity={0.75} hitSlop={4} style={[styles.check, style]}>
     <View pointerEvents="none" style={styles.ring}>
-      <GlassCheckCircle size={SCHEDULE_CHECK_SIZE} state={item.app_completed_at ? "checked" : "idle"} />
+      <GlassCheckCircle burstRef={burstRef} size={SCHEDULE_CHECK_SIZE} state={item.app_completed_at ? "checked" : "idle"} />
       <Svg width={SCHEDULE_CHECK_SIZE} height={SCHEDULE_CHECK_SIZE} style={StyleSheet.absoluteFill}>
         {progress > 0 && <Circle cx={center} cy={center} r={radius} fill="none" stroke={colors.primary} strokeWidth={SCHEDULE_CHECK_STROKE} strokeLinecap="round"
           strokeDasharray={`${circumference} ${circumference}`} strokeDashoffset={circumference * (1 - progress)} rotation={-90} origin={`${center},${center}`} />}

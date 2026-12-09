@@ -33,3 +33,13 @@ setup/difficulty/assignment choices, and supporting navigation. Body copy and
 solid content backgrounds stay neutral; destructive/warning/success semantics
 remain separate. Brown selected ink is #BF987B for readable text on selected
 gray chips; filled brown actions remain #593B2B. Contrast tests cover those chips.
+
+Confetti demo correction (December 9): state-effect emission missed remounted
+checkboxes, and React Native Web's deferred measurement returned zero after
+completion detached the old row. Accepted completion taps now trigger a measured
+burst before the data update; web geometry is captured synchronously. Completed
+history/undo stay silent, reduced motion is respected, and native measurement
+keeps its existing path. Covered chores, schedule/personal items and Shopping.
+Verified real Group and My Sweet completions in the local six-person app: one
+burst, 48 particles, exactly 24 white and 24 selected pink. An unchecked
+“Confetti demo check” chore is available in Shay's local session for retesting.

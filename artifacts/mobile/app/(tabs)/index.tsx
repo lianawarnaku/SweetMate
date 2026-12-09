@@ -67,7 +67,7 @@ import { useFloatingActionMetrics } from "@/components/FloatingActionButton";
 import { HeaderActions } from "@/components/HeaderActions";
 import { MiniHouseMark } from "@/components/BrandMark";
 import { ManualChoreForm } from "@/components/ManualChoreForm";
-import { GlassCheckCircle } from "@/components/GlassCheckCircle";
+import { GlassCheckCircle, type CheckboxConfettiHandle } from "@/components/GlassCheckCircle";
 import { usePinchListView } from "@/components/PinchListView";
 import {
   type ChoreCategory,
@@ -339,7 +339,9 @@ function ChoreRow({
   );
   const timezone = useAppContextSelector((context) => context.householdTimezone);
   const overdue = isChoreOverdue(chore, new Date(), timezone);
+  const burstRef = useRef<CheckboxConfettiHandle>(null);
   const handleCheckPress = () => {
+    if (!chore.completed) burstRef.current?.celebrate();
     onSetCompleted(chore.id, !chore.completed);
   };
 
@@ -363,7 +365,7 @@ function ChoreRow({
         accessibilityLabel={`${chore.skippedAt ? "Skipped turn" : chore.completed ? "Mark incomplete" : "Mark complete"}: ${chore.title}`}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
-        <GlassCheckCircle state={chore.completed ? "checked" : overdue ? "overdue" : "idle"} />
+        <GlassCheckCircle burstRef={burstRef} state={chore.completed ? "checked" : overdue ? "overdue" : "idle"} />
       </TouchableOpacity>
 
       {pointsEnabled && (
@@ -1365,7 +1367,9 @@ export default function MyChoresScreen() {
                     { borderColor: colors.border, marginBottom: 12 },
                   ]}
                 >
-                  {displayedShoppingItems.map((item, idx) => (
+                  {displayedShoppingItems.map((item, idx) => {
+                    const burstRef = React.createRef<CheckboxConfettiHandle>();
+                    return (
                     <CompletionMotion
                       key={item.id}
                       completed={item.completed}
@@ -1388,6 +1392,7 @@ export default function MyChoresScreen() {
                           shoppingFeedback.cancelCompletion(item.id);
                           tapLight();
                         } else {
+                          burstRef.current?.celebrate();
                           shoppingFeedback.holdCompletion(item.id);
                           hapticSuccess();
                         }
@@ -1400,7 +1405,7 @@ export default function MyChoresScreen() {
                       accessibilityHint="Press and hold to undo a checked-off shopping item"
                       activeOpacity={0.7}
                     >
-                      <GlassCheckCircle size={20} state={item.completed ? "checked" : "idle"} />
+                      <GlassCheckCircle burstRef={burstRef} size={20} state={item.completed ? "checked" : "idle"} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <CompletionText
                           completed={item.completed}
@@ -1418,7 +1423,7 @@ export default function MyChoresScreen() {
                       </Text>
                     </TouchableOpacity>
                     </CompletionMotion>
-                  ))}
+                  ); })}
                 </Surface>
                 )}
             </> : null}

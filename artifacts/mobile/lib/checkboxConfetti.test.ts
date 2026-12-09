@@ -2,33 +2,47 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
-import { emitCheckboxConfetti, subscribeCheckboxConfetti } from './checkboxConfetti.ts';
+import { emitCheckboxConfetti, subscribeCheckboxConfetti, measureCheckboxCenter } from './checkboxConfetti.ts';
 const received: any[] = [];
 const stop = subscribeCheckboxConfetti(p => received.push(p));
 emitCheckboxConfetti({x:NaN,y:0}); assert.equal(received.length,0);
 emitCheckboxConfetti({x:1,y:2}); stop(); emitCheckboxConfetti({x:3,y:4}); assert.equal(received.length,1);
 const code=ts.transpileModule(readFileSync('components/GlassCheckCircle.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 function fixture(){
- const slots:any[]=[],effects:any[]=[],bursts:any[]=[];let cursor=0,reduced=false;
+ const slots:any[]=[],effects:any[]=[],bursts:any[]=[];let cursor=0,reduced=false;const burstRef:any={current:null};let delayed=false;const measurements:any[]=[];
  const ref=(value:any)=>slots[cursor++]??={current:value};
- const jsx=(type:any,props:any)=>{if(props.ref)props.ref.current={measureInWindow:(done:any)=>done(20,40,24,24)};return {type,props};};
- const modules:any={react:{useRef:ref,useEffect:(fn:any)=>effects.push(fn)},'react/jsx-runtime':{jsx,jsxs:jsx},
+ const jsx=(type:any,props:any)=>{if(props.ref)props.ref.current={measureInWindow:(done:any)=>{if(delayed)measurements.push(done);else done(20,40,24,24);}};return {type,props};};
+ const modules:any={react:{useImperativeHandle:(ref:any,create:any)=>{if(ref)ref.current=create();},useRef:ref,useEffect:(fn:any)=>effects.push(fn)},'react/jsx-runtime':{jsx,jsxs:jsx},
  'react-native':{View:'View',StyleSheet:{create:(x:any)=>x}},'@expo/vector-icons':{Feather:'Feather'},'expo-blur':{BlurView:'BlurView'},
  '@/constants/colors':{useTheme:()=>({primary:'#abc',success:'#def',foreground:'#fff',mutedForeground:'#888'})},
  '@/hooks/useAccessibilityPreferences':{useAccessibilityPreferences:()=>({reduceMotion:reduced})},
- '@/lib/checkboxConfetti':{emitCheckboxConfetti:(p:any)=>bursts.push(p)},
+ '@/lib/checkboxConfetti':{measureCheckboxCenter,emitCheckboxConfetti:(p:any)=>bursts.push(p)},
  'react-native-reanimated':{default:{View:'Animated.View'},cancelAnimation:()=>{},Easing:{out:(x:any)=>x,cubic:1},
  useSharedValue:(v:any)=>ref({value:v}).current,useAnimatedStyle:()=>({}),withTiming:()=>1,withSpring:()=>1,withSequence:()=>1}};
  const exports:any={};runInNewContext(code,{exports,require:(name:string)=>{assert(name in modules,name);return modules[name];}});
- return {bursts,reduce:()=>{reduced=true;},render:(state:string)=>{cursor=0;exports.GlassCheckCircle({state});while(effects.length)effects.shift()();}};
+ return {bursts,tap:()=>burstRef.current.celebrate(),defer:()=>{delayed=true;},flush:()=>{while(measurements.length)measurements.shift()(20,40,24,24);},reduce:()=>{reduced=true;},render:(state:string)=>{cursor=0;exports.GlassCheckCircle({state,burstRef});while(effects.length)effects.shift()();}};
 }
-const f=fixture();f.render('idle');assert.equal(f.bursts.length,0);f.render('checked');assert.equal(f.bursts.length,1);
+const f=fixture();f.render('idle');assert.equal(f.bursts.length,0);f.tap();f.render('checked');assert.equal(f.bursts.length,1);
 assert.equal(f.bursts[0].x,32);assert.equal(f.bursts[0].y,52,'origin is the measured checkbox center');
-f.render('checked');f.render('idle');assert.equal(f.bursts.length,1,'rerender and undo do not replay');
-f.render('checked');assert.equal(f.bursts.length,2,'re-completing celebrates again');
-f.reduce();f.render('idle');f.render('checked');assert.equal(f.bursts.length,2,'Reduce Motion suppresses bursts');
+f.tap();f.render('checked');f.render('idle');assert.equal(f.bursts.length,1,'rerender, checked tap and undo do not replay');
+f.tap();f.render('checked');assert.equal(f.bursts.length,2,'re-completing celebrates again');
+f.reduce();f.render('idle');f.tap();f.render('checked');assert.equal(f.bursts.length,2,'Reduce Motion suppresses bursts');
 const history=fixture();history.render('checked');assert.equal(history.bursts.length,0,'completed history mounts silently');
-const overdue=fixture();overdue.render('overdue');overdue.render('checked');assert.equal(overdue.bursts.length,1);
+const overdue=fixture();overdue.render('overdue');overdue.tap();overdue.render('checked');assert.equal(overdue.bursts.length,1);
+const departing=fixture();departing.render('idle');departing.defer();departing.tap();
+// The old checkbox can disappear while its replacement mounts already checked.
+const replacement=fixture();replacement.render('checked');departing.flush();
+assert.equal(departing.bursts.length,1,'an accepted tap survives a row remount before measurement returns');
+assert.equal(replacement.bursts.length,0,'the replacement does not double-celebrate');
+
+// React Native Web's deferred measurement sees zero after the old row detaches.
+let attached=true;const webOrigins:any[]=[];
+measureCheckboxCenter({getBoundingClientRect:()=>({left:20,top:40,width:attached?24:0,height:attached?24:0}),
+ measureInWindow:done=>{attached=false;done(0,0,0,0);}},p=>webOrigins.push(p));
+attached=false;
+assert.deepEqual(webOrigins,[{x:32,y:52}],"web captures the center before the completion update removes the checkbox");
+measureCheckboxCenter({getBoundingClientRect:()=>({left:0,top:0,width:0,height:0}),measureInWindow:()=>{}},p=>webOrigins.push(p));
+assert.equal(webOrigins.length,1,"hidden and detached checkboxes do not emit at the top-left");
 
 // Render the actual burst with a chosen accent: every shape is split 50/50.
 const burstSource = readFileSync('components/CheckboxConfetti.tsx','utf8') + '\nexports.renderBurst = Burst;';

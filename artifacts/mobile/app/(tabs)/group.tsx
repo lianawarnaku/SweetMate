@@ -49,7 +49,7 @@ import { HouseMonitor, type HouseMonitorLocalEvent } from "@/components/HouseMon
 import { ManualChoreForm } from "@/components/ManualChoreForm";
 import { RoommateAvatar } from "@/components/RoommateAvatar";
 import { Surface } from "@/components/Surface";
-import { GlassCheckCircle } from "@/components/GlassCheckCircle";
+import { GlassCheckCircle, type CheckboxConfettiHandle } from "@/components/GlassCheckCircle";
 import { usePinchListView } from "@/components/PinchListView";
 import {
   useAppContextSelector,
@@ -443,7 +443,7 @@ export default function GroupChoresScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
-  const handleChorePress = (choreId: string) => {
+  const handleChorePress = (choreId: string, celebrate?: () => void) => {
     const chore = chores.find((entry) => entry.id === choreId);
     if (!chore) return;
     const allowed = permissionsForChore(chore).canComplete;
@@ -463,6 +463,7 @@ export default function GroupChoresScreen() {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       return;
     }
+    celebrate?.();
     if (chore.assignedTo === currentUserId) {
       setChoreCompleted(chore.id, true);
     } else {
@@ -1023,6 +1024,7 @@ export default function GroupChoresScreen() {
                         </TouchableOpacity>
                       ) : null}
                       {visibleChores.map((chore, index) => {
+                        const burstRef = React.createRef<CheckboxConfettiHandle>();
                         const overdue =
                           isChoreOverdue(chore, lifecycleNow, householdTimezone);
                         const isPickedUp = pickedUpChores.has(chore.id);
@@ -1051,7 +1053,7 @@ export default function GroupChoresScreen() {
                               longPressedChoreRef.current = null;
                               return;
                             }
-                            handleChorePress(chore.id);
+                            handleChorePress(chore.id, () => burstRef.current?.celebrate());
                           }}
                           disabled={Boolean(chore.skippedAt)}
                           accessibilityRole={chore.skippedAt ? "text" : "checkbox"}
@@ -1061,7 +1063,7 @@ export default function GroupChoresScreen() {
                           style={styles.choreRow}
                         >
                           {/* Status icon */}
-                          {chore.skippedAt ? <Feather name="skip-forward" size={22} color={colors.mutedForeground} /> : <GlassCheckCircle
+                          {chore.skippedAt ? <Feather name="skip-forward" size={22} color={colors.mutedForeground} /> : <GlassCheckCircle burstRef={burstRef}
                             state={chore.completed ? "checked" : overdue ? "overdue" : "idle"}
                           />}
 

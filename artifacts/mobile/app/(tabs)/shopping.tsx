@@ -22,7 +22,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { Surface } from "@/components/Surface";
 import { ShoppingEditorSheet } from "@/components/ShoppingEditorSheet";
 import { formatShoppingSchedule, type ShoppingSchedule } from "@/lib/shoppingSchedule";
-import { GlassCheckCircle } from "@/components/GlassCheckCircle";
+import { GlassCheckCircle, type CheckboxConfettiHandle } from "@/components/GlassCheckCircle";
 import { ActionMenuModal } from "@/components/ActionMenuModal";
 import { CompletionUndoMenu } from "@/components/CompletionUndoMenu";
 import { CompletionMotion, CompletionText } from "@/components/CompletionMotion";
@@ -659,6 +659,7 @@ export default function ShoppingScreen() {
                         onDragEnd={({ data }) => handleItemDragEnd(list.id, data)}
                         activationDistance={14}
                         renderItem={({ item, drag, isActive }: RenderItemParams<ShoppingItem>) => {
+                          const burstRef = React.createRef<CheckboxConfettiHandle>();
                           const assigneeIds = normalizeAssignees(item);
                           const itemAssignees = assigneeIds
                             .map((id) => roommates.find((r) => r.id === id))
@@ -711,6 +712,7 @@ export default function ShoppingScreen() {
                                     if (item.completed) {
                                       cancelCompletion(item.id);
                                     } else {
+                                      burstRef.current?.celebrate();
                                       completionOrderRef.current.set(list.id, items.map((entry) => entry.id));
                                       holdCompletion(item.id);
                                     }
@@ -723,7 +725,7 @@ export default function ShoppingScreen() {
                                   aria-checked={item.completed}
                                   accessibilityLabel={`${item.completed ? "Mark needed" : "Mark purchased"}: ${item.name}`}
                                 >
-                                  <GlassCheckCircle state={item.completed ? "checked" : "idle"} />
+                                  <GlassCheckCircle burstRef={burstRef} state={item.completed ? "checked" : "idle"} />
                                 </TouchableOpacity>
 
                                 <View style={{ flex: 1 }}>

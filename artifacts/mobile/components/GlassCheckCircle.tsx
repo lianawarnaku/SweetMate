@@ -1,7 +1,7 @@
-import { emitCheckboxConfetti } from "@/lib/checkboxConfetti";
+import { emitCheckboxConfetti, measureCheckboxCenter } from "@/lib/checkboxConfetti";
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
-import { useEffect, useRef } from "react";
+import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
@@ -16,14 +16,18 @@ import Animated, {
 import { useTheme } from "@/constants/colors";
 import { useAccessibilityPreferences } from "@/hooks/useAccessibilityPreferences";
 
+export type CheckboxConfettiHandle = { celebrate: () => void };
+
 type CheckCircleState = "idle" | "checked" | "overdue";
 
 export function GlassCheckCircle({
   state = "idle",
   size = 24,
+  burstRef,
 }: {
   state?: CheckCircleState;
   size?: number;
+  burstRef?: Ref<CheckboxConfettiHandle>;
 }) {
   const colors = useTheme();
   const activeColor = state === "overdue" ? colors.primary : colors.action;
@@ -34,23 +38,26 @@ export function GlassCheckCircle({
   const checkScale = useSharedValue(1);
 
   useEffect(() => {
-    let active = true;
     const newlyChecked = state === "checked" && previousState.current !== "checked";
     previousState.current = state;
     cancelAnimation(checkScale);
     checkScale.value = 1;
     if (newlyChecked && !reduceMotion) {
-      anchor.current?.measureInWindow((x, y, width, height) => {
-        if (active && width > 0 && height > 0) emitCheckboxConfetti({ x: x + width / 2, y: y + height / 2 });
-      });
       checkScale.value = 0.7;
       checkScale.value = withSequence(
         withTiming(1.16, { duration: 110, easing: Easing.out(Easing.cubic) }),
         withSpring(1, { duration: 160, dampingRatio: 0.7 }),
       );
     }
-    return () => { active = false; cancelAnimation(checkScale); };
+    return () => { cancelAnimation(checkScale); };
   }, [checkScale, reduceMotion, state]);
+
+  // Emit from the accepted tap, before completion can remount/reorder this row.
+  // The measurement callback deliberately survives that remount.
+  useImperativeHandle(burstRef, () => ({ celebrate() {
+    if (state === "checked" || reduceMotion) return;
+    measureCheckboxCenter(anchor.current, emitCheckboxConfetti);
+  } }), [state, reduceMotion]);
 
   const checkStyle = useAnimatedStyle(() => ({
     transform: [{ scale: checkScale.value }],
