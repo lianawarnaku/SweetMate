@@ -2,7 +2,6 @@ import { appendReceiptNotes } from "@/lib/receipt";
 import { ReceiptImport } from "@/components/ReceiptImport";
 import { FormDisclosure, FormRowGroup } from "@/components/FormDisclosure";
 import { CalendarDateField } from "@/components/CalendarDateField";
-import { ExpenseNetBalances } from "@/components/ExpenseNetBalances";
 import { expensePairBalances } from "@/lib/expenseNetting";
 import { OutstandingItemsSection } from "@/components/OutstandingItemsSection";
 import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
@@ -58,7 +57,7 @@ import { InlineFeedback } from "@/components/InlineFeedback";
 import { GlassActionBar } from "@/components/GlassActionBar";
 import { GlassButton } from "@/components/GlassButton";
 import { ExpensePendingError } from "@/lib/expenseSync";
-import { expenseInHistory, expenseMatchesFilter, expensePersonalLabel, projectExpenseBalances, type ExpenseFilter } from "@/lib/expensePresentation";
+import { orderExpenseCards, expenseInHistory, expenseMatchesFilter, expensePersonalLabel, projectExpenseBalances, type ExpenseFilter } from "@/lib/expensePresentation";
 import { hasExpensePayments, expenseShareCents, expensePaidCents, expenseRemainingCents } from "@/lib/expensePolicy";
 import { formatExpenseDate, normalizeExpenseDate, expenseDateInputValue } from "@/lib/expenseDate";
 import { RoommateAvatar } from "@/components/RoommateAvatar";
@@ -151,7 +150,6 @@ export default function ExpensesScreen() {
     expenseActivityLoading,
     expenseActivityError,
     loadExpenseActivity,
-    settleExpensePair,
     markPersonPaid,
     undoPersonPaid,
     reopenExpense,
@@ -176,7 +174,6 @@ export default function ExpensesScreen() {
     expenseActivityLoading: context.expenseActivityLoading,
     expenseActivityError: context.expenseActivityError,
     loadExpenseActivity: context.loadExpenseActivity,
-    settleExpensePair: context.settleExpensePair,
     markPersonPaid: context.markPersonPaid,
     undoPersonPaid: context.undoPersonPaid,
     reopenExpense: context.reopenExpense,
@@ -367,7 +364,7 @@ export default function ExpensesScreen() {
     const matches = expenses.filter((expense) => expenseMatchesFilter(expense, currentUserId, expenseFilter));
     return {
       historicalExpenses: expenses.filter((expense) => expenseInHistory(expense, historyNow)),
-      activeExpenses: matches.filter((expense) => !expenseInHistory(expense, historyNow)),
+      activeExpenses: orderExpenseCards(matches.filter((expense) => !expenseInHistory(expense, historyNow))),
     };
   }, [currentUserId, expenses, expenseFilter, historyNow]);
   const iouSummary = useMemo(
@@ -981,16 +978,10 @@ export default function ExpensesScreen() {
             scrollEventThrottle={16}
             ListHeaderComponent={
               <View style={{ gap: 8, marginBottom: 12 }}>
-                {expenseSync.ready && <ExpenseNetBalances pairs={netPairs.filter(pair => expenseFilter === "all" || (expenseFilter === "owe" ? pair.netCents < 0 : pair.netCents > 0))} expenses={expenses} people={roommates} scope={`${householdId}:${currentUserId}`}
-                  disabled={expenseSync.pending > 0 || expenseSync.stale || runningExpenseIds.size > 0} onSettle={settleExpensePair} onViewExpense={expense => openDetails(expense.id)}
-                  onRecorded={message => setPaymentFeedback({ scope: expenseActionScope.current, message })} />}
                 <OutstandingItemsSection kind="expense" inset={false} onOpen={item=>openDetails(item.id)}/>
                 <ExpenseRequestPanel requests={expenseSync.requests} busy={requestBusy || retryingExpenses}
                   onRetry={() => void retryExpenseSync()} onRecover={(id) => void recoverExpenseRequest(id)} onDismiss={(id) => void dismissExpenseRequest(id)} onOpenExpense={showExpense} />
-                <ExpenseActivityPanel activity={expenseActivity} loading={expenseActivityLoading} error={expenseActivityError}
-                  onRetry={() => void loadExpenseActivity().catch(() => {})}
-                  actorName={(id) => id ? roommates.find((roommate) => roommate.id === id)?.name ?? "Former Sweetmate" : "SweetMate"}
-                  expenseTitle={(id) => expenses.find((expense) => expense.id === id)?.title ?? "Expense"} onOpenExpense={showExpense} />
+
               </View>
             }
             ListEmptyComponent={

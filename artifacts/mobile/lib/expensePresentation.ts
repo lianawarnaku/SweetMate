@@ -27,6 +27,11 @@ export function expenseResolved(expense: ExpenseBalanceFields): boolean {
   return participants.length > 0 && participants.every((id) => expenseOutstandingCents(expense, id) === 0);
 }
 
+/** Stable ordering: outstanding household IOUs first, resolved full cards last. */
+export function orderExpenseCards<T extends ExpenseBalanceFields>(expenses: readonly T[]): T[] {
+  return [...expenses].sort((left, right) => Number(expenseResolved(left)) - Number(expenseResolved(right)));
+}
+
 /** Keep the existing full card for seven days after resolution. Legacy records
  * without a reliable resolution time stay visible rather than inventing a date. */
 export function expenseInHistory(expense: ExpenseBalanceFields & { resolvedAt?: string | null }, now = new Date()): boolean {

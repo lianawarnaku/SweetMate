@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { expenseResolved, expenseInHistory, expenseMatchesFilter, expensePersonalLabel, projectExpenseBalances } from "./expensePresentation.ts";
+import { orderExpenseCards, expenseResolved, expenseInHistory, expenseMatchesFilter, expensePersonalLabel, projectExpenseBalances } from "./expensePresentation.ts";
 import type { ExpenseBalanceFields } from "./expensePolicy.ts";
 
 const expense: ExpenseBalanceFields = {
@@ -80,3 +80,13 @@ assert.equal(expenseInHistory({ ...completed, settled: false, repaymentCents: { 
 assert.equal(expenseInHistory({ ...completed, resolvedAt: undefined }, new Date('2030-01-01T00:00:00Z')), false, 'missing timestamps never fabricate a retention date');
 assert.equal(expenseInHistory({ ...completed, voidedAt: '2026-12-01T12:00:00Z' }, new Date('2026-12-01T12:00:00Z')), true, 'voided records stay in recoverable History immediately');
 console.log('Full completed IOU cards retain their previous seven-day display, without changing financial resolution.');
+
+const sortedCards = [
+  { ...completed, id: 'completed-first' },
+  { ...shared, id: 'partial', repaymentCents: { a: 2400, b: 1 } },
+  { ...shared, id: 'paid-without-flag' },
+  { ...shared, id: 'unpaid', repaymentCents: { a: 0, b: 0 } },
+];
+assert.deepEqual(orderExpenseCards(sortedCards).map(card => card.id), ['partial', 'unpaid', 'completed-first', 'paid-without-flag'], 'unpaid cards precede completed cards and each group keeps its current order');
+assert.equal(sortedCards[0].id, 'completed-first', 'presentation sorting cannot mutate saved expenses');
+assert.equal(orderExpenseCards([{ ...completed, id: 'reopened', settled: false, repaymentCents: { a: 0, b: 0 } }, ...sortedCards])[0].id, 'reopened', 'reopened IOUs return above completed cards');
