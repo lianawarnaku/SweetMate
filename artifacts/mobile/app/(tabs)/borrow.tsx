@@ -1,4 +1,4 @@
-import { FormDisclosure } from "@/components/FormDisclosure";
+import { FormDisclosure, FormRowGroup } from "@/components/FormDisclosure";
 import { CalendarDateField } from "@/components/CalendarDateField";
 import { OutstandingItemsSection } from "@/components/OutstandingItemsSection";
 import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
@@ -711,7 +711,8 @@ export default function BorrowScreen() {
             onChangeText={setItem}
           />
 
-              <FormDisclosure title="Owner" summary={borrowedFrom === OTHER_BORROW_OWNER ? externalOwnerName || "Other" : roommates.find(person => person.id === borrowedFrom)?.name ?? "Choose person"}>
+              <FormRowGroup>
+<FormDisclosure grouped icon="user" title="Owner" summary={borrowedFrom === OTHER_BORROW_OWNER ? externalOwnerName || "Other" : roommates.find(person => person.id === borrowedFrom)?.name ?? "Choose person"}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>
             Owner
           </Text>
@@ -756,7 +757,7 @@ export default function BorrowScreen() {
           </>}
 
               </FormDisclosure>
-              <FormDisclosure title="Borrower" summary={roommates.find(person => person.id === borrowedBy)?.name ?? "Choose person"}>
+              <FormDisclosure grouped last icon="users" title="Borrower" summary={roommates.find(person => person.id === borrowedBy)?.name ?? "Choose person"}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>
             Borrower
           </Text>
@@ -789,6 +790,7 @@ export default function BorrowScreen() {
           </View>
 
               </FormDisclosure>
+              </FormRowGroup>
               <FormDisclosure title="Dates" summary={`${borrowedDate} · Due ${dueDate || "No date"}`}>
           <View style={styles.dateRow}>
             <View style={{ flex: 1 }}>
@@ -996,7 +998,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     flexShrink: 1,
   },
-  sheetContent: { paddingBottom: 4 },
+  sheetContent: { paddingBottom: 4, gap: 16 },
   handle: {
     width: 36,
     height: 4,
@@ -1008,9 +1010,9 @@ const styles = StyleSheet.create({
   label: { fontFamily: "Inter_500Medium", includeFontPadding: false, fontSize: 13, marginTop: 8, marginBottom: 6 },
   input: {
     borderRadius: 14,
-    borderWidth: 1,
+    borderWidth: 0,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 15,
     fontSize: 15,
     fontFamily: "Inter_400Regular", includeFontPadding: false,
   },

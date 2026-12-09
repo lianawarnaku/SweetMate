@@ -1,4 +1,4 @@
-import { FormDisclosure } from "@/components/FormDisclosure";
+import { FormDisclosure, FormRowGroup } from "@/components/FormDisclosure";
 import { CalendarDateField } from "@/components/CalendarDateField";
 import { setupChipShape, setupChipText, setupChipColors } from "@/lib/setupChips";
 import { isPointsVisible } from "@/constants/featureAvailability";
@@ -243,7 +243,8 @@ export function ManualChoreForm({
         style={[styles.input, { color: colors.foreground, backgroundColor: colors.secondary, borderColor: colors.border }]}
       />
 
-      <FormDisclosure title="Assigned to" summary={assignmentMode === "round-robin" ? "Round robin" : roommates.find(member => member.id === assigneeId)?.name ?? "Choose person"}>
+      <FormRowGroup>
+<FormDisclosure grouped icon="user" title="Assigned to" summary={assignmentMode === "round-robin" ? "Round robin" : roommates.find(member => member.id === assigneeId)?.name ?? "Choose person"}>
       <Text style={[styles.label, { color: colors.mutedForeground }]}>Assignment</Text>
       <View style={styles.wrap}>
         {(["specific-person", "round-robin"] as const).map((mode) => (
@@ -309,27 +310,7 @@ export function ManualChoreForm({
       )}
 
       </FormDisclosure>
-      <FormDisclosure title="When & repeat" summary={`${dueDateInput === today ? "Today" : dueDateInput} · ${RECURRENCES.find(option => option.value === recurrence)?.label ?? recurrence}`}>
-      <Text style={[styles.label, { color: colors.mutedForeground }]}>Schedule</Text>
-      <View style={styles.wrap}>
-        {RECURRENCES.map((option) => (
-          <TouchableOpacity
-            key={option.label}
-            onPress={() => setRecurrence(option.value)}
-            style={[styles.chip, chip(recurrence === option.value)]}
-          >
-            <Text style={[styles.chipText, { color: recurrence === option.value ? colors.primary : colors.mutedForeground }]}>
-              {option.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-      {recurrence === "monthly" ? (
-        <Text style={[styles.orderText, { color: colors.mutedForeground }]}>
-          If a month is shorter than the selected date, this chore is due on
-          that month’s final day. Later months return to the original date.
-        </Text>
-      ) : null}
+      <FormDisclosure grouped last icon="calendar" title="When" summary={dueDateInput === today ? "Today" : dueDateInput}>
       <Text style={[styles.label, { color: colors.mutedForeground }]}>First due date</Text>
       <View style={styles.wrap}>
         {[
@@ -365,7 +346,29 @@ export function ManualChoreForm({
       <CalendarDateField accessibilityLabel="First due date" value={dueDateInput} onChange={setDueDateInput} today={today} />
 
       </FormDisclosure>
-      <FormDisclosure title="More details" summary={CATEGORIES.find(option => option.key === category)?.label}>
+              </FormRowGroup>
+      <FormDisclosure title="Repeat & details" summary={RECURRENCES.find(option => option.value === recurrence)?.label ?? "Doesn’t repeat"}>
+      <Text style={[styles.label, { color: colors.mutedForeground }]}>Schedule</Text>
+      <View style={styles.wrap}>
+        {RECURRENCES.map((option) => (
+          <TouchableOpacity
+            key={option.label}
+            onPress={() => setRecurrence(option.value)}
+            style={[styles.chip, chip(recurrence === option.value)]}
+          >
+            <Text style={[styles.chipText, { color: recurrence === option.value ? colors.primary : colors.mutedForeground }]}>
+              {option.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {recurrence === "monthly" ? (
+        <Text style={[styles.orderText, { color: colors.mutedForeground }]}>
+          If a month is shorter than the selected date, this chore is due on
+          that month’s final day. Later months return to the original date.
+        </Text>
+      ) : null}
+
       <Text style={[styles.label, { color: colors.mutedForeground }]}>Category</Text>
       <View style={styles.wrap}>
         {CATEGORIES.map((option) => (
@@ -433,9 +436,9 @@ export function ManualChoreForm({
 
 const styles = StyleSheet.create({
   detailsToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48, borderBottomWidth: StyleSheet.hairlineWidth },
-  content: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 36, gap: 10 },
+  content: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 36, gap: 20 },
   label: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 13, marginTop: 5 },
-  input: { minHeight: 48, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 15 },
+  input: { minHeight: 52, borderWidth: 0, borderRadius: 14, paddingHorizontal: 14, fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 15 },
   notes: { minHeight: 82, paddingTop: 12, textAlignVertical: "top" },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { ...setupChipShape },

@@ -22,3 +22,18 @@ cancel/commit tests, web export, actual browser form checks and phone-width IOU
 layout. Native iOS nested-modal presentation still needs testing in a requested
 phone build. No receipt recognition service, schema change or TestFlight release
 was started as part of this design update.
+
+## Preview-matched grouped rows
+
+The related assignment/date rows, IOU payer/participant rows, and borrowing
+owner/borrower rows now share solid rounded cards with internal dividers.
+Disclosure labels, selected values and arrows sit together on the left; summaries
+can wrap without truncating the names. Inputs have softer borderless fills and
+more spacing. The chore date row is separate from optional recurrence/details.
+IOU amount typography is larger. Existing controls, validation and save callbacks
+remain inside the disclosures.
+
+Verified actual demo forms at 393px width, payer selection and collapse retention,
+and chore assignment expansion. No records were created during the form checks.
+Workspace typecheck and all 157 mobile test programs passed. Native iOS layout
+verification remains for a future explicitly requested TestFlight build.

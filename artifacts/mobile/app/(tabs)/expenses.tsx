@@ -1,4 +1,4 @@
-import { FormDisclosure } from "@/components/FormDisclosure";
+import { FormDisclosure, FormRowGroup } from "@/components/FormDisclosure";
 import { CalendarDateField } from "@/components/CalendarDateField";
 import { ExpenseNetBalances } from "@/components/ExpenseNetBalances";
 import { expensePairBalances } from "@/lib/expenseNetting";
@@ -1504,7 +1504,8 @@ export default function ExpensesScreen() {
                 ) : null}
               </View>
 
-              <FormDisclosure title="Paid by" summary={expensePeople.find(person => person.id === expPaidBy)?.name ?? "Choose person"}>
+              <FormRowGroup>
+<FormDisclosure grouped icon="credit-card" title="Paid by" summary={expensePeople.find(person => person.id === expPaidBy)?.name ?? "Choose person"}>
               {/* Paid by */}
               <View>
                 <Text
@@ -1545,7 +1546,7 @@ export default function ExpensesScreen() {
               </View>
 
               </FormDisclosure>
-              <FormDisclosure title="Split with" summary={expParticipants.map(id => expensePeople.find(person => person.id === id)?.name ?? "Guest").join(", ") || "Choose people"}>
+              <FormDisclosure grouped last icon="users" title="Split with" summary={expParticipants.map(id => expensePeople.find(person => person.id === id)?.name ?? "Guest").join(", ") || "Choose people"}>
               {/* Split between */}
               <View>
                 <Text
@@ -1589,6 +1590,7 @@ export default function ExpensesScreen() {
               </View>
 
               </FormDisclosure>
+              </FormRowGroup>
               {editingExpense?.recurring ? <InlineFeedback message="This older IOU keeps its recurring label. Automatic repeat expenses are currently unavailable." /> : null}
 
               <FormDisclosure title="Split method" summary={allocationMode === "equal" ? "Equal" : "Custom amounts"}>
@@ -2016,17 +2018,17 @@ const styles = StyleSheet.create({
   },
   input: {
     borderRadius: 14,
-    borderWidth: 1,
+    borderWidth: 0,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 15,
     fontSize: 15,
     fontFamily: "Inter_400Regular", includeFontPadding: false,
   },
   amountInputRow: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 14,
+    borderWidth: 0,
     paddingHorizontal: 14,
     paddingVertical: 4,
   },
@@ -2037,8 +2039,8 @@ const styles = StyleSheet.create({
   },
   amountInput: {
     flex: 1,
-    fontSize: 28,
-    fontFamily: "Inter_700Bold", includeFontPadding: false,
+    fontSize: 36,
+    fontFamily: "Inter_500Medium", includeFontPadding: false,
     paddingVertical: 8,
   },
   evenSplitBtn: {
@@ -2106,9 +2108,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     borderRadius: 12,
-    borderWidth: 1,
+    borderWidth: 0,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 15,
   },
   recurringCheckbox: {
     width: 18,
@@ -2326,7 +2328,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 18,
     paddingBottom: 28,
-    gap: 18,
+    gap: 20,
   },
   iouFooter: { marginHorizontal: 16, flexShrink: 0 },
   iouSendBtn: {
