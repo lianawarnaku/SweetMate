@@ -23,7 +23,9 @@ function fixture() {
   const preferences = new Map<string, any>([["home", { enabled: true, calendar_ids: ["calendar"], task_list_ids: ["tasks"], timezone: "America/New_York" }]]);
   const writes: { id: string; completed: boolean; finish: (error?: Error) => void }[] = [];
   const useState = (initial: any) => { const index = cursor++; if (!(index in state)) state[index] = typeof initial === "function" ? initial() : initial; return [state[index], (value: any) => { state[index] = typeof value === "function" ? value(state[index]) : value; }]; };
-  const react = { useState, useRef: (value: any) => useState(() => ({ current: value }))[0], useEffect: () => {}, useCallback: (fn: any) => fn };
+  let connectionSnapshot = { connected: null as boolean | null, revision: 0 };
+  const personalItems: any[] = [];
+  const react = { useSyncExternalStore: (_subscribe: any, read: any) => read(), useState, useRef: (value: any) => useState(() => ({ current: value }))[0], useEffect: () => {}, useCallback: (fn: any) => fn };
   const read = (table: string, user: string, household: string, after?: string, count = 250) => {
     queries.push(table);
     const data = table === "personal_schedule_items" ? serverItems.filter(item => item.user_id === user && (!after || item.id > after)).sort((a,b) => a.id < b.id ? -1 : 1).slice(0,count)
@@ -39,9 +41,10 @@ function fixture() {
     return builder;
   };
   const modules: Record<string, any> = {
-    "@/hooks/usePrivatePersonalTasks":{usePrivatePersonalTasks:()=>({items:[],rows:[],complete:async()=>{},error:null,ready:true})},
+    "@/hooks/usePrivatePersonalTasks":{usePrivatePersonalTasks:()=>({items:personalItems,rows:[],complete:async()=>{},error:null,ready:true})},
     react, "react-native": { AppState: {}, Platform: { OS: "ios" } },
     "@/lib/scheduleCompletionQueue": { ScheduleCompletionQueue },
+    "@/lib/googleCalendarConnectionState": { googleCalendarConnectionState: { getSnapshot: () => connectionSnapshot, subscribe: () => () => {} } },
     "@/lib/pagination": { fetchAllRows },
     "@/lib/saveFeedback": { saveFeedback, saveRequest },
     "@/lib/supabase": { supabase: { from, auth: { getSession: async () => ({ data: { session: { access_token: "fixture-token" } } }) }, rpc: (name: string, update: any) => {
@@ -61,6 +64,8 @@ function fixture() {
   const exports: any = {};
   runInNewContext(code, { exports, process: { env: { EXPO_PUBLIC_SUPABASE_URL: "http://local-fixture" } }, fetch: async () => ({ ok: true, json: async () => ({}) }), require: (name: string) => { assert(name in modules, name); return modules[name]; } });
   return { writes, queries, configurations,
+    setConnected: (connected: boolean) => { connectionSnapshot = { connected, revision: connectionSnapshot.revision + 1 }; },
+    addPersonal: () => personalItems.push({ ...base, id: "personal:one", source: "personal-task" }),
     render: (user = "me", household = "home") => { cursor = 0; return exports.usePersonalSchedule(user, household); },
     holdReads: () => { holdReads = true; }, releaseReads: () => { holdReads = false; while (reads.length) reads.shift()!(); },
     renameOnServer: () => { serverItems[0] = { ...serverItems[0], title: "Updated event title" }; },
@@ -137,3 +142,26 @@ await homes.render("me", "home").refresh();
 assert(homes.render("me", "home").prefs.enabled);
 assert.equal(homes.render("me", "home").items.length, 2, "returning to the original household restores its unchanged calendar and task choices");
 console.log("Household schedule setup, immediate switch isolation, stale reads/pickers and independent source selections passed");
+
+// Disconnect is reflected by the shared connection snapshot, without a poll or read.
+{
+  const f = await loaded(); f.addPersonal();
+  const previousTitle = f.render().items[0].title;
+  f.renameOnServer();
+  f.holdReads(); const old = f.render().refresh(); await tick();
+  f.setConnected(false);
+  let api = f.render();
+  assert.equal(api.items.length, 1, "disconnect hides Google events and tasks immediately");
+  assert.equal(api.items[0].id, "personal:one", "private personal tasks survive Google disconnect");
+  assert.equal(api.configured, false); assert.equal(api.prefs, null);
+  const reads = f.queries.length;
+  await api.refresh(); await api.sync();
+  assert.equal(f.queries.length, reads, "disconnected schedule does not keep polling imports");
+  // A rapid reconnect must also invalidate the request issued before disconnect.
+  f.setConnected(true); f.renameOnServer();
+  f.releaseReads(); await old;
+  assert.equal(f.render().items[0].title, previousTitle, "a pre-disconnect read cannot repopulate after reconnect");
+  await f.render().refresh();
+  api = f.render();
+  assert.equal(api.items.find((item: any) => item.id === "event").title, "Updated event title");
+}

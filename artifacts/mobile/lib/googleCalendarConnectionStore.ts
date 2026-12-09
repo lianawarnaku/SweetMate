@@ -1,5 +1,6 @@
 export interface CalendarConnectionSnapshot {
   connected: boolean | null;
+  revision: number;
   checking: boolean;
   busy: boolean;
   error: string | null;
@@ -11,7 +12,7 @@ interface ConnectionActions {
   disconnect(userId: string): Promise<void>;
 }
 
-const INITIAL: CalendarConnectionSnapshot = { connected: null, checking: false, busy: false, error: null };
+const INITIAL: CalendarConnectionSnapshot = { connected: null, revision: 0, checking: false, busy: false, error: null };
 type Entry = {
   snapshot: CalendarConnectionSnapshot;
   listeners: Set<() => void>;
@@ -34,6 +35,7 @@ export function createCalendarConnectionStore(actions: ConnectionActions) {
   }
   function update(value: Entry, patch: Partial<CalendarConnectionSnapshot>) {
     const next = { ...value.snapshot, ...patch };
+    if (patch.connected !== undefined && patch.connected !== value.snapshot.connected) next.revision = value.snapshot.revision + 1;
     if ((Object.keys(next) as (keyof CalendarConnectionSnapshot)[]).every(key => next[key] === value.snapshot[key])) return;
     value.snapshot = next;
     value.listeners.forEach(listener => listener());

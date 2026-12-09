@@ -1,14 +1,9 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { connectGoogleCalendar, disconnectGoogleCalendar, isGoogleCalendarConnected } from "@/lib/googleCalendarConnection";
-import { createCalendarConnectionStore } from "@/lib/googleCalendarConnectionStore";
+import { googleCalendarConnectionState as connectionStore } from "@/lib/googleCalendarConnectionState";
 
-const connectionStore = createCalendarConnectionStore({
-  check: isGoogleCalendarConnected,
-  connect: connectGoogleCalendar,
-  disconnect: disconnectGoogleCalendar,
-});
+
 
 export function useGoogleCalendarConnection(userId: string | null) {
   const subscribe = useCallback((listener: () => void) => connectionStore.subscribe(userId, listener), [userId]);

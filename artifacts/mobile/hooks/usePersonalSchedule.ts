@@ -1,7 +1,8 @@
+import { googleCalendarConnectionState } from "@/lib/googleCalendarConnectionState";
 import { usePrivatePersonalTasks } from "@/hooks/usePrivatePersonalTasks";
 import { saveFeedback, saveRequest } from "@/lib/saveFeedback";
 import { fetchAllRows } from "@/lib/pagination";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { supabase, pendingOperations } from "@/lib/supabase";
 import type { PersonalScheduleItem, SchedulePreferences, ScheduleSources, TaskScheduleUpdate } from "@/lib/personalSchedule";
@@ -23,6 +24,10 @@ export async function googleScheduleRequest(path: string, body?: unknown) {
 }
 export function usePersonalSchedule(userId: string | null, householdId: string | null) {
   const nativeTasks=usePrivatePersonalTasks(userId);
+  const subscribeConnection = useCallback((listener: () => void) => googleCalendarConnectionState.subscribe(userId, listener), [userId]);
+  const readConnection = useCallback(() => googleCalendarConnectionState.getSnapshot(userId), [userId]);
+  const connection = useSyncExternalStore(subscribeConnection, readConnection, readConnection);
+  const disconnected = connection.connected === false;
   const [state, setState] = useState<{ userId: string; householdId: string | null; prefs: SchedulePreferences | null; items: PersonalScheduleItem[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -56,15 +61,25 @@ export function usePersonalSchedule(userId: string | null, householdId: string |
       settled: () => { if (current.current === scope) ++version.current; },
     }) };
   }
+  useEffect(() => {
+    if (!disconnected) return;
+    ++version.current;
+    setState(previous => previous?.userId === userId ? { ...previous, prefs: null, items: [] } : previous);
+    setError(null);
+    setLoading(false);
+  }, [disconnected, userId]);
   const refresh = useCallback(async () => {
     if (!userId || !householdId || current.current !== scope) return;
+    const connectionAtStart = googleCalendarConnectionState.getSnapshot(userId);
+    if (connectionAtStart.connected === false) return;
     const request = ++version.current;
     const [householdPrefs, syncPrefs, items] = await Promise.all([
       supabase.from("member_schedule_preferences").select("user_id,household_id,enabled,calendar_ids,task_list_ids,timezone").eq("user_id", userId).eq("household_id", householdId).maybeSingle(),
       supabase.from("personal_schedule_preferences").select("synced_at,sync_error").eq("user_id", userId).maybeSingle(),
       fetchAllRows(() => supabase.from("personal_schedule_items").select("*").eq("user_id", userId), undefined, { isCurrent: () => current.current === scope && request === version.current }),
     ]);
-    if (current.current !== scope || request !== version.current) return;
+    if (current.current !== scope || request !== version.current ||
+      googleCalendarConnectionState.getSnapshot(userId).revision !== connectionAtStart.revision) return;
     const failure = householdPrefs.error || syncPrefs.error || items.error;
     if (failure) throw failure;
     const config: SchedulePreferences | null = householdPrefs.data
@@ -75,14 +90,14 @@ export function usePersonalSchedule(userId: string | null, householdId: string |
         (item.source === "google-event" ? config.calendar_ids : config.task_list_ids).includes(item.resource_id))) });
   }, [userId, householdId, scope]);
   const sync = useCallback(async (day?: string) => {
-    if (!userId || !householdId || current.current !== scope || syncPending.current === scope) return;
+    if (!userId || !householdId || current.current !== scope || syncPending.current === scope || googleCalendarConnectionState.getSnapshot(userId).connected === false) return;
     syncPending.current = scope; setLoading(true); setError(null);
     try { await googleScheduleRequest("sync", day ? { day } : {}); if (current.current === scope) await refresh(); }
     catch (failure) { if (current.current === scope) setError(failure && typeof failure === "object" && "message" in failure ? String(failure.message) : "Your schedule could not sync."); throw failure; }
     finally { if (syncPending.current === scope) syncPending.current = null; if (current.current === scope) setLoading(false); }
   }, [userId, householdId, scope, refresh]);
   const inScope = state?.userId === userId && state.householdId === householdId;
-  const enabled = inScope && state?.prefs?.enabled === true;
+  const enabled = !disconnected && inScope && state?.prefs?.enabled === true;
   useEffect(() => {
     if (!userId) return;
     let active = true;
@@ -94,7 +109,7 @@ export function usePersonalSchedule(userId: string | null, householdId: string |
     if (Platform.OS === "web" && typeof window !== "undefined") window.addEventListener("focus", onFocus);
     const poll = setInterval(onFocus, 60_000);
     return () => { active = false; stopRecovery?.(); clearInterval(poll); listener.remove(); if (Platform.OS === "web" && typeof window !== "undefined") window.removeEventListener("focus", onFocus); };
-  }, [userId, enabled, refresh, sync]);
+  }, [userId, enabled, connection.connected, refresh, sync]);
   useEffect(() => { if (enabled) void sync().catch(() => {}); }, [enabled, sync]);
   const configure = useCallback(async (calendars: string[], tasks: string[], timezone: string, enable: boolean) => {
     if (!householdId || current.current !== scope) throw Object.assign(new Error("Reopen Google schedule settings in the current household."), { name: "AbortError" });
@@ -121,7 +136,7 @@ export function usePersonalSchedule(userId: string | null, householdId: string |
     await refresh();
   }, [refresh, userId, householdId, scope, nativeTasks.complete]);
   const sources = useCallback(async (): Promise<ScheduleSources> => googleScheduleRequest("sources"), []);
-  return { userId, saveScope: scope, items: [...(inScope ? state!.items : EMPTY),...nativeTasks.items], personalTasks: nativeTasks, prefs: inScope ? state!.prefs : null,
-    configured: inScope && state!.prefs !== null,
-    loading, error, ready: inScope, refresh, sync, sources, configure, updateTask };
+  return { userId, saveScope: scope, items: [...(!disconnected && inScope ? state!.items : EMPTY),...nativeTasks.items], personalTasks: nativeTasks, prefs: !disconnected && inScope ? state!.prefs : null,
+    configured: !disconnected && inScope && state!.prefs !== null,
+    loading: !disconnected && loading, error: disconnected ? null : error, ready: inScope || Boolean(disconnected && userId && householdId), refresh, sync, sources, configure, updateTask };
 }

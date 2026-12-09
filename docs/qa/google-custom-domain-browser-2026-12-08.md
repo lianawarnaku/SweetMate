@@ -55,3 +55,10 @@ logs at reproduction and compare the exact failing URL in the system auth
 window versus Safari before making further changes.
 
 Reference: https://supabase.com/docs/guides/platform/custom-domains
+
+## Owner phone result
+
+After installing TestFlight 69, the owner reported “it works now.” This is
+positive phone acceptance of the custom-domain start change for the reported
+authentication block. It does not establish the internal iOS blocking mechanism.
+The subsequent disconnect-display delay is tracked separately.

@@ -71,3 +71,12 @@ await assert.rejects(owners.connect("blake"), /Finish the current Google connect
 assert.equal(owners.getSnapshot("blake").busy, false);
 browser.resolve(); await first;
 console.log("Shared Google Calendar status, OAuth deduplication, stale-result protection, account isolation, server persistence and retry tests passed.");
+
+// Only connection transitions invalidate cached imports, not routine status spinners.
+const revision = shared.getSnapshot("avery").revision;
+await shared.refresh("avery");
+assert.equal(shared.getSnapshot("avery").revision, revision);
+await shared.disconnect("avery");
+assert.equal(shared.getSnapshot("avery").revision, revision + 1);
+await shared.connect("avery");
+assert.equal(shared.getSnapshot("avery").revision, revision + 2);

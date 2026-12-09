@@ -106,7 +106,7 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
               {sources.calendars.map((item) => row(item.id, item.name, calendarIds, setCalendarIds))}
               <Text style={[styles.label, { color: colors.mutedForeground }]}>GOOGLE TASKS</Text>
               {sources.taskLists.map((item) => row(item.id, item.name, taskIds, setTaskIds))}
-              <Text style={[styles.meta, { color: colors.mutedForeground }]}>Import only. Selected calendars and task lists appear in My Sweet. SweetMate never adds or changes Google events. Day is before 6 PM; Night starts at 6 PM.</Text>
+              <Text style={[styles.meta, { color: colors.mutedForeground }]}>Import only. Selected calendars and task lists appear privately in My Sweet. Your Google schedule is not shared with roommates. SweetMate never adds or changes Google events. Day is before 6 PM; Night starts at 6 PM.</Text>
 
             </>}
             <OperationalNotice noticeKey="google-setup" label="Google schedule setup" message={error} pending={busy} actionLabel="Review" retry={async () => { router.push("/settings"); }} />
