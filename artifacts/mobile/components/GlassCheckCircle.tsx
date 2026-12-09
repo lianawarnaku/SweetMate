@@ -67,7 +67,7 @@ export function GlassCheckCircle({
           width: size,
           height: size,
           borderRadius: size / 2,
-          borderColor: active ? activeColor : colors.mutedForeground,
+          borderColor: colors.primary,
         },
       ]}
     >
@@ -87,7 +87,7 @@ export function GlassCheckCircle({
             overflow: "hidden",
             backgroundColor: active
               ? state === "checked" ? activeColor : activeColor + "26"
-              : colors.foreground + "09",
+              : colors.primary + "12",
           },
         ]}
       />

@@ -42,7 +42,7 @@ function ScheduleCheck({ item, now, pending, disabled, onPress, style }: {
     <View pointerEvents="none" style={styles.ring}>
       <GlassCheckCircle size={SCHEDULE_CHECK_SIZE} state={item.app_completed_at ? "checked" : "idle"} />
       <Svg width={SCHEDULE_CHECK_SIZE} height={SCHEDULE_CHECK_SIZE} style={StyleSheet.absoluteFill}>
-        {progress > 0 && <Circle cx={center} cy={center} r={radius} fill="none" stroke={colors.foreground} strokeWidth={SCHEDULE_CHECK_STROKE} strokeLinecap="round"
+        {progress > 0 && <Circle cx={center} cy={center} r={radius} fill="none" stroke={colors.primary} strokeWidth={SCHEDULE_CHECK_STROKE} strokeLinecap="round"
           strokeDasharray={`${circumference} ${circumference}`} strokeDashoffset={circumference * (1 - progress)} rotation={-90} origin={`${center},${center}`} />}
       </Svg>
     </View>

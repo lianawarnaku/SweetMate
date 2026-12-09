@@ -96,7 +96,7 @@ assert(
 );
 assert(
     home.includes("LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);\n    setSelectedDate(date);") &&
-    home.includes("today ? colors.warning") &&
+    home.includes("selected || today ? colors.primary") &&
     home.includes("textDecorationLine: selected ? \"underline\" : \"none\"") &&
     !home.includes("calendarSelectionBubble") &&
       home.includes('today ? ", today" : ""'),

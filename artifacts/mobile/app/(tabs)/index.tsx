@@ -814,7 +814,7 @@ export default function MyChoresScreen() {
     [calendarIndicatorX, dayStride, selectedWeekIndex, weekDays],
   );
   const markerColor = (type: CalendarItemType, selected: boolean) => {
-    if (selected) return colors.primaryForeground;
+    if (selected) return colors.primary;
     if (type === "chore") return colors.warning;
     if (type === "expense") return colors.destructive;
     return colors.success;
@@ -1005,7 +1005,7 @@ export default function MyChoresScreen() {
           }}
           accessibilityLabel="Previous week"
         >
-          <Feather name="chevron-left" size={18} color={colors.foreground} />
+          <Feather name="chevron-left" size={18} color={colors.primary} />
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.calendarMonthButton}
@@ -1016,7 +1016,7 @@ export default function MyChoresScreen() {
             if (floatingWeekCalendar) homeListRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
           }}
         >
-          <Text style={[styles.calendarMonth, { color: colors.foreground }]}>
+          <Text style={[styles.calendarMonth, { color: colors.primary }]}>
             {(calendarExpanded ? selectedDate : weekDays[3]).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
           </Text>
           <View style={styles.calendarExpandHint}>
@@ -1037,7 +1037,7 @@ export default function MyChoresScreen() {
           }}
           accessibilityLabel="Next week"
         >
-          <Feather name="chevron-right" size={18} color={colors.foreground} />
+          <Feather name="chevron-right" size={18} color={colors.primary} />
         </TouchableOpacity>
       </View>
 
@@ -1072,10 +1072,10 @@ export default function MyChoresScreen() {
               onPress={() => selectCalendarDate(date)}
               accessibilityLabel={`${date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}, ${dayItems.length} scheduled ${dayItems.length === 1 ? "item" : "items"}${today ? ", today" : ""}${selected ? ", selected" : ""}`}
             >
-              <Text style={[styles.calendarWeekday, { color: selected ? colors.foreground : today ? colors.warning : colors.mutedForeground }]}>
+              <Text style={[styles.calendarWeekday, { color: selected || today ? colors.primary : colors.mutedForeground }]}>
                 {date.toLocaleDateString("en-US", { weekday: "short" }).slice(0, 2)}
               </Text>
-              <Text style={[styles.calendarDate, { color: today && !selected ? colors.warning : colors.foreground, textDecorationLine: selected ? "underline" : "none" }]}>{date.getDate()}</Text>
+              <Text style={[styles.calendarDate, { color: selected || today ? colors.primary : colors.foreground, textDecorationLine: selected ? "underline" : "none" }]}>{date.getDate()}</Text>
               <View style={styles.calendarMarkers}>
                 {dayItems.slice(0, 3).map((item) => (
                   <View
@@ -1124,7 +1124,7 @@ export default function MyChoresScreen() {
                   accessibilityLabel={`${date.toLocaleDateString("en-US", { month: "long", day: "numeric" })}, ${dayItems.length} scheduled items${today ? ", today" : ""}${selected ? ", selected" : ""}`}
                 >
                   <Text style={{
-                    color: today && !selected ? colors.warning : selected || inMonth ? colors.foreground : colors.mutedForeground,
+                    color: selected || today ? colors.primary : inMonth ? colors.foreground : colors.mutedForeground,
                     opacity: inMonth || selected ? 1 : 0.45,
                     fontFamily: selected || today ? "Inter_700Bold" : "Inter_500Medium",
                     fontSize: 13,

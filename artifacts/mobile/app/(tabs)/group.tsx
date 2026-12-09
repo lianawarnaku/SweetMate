@@ -691,9 +691,9 @@ export default function GroupChoresScreen() {
                   style={[styles.monthNavBtn, { backgroundColor: colors.muted }]}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Feather name="chevron-left" size={18} color={colors.foreground} />
+                  <Feather name="chevron-left" size={18} color={colors.primary} />
                 </TouchableOpacity>
-                <Text style={[styles.monthLabel, { color: colors.foreground }]}>{monthLabel}</Text>
+                <Text style={[styles.monthLabel, { color: colors.primary }]}>{monthLabel}</Text>
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Next month"
@@ -701,7 +701,7 @@ export default function GroupChoresScreen() {
                   style={[styles.monthNavBtn, { backgroundColor: colors.muted }]}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Feather name="chevron-right" size={18} color={colors.foreground} />
+                  <Feather name="chevron-right" size={18} color={colors.primary} />
                 </TouchableOpacity>
               </Surface>
 
@@ -940,7 +940,7 @@ export default function GroupChoresScreen() {
                       accessibilityLabel={`Add a chore for ${roommate.name}`}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
-                      <Feather name="plus" size={15} color={roommate.color} />
+                      <Feather name="plus" size={15} color={colors.primary} />
                     </TouchableOpacity>
                     {/* Mini health bar for this roommate */}
                     <View style={styles.miniBarContainer}>

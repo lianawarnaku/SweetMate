@@ -66,7 +66,7 @@ export function FloatingActionButton({
       }}
     >
       <GlassControlSurface borderless pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: FAB_SIZE / 2 }]} />
-      <Feather name={icon} size={25} color={colors.foreground} />
+      <Feather name={icon} size={25} color={colors.primary} />
     </SmoothPressable>
   );
 }

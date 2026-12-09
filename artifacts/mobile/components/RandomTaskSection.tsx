@@ -67,7 +67,7 @@ export function RandomTaskSection({ tasks, roommates, chores, currentUserId, tim
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add a random task" disabled={!ready || saving || Boolean(claiming)}
         onPress={() => { setDraft({ id: Crypto.randomUUID(), title: "", mode: "up-for-grabs" }); setFormError(null); }}
         style={[styles.add, { opacity: ready ? 1 : 0.5 }]}>
-        <Feather name="plus" size={17} color={colors.foreground} />
+        <Feather name="plus" size={17} color={colors.primary} />
         <Text style={[styles.buttonText, { color: colors.foreground }]}>Add task</Text>
       </TouchableOpacity>
     </View>
