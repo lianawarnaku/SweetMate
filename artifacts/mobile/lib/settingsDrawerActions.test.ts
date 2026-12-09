@@ -1,3 +1,4 @@
+import * as alertInbox from "./alertInbox.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
@@ -47,6 +48,7 @@ console.log("All drawer destinations, duplicate taps, close/outside/back/escape,
 for (const drawerAvailable of [true,false]) {
  const routed:string[]=[],opens:string[]=[],exports:any={};const jsx=(type:any,props:any)=>({type,props});
  runInNewContext(compile("components/HeaderActions.tsx"),{exports,require:(name:string)=>{
+  if(name==="@/lib/alertInbox")return alertInbox;
   if(name==="react")return{default:{},useSyncExternalStore:(_:any,get:any)=>get()};
   if(name==="@/lib/saveFeedback")return{saveFeedback:{subscribe:()=>()=>{},getSnapshot:()=>({scope:"",issues:[]})}};if(name==="react/jsx-runtime")return{jsx,jsxs:jsx};
   if(name==="@/components/SettingsDrawer")return{useOpenSettingsDrawer:()=>drawerAvailable?()=>opens.push("drawer"):null};

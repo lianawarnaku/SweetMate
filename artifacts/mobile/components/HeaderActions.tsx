@@ -1,3 +1,4 @@
+import { unreadNudge } from "@/lib/alertInbox";
 import { useOpenSettingsDrawer } from "@/components/SettingsDrawer";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -26,9 +27,9 @@ export function HeaderActions() {
   const hasPendingAlert = hasStatusIssue ||
     currentProposedChart?.status === "pending" ||
     nudges.some(
-      (nudge) => nudge.toRoommateId === currentUserId && !nudge.seen,
+      (nudge) => unreadNudge(nudge, currentUserId, appAlerts),
     ) ||
-    appAlerts.some((alert) => !alert.readAt);
+    appAlerts.some((alert) => !alert.readAt && (!alert.recipientId || alert.recipientId === currentUserId));
 
   return (
     <View style={styles.cluster}>

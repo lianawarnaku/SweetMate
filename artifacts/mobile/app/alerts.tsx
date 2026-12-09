@@ -1,3 +1,5 @@
+import { partitionAlertInbox } from "@/lib/alertInbox";
+import type { AppAlert } from "@/context/AppContext";
 import { SaveFeedbackNotice } from "@/components/SaveFeedbackNotice";
 import { saveFeedback } from "@/lib/saveFeedback";
 import { backWithFallback } from "@/lib/navigation";
@@ -55,10 +57,10 @@ export default function AlertsScreen() {
   }, []);
   const busyRef = useRef(false);
   const [overdueExpanded, setOverdueExpanded] = useState(false);
+  const [archiveExpanded, setArchiveExpanded] = useState(false);
+  useEffect(() => { setArchiveExpanded(false); setOverdueExpanded(false); }, [householdId, currentUserId]);
   const proposal = currentProposedChart?.status === "pending" ? currentProposedChart : null;
-  const visibleAlerts = appAlerts.filter(
-    (alert) => !alert.recipientId || alert.recipientId === currentUserId,
-  );
+  const { active: visibleAlerts, archived: archivedAlerts } = partitionAlertInbox(appAlerts, currentUserId, chores);
   const overdueAlerts = visibleAlerts.filter((alert) => alert.type === "overdue-chore");
   const groupOverdueAlerts = overdueAlerts.length >= 3;
   const informationalAlerts = groupOverdueAlerts
@@ -96,6 +98,50 @@ export default function AlertsScreen() {
       busyRef.current = false;
       setBusy(false);
     }
+  };
+
+
+  const renderInformationalAlert = (alert: AppAlert) => {
+    const icon =
+      alert.type === "difficulty-imbalance" ? "bar-chart-2" :
+      alert.type === "overdue-chore" ? "clock" :
+      alert.type === "expense" ? "dollar-sign" :
+      alert.type === "borrowing" ? "repeat" :
+      alert.type === "nudge" ? "bell" :
+      alert.type === "membership" ? "user-plus" : alert.id.startsWith("chart-restart:") ? "rotate-ccw" : "info";
+    return (
+      <TouchableOpacity
+        key={`information:${alert.id}`}
+        accessibilityRole="button"
+        accessibilityLabel={`${alert.readAt ? "" : "Unread "}${alert.title}`}
+        onPress={() => {
+          markAlertRead(alert.id);
+          if (alert.type === "nudge") {
+            if (alert.relatedEntityType === "expense" && alert.relatedEntityId) router.push({ pathname: "/(tabs)/expenses", params: { expenseId: alert.relatedEntityId } });
+            const nudgeId = alert.id.replace(/^nudge:/, "");
+            void acknowledgeNudge(nudgeId).catch(() => {
+              hapticError();
+            });
+          } else if (alert.relatedEntityType === "chore-chart") {
+            router.push("/planning?type=chore-chart" as never);
+          }
+        }}
+        activeOpacity={0.78}
+        style={[styles.nudgeCard, { backgroundColor: colors.card, borderColor: alert.readAt ? colors.border : colors.primary }]}
+      >
+        <View style={[styles.nudgeIcon, { backgroundColor: colors.primary + "14" }]}>
+          <Feather name={icon} size={19} color={colors.primary} />
+        </View>
+        <View style={styles.nudgeCopy}>
+          <View style={styles.alertTitleRow}>
+            {!alert.readAt ? <View style={[styles.unreadDot, { backgroundColor: colors.primary }]} /> : null}
+            <Text style={[styles.nudgeTitle, { color: colors.foreground }]}>{alert.title}</Text>
+          </View>
+          <Text style={[styles.alertMessage, { color: colors.mutedForeground }]}>{alert.message}</Text>
+          <Text style={[styles.meta, { color: colors.mutedForeground }]}>{relativeTime(alert.createdAt)}</Text>
+        </View>
+      </TouchableOpacity>
+    );
   };
 
 
@@ -158,46 +204,7 @@ export default function AlertsScreen() {
               );
             }
             if (feedItem.type === "informational") {
-              const icon =
-                feedItem.alert.type === "difficulty-imbalance" ? "bar-chart-2" :
-                feedItem.alert.type === "overdue-chore" ? "clock" :
-                feedItem.alert.type === "expense" ? "dollar-sign" :
-                feedItem.alert.type === "borrowing" ? "repeat" :
-                feedItem.alert.type === "nudge" ? "bell" :
-                feedItem.alert.type === "membership" ? "user-plus" : feedItem.alert.id.startsWith("chart-restart:") ? "rotate-ccw" : "info";
-              return (
-                <TouchableOpacity
-                  key={`information:${feedItem.id}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${feedItem.alert.readAt ? "" : "Unread "}${feedItem.alert.title}`}
-                  onPress={() => {
-                    markAlertRead(feedItem.id);
-                    if (feedItem.alert.type === "nudge") {
-                      if (feedItem.alert.relatedEntityType === "expense" && feedItem.alert.relatedEntityId) router.push({ pathname: "/(tabs)/expenses", params: { expenseId: feedItem.alert.relatedEntityId } });
-                      const nudgeId = feedItem.alert.id.replace(/^nudge:/, "");
-                      void acknowledgeNudge(nudgeId).catch(() => {
-                        hapticError();
-                      });
-                    } else if (feedItem.alert.relatedEntityType === "chore-chart") {
-                      router.push("/planning?type=chore-chart" as never);
-                    }
-                  }}
-                  activeOpacity={0.78}
-                  style={[styles.nudgeCard, { backgroundColor: colors.card, borderColor: feedItem.alert.readAt ? colors.border : colors.primary }]}
-                >
-                  <View style={[styles.nudgeIcon, { backgroundColor: colors.primary + "14" }]}>
-                    <Feather name={icon} size={19} color={colors.primary} />
-                  </View>
-                  <View style={styles.nudgeCopy}>
-                    <View style={styles.alertTitleRow}>
-                      {!feedItem.alert.readAt ? <View style={[styles.unreadDot, { backgroundColor: colors.primary }]} /> : null}
-                      <Text style={[styles.nudgeTitle, { color: colors.foreground }]}>{feedItem.alert.title}</Text>
-                    </View>
-                    <Text style={[styles.alertMessage, { color: colors.mutedForeground }]}>{feedItem.alert.message}</Text>
-                    <Text style={[styles.meta, { color: colors.mutedForeground }]}>{relativeTime(feedItem.alert.createdAt)}</Text>
-                  </View>
-                </TouchableOpacity>
-              );
+              return renderInformationalAlert(feedItem.alert);
             }
             if (!proposal) return null;
             return (
@@ -243,6 +250,14 @@ export default function AlertsScreen() {
             );
           })
         )}
+        {archivedAlerts.length > 0 && <View style={{ gap: 12 }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Archived alerts, ${archivedAlerts.length}`} accessibilityState={{ expanded: archiveExpanded }} onPress={() => setArchiveExpanded(value => !value)} style={[styles.archiveHeader, { borderTopColor: colors.border }]}>
+            <Feather name="archive" size={18} color={colors.primary} />
+            <Text style={[styles.archiveTitle, { color: colors.foreground }]}>Archive · {archivedAlerts.length}</Text>
+            <Feather name={archiveExpanded ? "chevron-up" : "chevron-down"} size={18} color={colors.primary} />
+          </TouchableOpacity>
+          {archiveExpanded && archivedAlerts.map(renderInformationalAlert)}
+        </View>}
       </ScrollView>
       <ChoreChartApprovalSuccessModal visible={approvalSuccess} onComplete={returnToMySweet} />
 
@@ -258,6 +273,8 @@ const styles = StyleSheet.create({
   markAll: { minWidth: 56, minHeight: 40, alignItems: "center", justifyContent: "center" },
   markAllText: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 13 },
   content: { padding: 16, gap: 12 },
+  archiveHeader: { minHeight: 52, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 8 },
+  archiveTitle: { flex: 1, fontFamily: "Inter_500Medium", fontSize: 15 },
   proposalGroup: { gap: 12 },
   card: { borderWidth: 1, borderRadius: 18, padding: 15 },
   cardTitle: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 20 },

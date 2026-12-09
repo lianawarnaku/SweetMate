@@ -1,3 +1,4 @@
+import { removeCompletedOverdueAlerts } from "@/lib/alertInbox";
 import { expensePairBalances, type NetObligation } from "@/lib/expenseNetting";
 import { planChoreDay, validateChoreDays, type ChoreDayPreference, type ChoreDayOverride } from "@/lib/choreDayPlanning";
 import { invitationDigest, joinedHousehold } from "@/lib/householdInvitations";
@@ -2339,6 +2340,11 @@ export function AppProvider({
       interaction?.cancel();
     };
   }, [appAlerts, borrowItems, choreChart, choreChartStartedAt, chores, currentUserId, customTasks, customTaskSyncMeta, essentialOwned, essentialShortlist, essentialShortlistUpdatedBy, essentialsAssignees, expenses, homeProfile, householdId, liveChart, loaded, roommateStatuses, roommates, session?.user.id, shoppingItems, shoppingLists, shoppingSyncMeta, sleepStartedAt, suppressedAlerts]);
+
+  useEffect(() => {
+    if (!loaded || !choresTableReady) return;
+    setAppAlerts(current => removeCompletedOverdueAlerts(current, chores));
+  }, [loaded, choresTableReady, chores]);
 
   const upsertInformationalAlerts = useCallback((incoming: AppAlert[]) => {
     if (!incoming.length) return;
@@ -5153,9 +5159,9 @@ export function AppProvider({
   // the values that screens consume changed.
   const visibleAppAlerts = useMemo(
     () => householdId
-      ? appAlerts.filter((alert) => alert.deduplicationKey.includes(`:${householdId}:`))
+      ? removeCompletedOverdueAlerts(appAlerts, chores).filter((alert) => alert.deduplicationKey.includes(`:${householdId}:`))
       : [],
-    [appAlerts, householdId],
+    [appAlerts, householdId, chores],
   );
   const plannedChores = useMemo(() => chores.map(chore=>planChoreDay(chore,choreDayPreferences,choreDayOverrides,resolvedHouseholdTimezone)),[chores,choreDayPreferences,choreDayOverrides,resolvedHouseholdTimezone]);
   const householdSummaryClock = useChoreLifecycleNow(plannedChores);
