@@ -3,7 +3,7 @@ import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { colorSchemes, resolveThemeTokens, type ColorScheme, useTheme } from "@/constants/colors";
+import { colorSchemes, resolveThemeTokens, type ColorScheme } from "@/constants/colors";
 import { LEADERBOARD_ENABLED } from "@/constants/featureAvailability";
 import { useAppContext } from "@/context/AppContext";
 import { availableAppTabs } from "@/lib/tabVisibility";
@@ -17,7 +17,6 @@ const SCHEME_LABELS: Record<ColorScheme, string> = {
 };
 
 export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean } = {}) {
-  const colors = useTheme();
   const {
     colorScheme,
     setColorScheme,
@@ -30,9 +29,12 @@ export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean 
     roommateActivityEnabled,
     setRoommateActivityEnabled,
   } = useAppContext();
+  // This requested light card needs dark text and controls in every app accent.
+  const colors = resolveThemeTokens("light", colorScheme);
+  const switchColors = { trackColor: { false: "#8E8E93", true: colors.action }, thumbColor: "#FFFFFF", ios_backgroundColor: "#8E8E93" };
 
   return (
-    <View style={[styles.card, { backgroundColor: embedded ? "transparent" : colors.card, borderColor: colors.border }, embedded && styles.embedded]}>
+    <View style={[styles.card, { backgroundColor: colors.inviteCardSurface, borderColor: colors.border }, embedded && styles.embedded]}>
       <Text style={[styles.title, { color: colors.foreground }, embedded && styles.embeddedTitle]}>App appearance</Text>
       <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>Accent</Text>
       <View style={embedded ? styles.schemeList : styles.schemeGrid}>
@@ -51,7 +53,7 @@ export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean 
                 styles.schemeOption,
                 {
                   borderColor: active ? colors.primary : colors.border,
-                  backgroundColor: colors.background,
+                  backgroundColor: embedded ? "transparent" : colors.background,
                 },
                 embedded && styles.schemeListOption,
               ]}
@@ -77,6 +79,7 @@ export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean 
           Show Roommate Activity
         </Text>
         <AppSwitch
+          {...switchColors}
           value={roommateActivityEnabled}
           onValueChange={setRoommateActivityEnabled}
         />
@@ -87,6 +90,7 @@ export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean 
             Show points & leaderboard
           </Text>
           <AppSwitch
+          {...switchColors}
             value={pointsEnabled}
             onValueChange={setPointsEnabled}
           />
@@ -97,6 +101,7 @@ export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean 
           Show House Monitor
         </Text>
         <AppSwitch
+          {...switchColors}
           value={plantEnabled}
           onValueChange={setPlantEnabled}
         />
@@ -123,7 +128,7 @@ export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean 
 }
 
 const styles = StyleSheet.create({
-  embedded: { marginHorizontal: 0, borderWidth: 0, borderRadius: 0, padding: 0 },
+  embedded: { marginHorizontal: 0, borderWidth: 0, borderRadius: 22, padding: 18 },
   embeddedTitle: { fontSize: 14 },
   schemeList: { gap: 0 },
   schemeListSlot: { width: "100%" },
