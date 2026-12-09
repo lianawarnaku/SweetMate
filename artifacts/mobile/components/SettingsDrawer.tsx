@@ -95,7 +95,7 @@ export function SettingsDrawer({ children }: { children: React.ReactNode }) {
           </View>
           <ScrollView contentContainerStyle={styles.items} showsVerticalScrollIndicator={false}>
             {SETTINGS_DRAWER_SECTIONS.map((section, index) => <Pressable key={section.id} accessibilityRole="button" accessibilityLabel={`Open ${section.label} settings`}
-              onPress={() => select(section.id)} style={({ pressed }) => [styles.item, { backgroundColor: pressed ? colors.muted : "transparent", borderBottomColor: colors.textSecondary, borderBottomWidth: index === SETTINGS_DRAWER_SECTIONS.length - 1 ? 0 : 2 }]}>
+              onPress={() => select(section.id)} style={({ pressed }) => [styles.item, { backgroundColor: pressed ? colors.muted : "transparent", borderBottomColor: colors.primary, borderBottomWidth: index === SETTINGS_DRAWER_SECTIONS.length - 1 ? 0 : 2 }]}>
               <Text style={[styles.label, { color: colors.foreground }]}>{section.label}</Text>
             </Pressable>)}
           </ScrollView>
