@@ -51,14 +51,19 @@ const makeNode=(type:any,props:any)=>({type,props});
 const burstModules:any={
  react:{useRef:(value:any)=>({current:value}),useEffect:()=>{}},
  'react/jsx-runtime':{jsx:makeNode,jsxs:makeNode},
- 'react-native':{Animated:{Value:class{interpolate(value:any){return value;}},View:'Animated.View'},View:'View',StyleSheet:{create:(x:any)=>x}},
+ 'react-native':{useWindowDimensions:()=>({width:390,height:844}),Animated:{Value:class{interpolate(value:any){return value;}},View:'Animated.View'},View:'View',StyleSheet:{create:(x:any)=>x}},
  'react-native-screens':{},'@/hooks/useAccessibilityPreferences':{},'@/context/AppContext':{},'@/lib/checkboxConfetti':{},'@/constants/colors':{},
 };
 const burstExports:any={};runInNewContext(burstJs,{exports:burstExports,require:(name:string)=>{assert(name in burstModules,name);return burstModules[name];}});
 for(const accent of ['#E52B83','#17304F','#593B2B']){
  const tree=burstExports.renderBurst({x:50,y:100,accent});const pieces=tree.props.children;
- assert.equal(pieces.length,48);
+ assert.equal(pieces.length,64);
+ const paths=pieces.map((piece:any)=>piece.props.style.transform[1].translateY.outputRange);
+ assert(paths.every((path:number[])=>path[2]<-100),"swift discharge travels upward within 160ms");
+ assert(paths.every((path:number[])=>Math.min(...path)<-150),"every piece clears the row on launch");
+ assert(paths.filter((path:number[])=>Math.min(...path)<-230).length>=paths.length/2,"the main fountain reaches well above the task");
+ assert(paths.every((path:number[])=>path.at(-1)!>path[20]),"paper falls after the apex");
  const colors=pieces.map((piece:any)=>piece.props.style.borderBottomColor??piece.props.style.backgroundColor);
- assert.equal(colors.filter((c:string)=>c==='#FFFFFF').length,24);
- assert.equal(colors.filter((c:string)=>c===accent).length,24);
+ assert.equal(colors.filter((c:string)=>c==='#FFFFFF').length,32);
+ assert.equal(colors.filter((c:string)=>c===accent).length,32);
 }

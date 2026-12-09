@@ -43,3 +43,11 @@ keeps its existing path. Covered chores, schedule/personal items and Shopping.
 Verified real Group and My Sweet completions in the local six-person app: one
 burst, 48 particles, exactly 24 white and 24 selected pink. An unchecked
 “Confetti demo check” chore is available in Shay's local session for retesting.
+
+Tiimo motion refinement (December 9): reviewed the owner's Mobbin video
+https://mobbin.com/screens/c205c388-cfcd-404d-af31-37a6418911bc . The burst now
+uses a swift tall upward impulse with drag, individual apexes and gentler falling
+speeds, inward spread near screen edges, tumbling paper ovals/strips/curls and
+a final fade. Lifetime is 3.2 seconds, a little shorter than the reference.
+64 pieces remain evenly split: 32 white, 32 selected accent. Verified in the real
+local app, with tests for upward launch, height, descent and color balance.
