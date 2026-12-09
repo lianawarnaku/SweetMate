@@ -1,9 +1,10 @@
+import { TimeWheelField } from "@/components/TimeWheelField";
 import { useModalDismissal } from "@/hooks/useModalDismissal";
 import { compareScheduleItems } from "@/lib/privatePersonalTasks";
 import { saveFeedback } from "@/lib/saveFeedback";
 import { SaveFeedbackNotice } from "@/components/SaveFeedbackNotice";
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, AppState, KeyboardAvoidingView, Linking, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, AppState, KeyboardAvoidingView, Linking, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -135,7 +136,7 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
   const save = async () => {
     if (!selectedItem || !isTask || working.current || selectedPending) return;
     const valid = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-    if ((start || end) && (!valid(start) || !valid(end) || end <= start)) { setError("Use HH:MM (24-hour time), with the end after the start."); return; }
+    if ((start || end) && (!valid(start) || !valid(end) || end <= start)) { setError("Choose both a start and end time, with the end after the start."); return; }
     const stamp = (value: string) => householdDueDate(day, Number(value.slice(0, 2)), timezone, Number(value.slice(3, 5)));
     working.current = true; setSaving(true); setError(null);
     try { await onUpdateItem(selectedItem.id, { period: effectivePeriod, ...(start && end ? { start: stamp(start), end: stamp(end) } : { clearTime: true }) }); setSelectedId(null); }
@@ -210,8 +211,8 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
               {hasTimeBlock && <Text style={[styles.meta, { color: colors.mutedForeground }]}>Day or Night follows the start time. Clear both times to choose it manually.</Text>}
               <Text style={[styles.meta, { color: colors.mutedForeground }]}>Optional time block · 24-hour time</Text>
               <View style={styles.row}>
-                <View style={styles.copy}><Text style={[styles.meta, { color: colors.mutedForeground }]}>Start</Text><TextInput accessibilityLabel="Task start time, HH:MM" value={start} onChangeText={setStart} placeholder="09:00" placeholderTextColor={colors.mutedForeground} editable={!saving && !selectedPending} maxLength={5} style={[styles.input, { color: colors.foreground, backgroundColor: colors.muted }]} /></View>
-                <View style={styles.copy}><Text style={[styles.meta, { color: colors.mutedForeground }]}>End</Text><TextInput accessibilityLabel="Task end time, HH:MM" value={end} onChangeText={setEnd} placeholder="10:00" placeholderTextColor={colors.mutedForeground} editable={!saving && !selectedPending} maxLength={5} style={[styles.input, { color: colors.foreground, backgroundColor: colors.muted }]} /></View>
+                <View style={styles.copy}><Text style={[styles.meta, { color: colors.mutedForeground }]}>Start</Text><TimeWheelField accessibilityLabel="Task start time" value={start} onChange={setStart} defaultTime="09:00" timezone={timezone} optional disabled={saving || selectedPending} /></View>
+                <View style={styles.copy}><Text style={[styles.meta, { color: colors.mutedForeground }]}>End</Text><TimeWheelField accessibilityLabel="Task end time" value={end} onChange={setEnd} defaultTime="10:00" timezone={timezone} optional disabled={saving || selectedPending} /></View>
               </View>
               <Text style={[styles.meta, { color: colors.mutedForeground }]}>Task checkmarks and added times are saved in SweetMate.</Text>
             </>}

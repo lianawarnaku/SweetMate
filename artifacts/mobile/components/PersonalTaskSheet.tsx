@@ -7,7 +7,7 @@ import {useAccessibilityPreferences} from '@/hooks/useAccessibilityPreferences';
 import {GlassButton} from '@/components/GlassButton';
 import {GlassModalBackdrop,GlassModalSurface} from '@/components/GlassModalSurface';
 import {AppSwitch} from '@/components/AppSwitch';
-import {TaskTimeWheel} from '@/components/TaskTimeWheel';
+import {TimeWheelField, timeWheelLabel} from '@/components/TimeWheelField';
 import {KEYBOARD_BEHAVIOR} from '@/lib/keyboard';
 import {validatePersonalTask,type PersonalTaskDraft} from '@/lib/privatePersonalTasks';
 export function PersonalTaskSheet({draft,onSave,onDelete,onClose}:{draft:PersonalTaskDraft;onSave:(draft:PersonalTaskDraft)=>Promise<void>;onDelete:(draft:PersonalTaskDraft)=>Promise<void>;onClose:()=>void}){
@@ -19,7 +19,7 @@ export function PersonalTaskSheet({draft,onSave,onDelete,onClose}:{draft:Persona
  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:16}}><TextInput accessibilityLabel="Personal task name" value={title} onChangeText={setTitle} maxLength={160} editable={!busy} placeholder="What would you like to do?" placeholderTextColor={colors.mutedForeground} style={[styles.input,{color:colors.foreground,backgroundColor:colors.input,borderColor:colors.border}]}/>
  <View style={{gap:8}}><Text style={[styles.label,{color:colors.foreground}]}>Date {timed?'':'(optional)'}</Text><CalendarDateField accessibilityLabel="Personal task date" value={date} onChange={setDate} disabled={busy} optional={!timed} />{!!date&&!timed&&<GlassButton tone="neutral" disabled={busy} onPress={()=>setDate('')}><Text style={{ fontFamily: "Inter_400Regular",color:colors.foreground}}>No date</Text></GlassButton>}</View>
  <View style={styles.row}><Text style={[styles.label,{color:colors.foreground}]}>Set a time (optional)</Text><AppSwitch value={timed} onValueChange={setTimed} disabled={busy} accessibilityLabel="Set a time for personal task"/></View>
- {timed&&<><TaskTimeWheel value={time} onChange={setTime} disabled={busy}/><Text style={[styles.meta,{color:colors.mutedForeground}]}>{time} · {draft.timezone}. Appears in time order with your Google Calendar events.</Text></>}
+ {timed&&<><TimeWheelField accessibilityLabel="Personal task time" value={time} onChange={setTime} disabled={busy} timezone={draft.timezone}/><Text style={[styles.meta,{color:colors.mutedForeground}]}>{timeWheelLabel(time)} · {draft.timezone}. Appears in time order with your Google Calendar events.</Text></>}
  {!timed&&<Text style={[styles.meta,{color:colors.mutedForeground}]}>Shown under Any time. Undated tasks stay visible until completed.</Text>}
  {!!error&&<Text accessibilityRole="alert" style={[styles.meta,{color:colors.destructive}]}>{error}</Text>}
  {draft.revision!==undefined&&<GlassButton tone="neutral" disabled={busy} onPress={()=>setConfirmDelete(true)}><Text style={{ fontFamily: "Inter_400Regular",color:colors.destructive}}>Delete personal task</Text></GlassButton>}

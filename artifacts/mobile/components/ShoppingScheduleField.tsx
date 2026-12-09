@@ -1,11 +1,12 @@
+import { TimeWheelField } from "@/components/TimeWheelField";
 import { CalendarDateField } from "@/components/CalendarDateField";
 import React, { useState } from "react";
-import { Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Keyboard, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { GlassButton } from "@/components/GlassButton";
 import { useTheme } from "@/constants/colors";
 import { householdDateKey } from "@/lib/choreTimezone";
-import { formatShoppingSchedule, shoppingTimeFromClock, type ShoppingSchedule } from "@/lib/shoppingSchedule";
+import { formatShoppingSchedule, validShoppingTime, type ShoppingSchedule } from "@/lib/shoppingSchedule";
 
 export function ShoppingScheduleField({ value, onChange, onEditingChange, timezone, disabled = false }: {
   value?: ShoppingSchedule; disabled?: boolean;
@@ -16,26 +17,21 @@ export function ShoppingScheduleField({ value, onChange, onEditingChange, timezo
   const colors = useTheme();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState("");
-  const [hour, setHour] = useState("9");
-  const [minute, setMinute] = useState("00");
-  const [period, setPeriod] = useState<"AM" | "PM">("AM");
-  const [error, setError] = useState<string | null>(null);
+  const [time, setTime] = useState("09:00");
   const close = () => { setOpen(false); onEditingChange(false); Keyboard.dismiss(); };
   const edit = () => {
     if (disabled) return;
     Keyboard.dismiss();
     const day = value?.date ?? householdDateKey(new Date(), timezone);
-    const [h, m] = (value?.time ?? "09:00").split(":").map(Number);
     setDate(day);
-    setHour(String(h % 12 || 12)); setMinute(String(m).padStart(2, "0")); setPeriod(h >= 12 ? "PM" : "AM");
-    setError(null); setOpen(true); onEditingChange(true);
+    setTime(validShoppingTime(value?.time) ?? "09:00");
+    setOpen(true); onEditingChange(true);
   };
   const save = () => {
-    const time = shoppingTimeFromClock(hour, minute, period);
-    if (!time) { setError("Enter an hour from 1–12 and minutes from 00–59."); return; }
+    if (disabled) return;
     onChange({ date, time }); close();
   };
-  const input = [styles.clockInput, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.cardElevated }];
+
   return <View style={styles.root}>
     <View style={styles.buttonRow}>
       <GlassButton tone="neutral" disabled={disabled} onPress={edit} accessibilityLabel={value ? "Change shopping calendar date and time" : "Add shopping to calendar"} style={styles.calendarButton}>
@@ -49,16 +45,7 @@ export function ShoppingScheduleField({ value, onChange, onEditingChange, timezo
     </View>
     {open && <View style={[styles.picker, { borderColor: colors.border }]}>
       <CalendarDateField accessibilityLabel="Shopping date" value={date} onChange={setDate} today={householdDateKey(new Date(), timezone)} disabled={disabled} />
-      <View style={styles.clock}>
-        <Text style={[styles.buttonText, { color: colors.foreground }]}>Time</Text>
-        <TextInput accessibilityLabel="Shopping hour" value={hour} onChangeText={setHour} keyboardType="number-pad" maxLength={2} selectTextOnFocus selectionColor={colors.foreground} style={input} />
-        <Text style={{ fontFamily: "Inter_400Regular", color: colors.foreground }}>:</Text>
-        <TextInput accessibilityLabel="Shopping minutes" value={minute} onChangeText={setMinute} keyboardType="number-pad" maxLength={2} selectTextOnFocus selectionColor={colors.foreground} style={input} />
-        {(["AM", "PM"] as const).map(value => <TouchableOpacity key={value} accessibilityRole="radio" accessibilityState={{ checked: period === value }} aria-checked={period === value} accessibilityLabel={value} onPress={() => setPeriod(value)} style={[styles.period, { backgroundColor: period === value ? colors.action : colors.muted }]}>
-          <Text style={[styles.buttonText, { color: period === value ? colors.actionForeground : colors.foreground }]}>{value}</Text>
-        </TouchableOpacity>)}
-      </View>
-      {error && <Text accessibilityRole="alert" style={{ fontFamily: "Inter_400Regular", color: colors.destructive }}>{error}</Text>}
+      <TimeWheelField accessibilityLabel="Shopping time" value={time} onChange={setTime} timezone={timezone} disabled={disabled} />
       <View style={styles.actions}>
         <GlassButton tone="neutral" onPress={close} style={styles.action}><Text style={[styles.buttonText, { color: colors.foreground }]}>Cancel</Text></GlassButton>
         <GlassButton onPress={save} style={styles.action}><Text style={[styles.buttonText, { color: colors.actionForeground }]}>Done</Text></GlassButton>

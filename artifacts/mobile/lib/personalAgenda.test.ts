@@ -51,6 +51,7 @@ function fixture(count = 2, customItems?: schedule.PersonalScheduleItem[]) {
     "react-native-safe-area-context": { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     "@/lib/saveFeedback": { saveFeedback },
     "@/components/SaveFeedbackNotice": { SaveFeedbackNotice: "SaveFeedbackNotice" },
+    "@/components/TimeWheelField": { TimeWheelField: "TimeWheelField" },
     "@/components/GlassButton": { GlassButton: "GlassButton" }, "@/components/GlassModalSurface": { GlassModalBackdrop: "GlassModalBackdrop", GlassModalSurface: "GlassModalSurface" },
     "@/components/Surface": { Surface: "Surface" }, "@/components/GlassCheckCircle": { GlassCheckCircle: "GlassCheckCircle" },
     "@/components/CompletionMotion": { CompletionMotion: "CompletionMotion", CompletionText: "CompletionText" },
@@ -165,10 +166,10 @@ action(tree, "Mark incomplete in SweetMate: Timed event").props.onPress(); await
 action(f.render(), "Done").props.onPress();
 action(f.render(), "View details: Untimed task").props.onPress();
 tree = f.render();
-assert(nodes(tree).some(node => node.props.accessibilityLabel === "Task start time, HH:MM"), "tasks must retain their local scheduling editor");
+assert(nodes(tree).some(node => node.props.accessibilityLabel === "Task start time"), "tasks must retain their local scheduling editor");
 action(tree, "Night").props.onPress();
-action(f.render(), "Task start time, HH:MM").props.onChangeText("13:00");
-action(f.render(), "Task end time, HH:MM").props.onChangeText("14:00");
+action(f.render(), "Task start time").props.onChange("13:00");
+action(f.render(), "Task end time").props.onChange("14:00");
 action(f.render(), "Save").props.onPress(); await settle();
 assert.equal(f.updates.at(-1)?.id, "task");
 assert.equal(f.updates.at(-1)?.update.start, "2026-11-25T18:00:00.000Z");
@@ -199,13 +200,13 @@ console.log("Imported item row/detail/checkbox runtime checks passed: immediate 
 
 const timedEditor = fixture();
 action(timedEditor.render(), "View details: Untimed task").props.onPress();
-action(timedEditor.render(), "Task start time, HH:MM").props.onChangeText("18:15");
-action(timedEditor.render(), "Task end time, HH:MM").props.onChangeText("18:45");
+action(timedEditor.render(), "Task start time").props.onChange("18:15");
+action(timedEditor.render(), "Task end time").props.onChange("18:45");
 assert(action(timedEditor.render(), "Night").props.accessibilityState.checked, "18:15 must automatically select Night");
 assert(action(timedEditor.render(), "Day").props.disabled, "timed tasks explain why their period is derived from Start");
 action(timedEditor.render(), "Day").props.onPress();
-assert.equal(action(timedEditor.render(), "Task start time, HH:MM").props.value, "18:15", "period controls must never erase an entered start time");
-assert.equal(action(timedEditor.render(), "Task end time, HH:MM").props.value, "18:45", "period controls must never erase an entered end time");
+assert.equal(action(timedEditor.render(), "Task start time").props.value, "18:15", "period controls must never erase an entered start time");
+assert.equal(action(timedEditor.render(), "Task end time").props.value, "18:45", "period controls must never erase an entered end time");
 action(timedEditor.render(), "Save").props.onPress(); await settle();
 assert.equal(timedEditor.updates.at(-1)?.update.period, "night");
 assert.equal(timedEditor.updates.at(-1)?.update.start, "2026-11-25T23:15:00.000Z");
