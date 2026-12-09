@@ -47,7 +47,7 @@ export async function deleteAuthenticatedAccount(): Promise<void> {
 export async function clearDeletedAccountStorage(userId:string){
   const keys=await AsyncStorage.getAllKeys();
   // Preserve other signed-in people's device data and all unrelated app keys.
-  await AsyncStorage.multiRemove(keys.filter(key=>key.startsWith(`sweetmate:user:${userId}:`) ||
+  await AsyncStorage.multiRemove(keys.filter(key=>key.startsWith(`sweetmate:user:${userId}:`) || key.startsWith(`sweetmate:apple-calendar:v1:${userId}:`) ||
     key===`@sweetmate/reminder-outbox/v1/${encodeURIComponent(userId)}` || key===`sweetmate:operations:v1:${userId}` || key.startsWith(`sweetmate:expenses:outbox:v1:${userId}:`) ||
     key===`sweetmate:user-preferences:v1:${userId}` || key===`sweetmate:analytics-id:v1:${userId}` ||
     key===`sweetmate:telemetry-preferences:v1:${userId}` || key===`sweetmate:analytics-first:v1:${userId}` ||

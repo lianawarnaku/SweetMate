@@ -66,3 +66,11 @@ test("confirmation source keeps the existing provider and app-opening path", asy
 test("an unknown path remains a genuine 404", async () => {
   assert.equal((await render("/qa-nonexistent-page")).status, 404);
 });
+
+test("policy distinguishes local Apple Calendar imports from Google server access", async () => {
+  const { html } = await render('/privacy');
+  for (const phrase of ['Optional Apple Calendar imports', 'Full Access', 'local app storage', 'not uploaded to SweetMate', 'Stop importing Apple Calendar', 'Other', 'Original'])
+    assert(html.includes(phrase), `missing Apple Calendar explanation: ${phrase}`);
+  assert(html.includes('does not add, edit, or delete events in Apple Calendar'));
+  assert(html.includes('does not receive your Apple ID password'));
+});

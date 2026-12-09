@@ -88,3 +88,29 @@ and final evidence are recorded in the companion release audit.
 Sources: [Apple data definitions and linked-data guidance](https://developer.apple.com/app-store/app-privacy-details/),
 [PostHog retention](https://posthog.com/docs/data/events-retention),
 [PostHog storage and deletion](https://posthog.com/docs/privacy/data-storage#data-deletion).
+
+
+## December 9 prepared Apple Calendar connector
+
+Source includes optional device-based, import-only EventKit calendar access.
+Selected event titles, dates/times, identifiers and SweetMate checkmarks stay in
+local AsyncStorage, scoped to the account and household. No Apple Calendar OAuth
+tokens or Apple ID passwords are collected. Imported content is not sent to the
+backend or name analytics; widgets receive aggregate counts on the same device.
+Under Apple's on-device-only guidance, these local imports do not add a collected
+data type to the App Store privacy label. Reassess if server sync, analytics,
+attachments or support exports later transmit calendar data off-device.
+This is a prepared-source assessment, not a change published to App Store Connect
+or proof of native verification. The connector needs a future requested phone
+build. Public policy wording distinguishes versions that offer the connector.
+
+December 9 policy publication: updated `/privacy` and `/delete-account` on the
+existing Cloudflare Pages project `sweetmate-website`, first via the
+`privacy-apple-dec9` preview, then production using the exact same 26-file static
+ZIP. Public content and security-header checks passed for both environments;
+production email obfuscation was accounted for. `sweetmate.info` remains Active
+with SSL enabled. No DNS, auth provider, Google verification, App Store Connect,
+paid service, or native release settings were changed. Website rendered HTML
+checks: 11 passed; static export checks: 9 passed. Workspace typecheck and all
+159 mobile test programs passed, including per-account Apple cache deletion.
+The native cache-cleanup correction is prepared for the next requested phone build.

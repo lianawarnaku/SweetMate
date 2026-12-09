@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import ts from 'typescript';
+const source=readFileSync('lib/accountDeletion.ts','utf8');
+const ast=ts.createSourceFile('accountDeletion.ts',source,ts.ScriptTarget.Latest,true);
+const cleanup=ast.statements.find(node=>ts.isFunctionDeclaration(node)&&node.name?.text==='clearDeletedAccountStorage');
+assert(cleanup);
+const keys=['sweetmate:apple-calendar:v1:me:home','sweetmate:apple-calendar:v1:me:another-home','sweetmate:apple-calendar:v1:other:home','sweetmate:apple-calendar:v1:me-too:home','unrelated'];
+let removed:string[]=[];
+const exports:any={};
+runInNewContext(ts.transpileModule(cleanup.getText(ast),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,AsyncStorage:{getAllKeys:async()=>keys,multiRemove:async(values:string[])=>{removed=values;}}});
+await exports.clearDeletedAccountStorage('me');
+assert.deepEqual(Array.from(removed),keys.slice(0,2),'deletion clears all of this user’s Apple caches while preserving other accounts');
+console.log('Apple calendar account deletion isolates and clears local caches.');

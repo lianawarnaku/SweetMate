@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "How SweetMate handles account, household, Google sign-in, and optional Google Calendar and Tasks information.",
+  description: "How SweetMate handles account, household, Google sign-in, and optional Google and Apple Calendar connections.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       <article className="legal-card">
         <p className="eyebrow">Legal</p>
         <h1>Privacy Policy</h1>
-        <p className="updated">Last updated December 8, 2026</p>
+        <p className="updated">Last updated December 9, 2026</p>
         <p>
           SweetMate is operated by Liana Amanthi Warnakulasooriya in Massachusetts,
           United States. This policy explains how SweetMate collects, uses, stores,
@@ -44,14 +44,14 @@ export default function PrivacyPage() {
           Personal tasks store the title, date, optional time, timezone, and
           completion state you choose. These records belong to your account and
           are not shown to household members. They are separate from shared chores
-          and from imported Google Calendar and Tasks entries.
+          and from imported Google Calendar, Google Tasks, and Apple Calendar entries.
         </p>
 
         <h2>Location</h2>
         <p>
           SweetMate does not request or use GPS location or track where you are.
           Roommate availability statuses are chosen manually; they are not
-          determined from GPS or background location monitoring. Google Calendar event locations are
+          determined from GPS or background location monitoring. Google and Apple Calendar event locations are
           not imported into your SweetMate schedule. Information you voluntarily
           type into a chore, shopping item or other free-text field may itself
           contain an address or place; avoid including sensitive information.
@@ -115,6 +115,49 @@ export default function PrivacyPage() {
           already exported to Google Calendar. Delete those copies in Google
           Calendar if you no longer want them. Revoking a Google authorization
           may require you to authorize Google sign-in or Calendar again.
+        </p>
+
+        <h2>Optional Apple Calendar imports</h2>
+        <p>
+          App versions offering Apple Calendar imports can read events from the
+          calendars you select on your iPhone or iPad and show them privately in
+          My Sweet. This connection uses Apple’s on-device calendar framework;
+          SweetMate does not receive your Apple ID password or an Apple Calendar
+          authorization token. Apple requires Full Access permission to read
+          existing events. SweetMate uses this access only to import events and
+          does not add, edit, or delete events in Apple Calendar.
+        </p>
+        <p>
+          SweetMate saves selected calendar identifiers, imported event titles,
+          dates, start and end times where available, source identifiers, and
+          SweetMate completion checkmarks in local app storage. Calendar names
+          and account/source labels are displayed so you can choose what to
+          import. SweetMate does not save event notes, locations, or attendee details
+          in these imports.
+          Apple imports and their checkmarks are specific to your SweetMate
+          account, household, and device. They are not uploaded to SweetMate’s
+          servers, shown to household members, or included in optional name-sharing
+          analytics. They do not synchronize to your other devices through SweetMate.
+          Local app data may also be included in backups controlled by your
+          device settings.
+        </p>
+        <p>
+          Checking an Apple event completes it only in SweetMate. Imports refresh
+          while you use or return to the app; a local cache may show the last
+          imported version when a refresh fails. Individual recurring occurrences
+          have separate checkmarks. The My Sweet widget uses aggregate completion
+          counts; event titles and calendar credentials are not passed to the widget.
+        </p>
+        <p>
+          Use Stop importing Apple Calendar in the connection settings to remove
+          the saved imports, selections, and checkmarks for that account and
+          household on that device. You can also revoke Calendar permission in
+          iPhone or iPad Settings; SweetMate checks permission when refreshing
+          and hides imports if access is no longer allowed. Revoking permission
+          alone is not a request to delete your SweetMate account. Neither
+          action changes the original events or the calendar accounts managed
+          by Apple or your calendar provider. Check the settings on each device
+          where you enabled imports.
         </p>
 
         <h2>Limited use of Google user data</h2>
@@ -198,7 +241,7 @@ export default function PrivacyPage() {
         <p>
           This choice does not upload past entries, scan your household’s saved
           records, collect edits or completion text, or include imported Google
-          Calendar/Tasks content. It does not add notes, descriptions, amounts,
+          Calendar/Tasks or Apple Calendar content. It does not add notes, descriptions, amounts,
           payment information, account display names, email fields, invite codes,
           record/household IDs, Google credentials, receipts or profile photos to
           these name events. Those fields may still be processed separately to
@@ -289,7 +332,7 @@ export default function PrivacyPage() {
         </p>
         <p>
           Account information is kept while needed to provide SweetMate and
-          address security, support, or legal requirements. Calendar connection
+          address security, support, or legal requirements. Google Calendar connection
           tokens are retained until disconnection or account deletion, with
           cached access tokens replaced as needed. Technical logs, backups,
           analytics, and diagnostics follow the relevant provider’s configured
@@ -307,7 +350,11 @@ export default function PrivacyPage() {
           removes your login, profile, private personal tasks, memberships, device
           registrations, feedback, Calendar credentials, and imported schedule entries. If provider
           confirmation fails, deletion may stop so you can retry or contact
-          support.
+          support. In versions offering Apple Calendar imports, successful
+          in-app account deletion also clears that account’s saved Apple imports
+          and checkmarks from the device where deletion is completed. Other
+          devices may retain local app data until it is cleared there. Original
+          Apple Calendar events are not deleted.
         </p>
         <p>
           Shared financial and borrowing records remain for other household
