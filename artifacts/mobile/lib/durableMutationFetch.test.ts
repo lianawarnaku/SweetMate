@@ -284,6 +284,7 @@ console.log("Write-pause HTTP 503 retains the exact pending journal and resumes 
   assert.equal(failed.status, 422);
   const issue = feedback.getSnapshot().issues[0];
   assert(issue.resolution);
+  assert.deepEqual(Array.from(issue.itemNames ?? []), ["Milk"], "save notices receive the actual unsaved item names");
   assert.match(issue.resolution.message, /Milk/);
   const count = requests.length;
   // Reconnecting while a user reads the confirmation must not invalidate the same review.

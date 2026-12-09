@@ -219,6 +219,8 @@ export function createDurableMutationFetch(options: {
           await getEngine().archiveRejected(scope, ids);
           recoveryListeners.forEach(listener => listener());
         } } : undefined,
+        undefined,
+        names,
       );
       tickets.set(key, ticket);
       if (reviewable) reviewSignatures.set(key, reviewSignature);

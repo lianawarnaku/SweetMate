@@ -1,6 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useNotificationPreferences, notificationPreferences } from "@/lib/notificationPreferences";
-import { useAppPopup } from "@/components/AppPopupProvider";
 import React, { useEffect, useSyncExternalStore } from "react";
 import { AppState, StyleSheet, Text, View } from "react-native";
 import { usePathname } from "expo-router";
@@ -23,7 +22,6 @@ export function SaveFeedbackNotice({
   inbox?: boolean;
 }) {
   const colors = useTheme();
-  const { showPopup } = useAppPopup();
   const snapshot = useSyncExternalStore(
     saveFeedback.subscribe,
     saveFeedback.getSnapshot,
@@ -43,14 +41,15 @@ export function SaveFeedbackNotice({
     return () => saveFeedback.showInline(scope, onlyKey, false);
   }, [scope, onlyKey, inline]);
   const failed = issues.filter((issue) => (inbox || !issue.bannerDismissed) && (inbox || issue.phase === "failed"));
-  const reviewable = failed.find(issue => issue.resolution);
   if (!failed.length) return null;
-  const actionLabel = reviewable ? "Review" : failed.length === 1 ? failed[0].actionLabel ?? "Retry" : "Retry";
+  const retryable = failed.filter(issue => !issue.resolution && issue.actionLabel !== "Review");
   const labels = [...new Set(failed.map((issue) => issue.label))];
-  const message =
-    failed.length === 1 && failed[0].failureMessage
-      ? failed[0].failureMessage
-      : `Save not confirmed · ${labels.join(", ")}`;
+  const saveIssues = failed.filter(issue => !issue.key.startsWith("status:"));
+  const unsaved = [...new Set(saveIssues.flatMap(issue => issue.itemNames?.length ? issue.itemNames : [issue.label]))];
+  const message = saveIssues.length
+    ? `Couldn’t save: ${unsaved.join(", ")}.`
+    : failed.map(issue => issue.failureMessage ?? `${issue.label} is unavailable.`).join(" ");
+  const actionLabel = "Retry";
   const notice = (
     <View
       testID="save-feedback-notice"
@@ -77,20 +76,11 @@ export function SaveFeedbackNotice({
         </Text>
 
       </View>
-      {failed.some(issue => issue.phase === "failed") && (
+      {retryable.some(issue => issue.phase === "failed") && (
         <GlassButton
           tone="neutral"
-          accessibilityLabel={reviewable ? "Review rejected saved change" : failed.every(issue => issue.key.startsWith("status:")) ? `${actionLabel} ${labels.join(", ")}` : "Retry failed saves"}
-          onPress={() => {
-            if (!reviewable?.resolution) { void Promise.all(failed.map(issue => saveFeedback.retry(scope, issue.key))); return; }
-            const resolution = reviewable.resolution;
-            showPopup({ title: `Review ${reviewable.label.toLowerCase()} save`, message: resolution.message, actions: [
-              { label: "Cancel" },
-              { label: "Keep saved household data", primary: true, onPress: async () => {
-                await saveFeedback.resolve(scope, reviewable.key, resolution.token).catch(() => showPopup({ title: "Couldn’t resolve this saved change", message: "The change is still kept on this device. Reopen the review and try again.", actions: [{ label: "OK" }] }));
-              } },
-            ] });
-          }}
+          accessibilityLabel={failed.every(issue => issue.key.startsWith("status:")) ? `${actionLabel} ${labels.join(", ")}` : "Retry failed saves"}
+          onPress={() => { void Promise.all(retryable.map(issue => saveFeedback.retry(scope, issue.key))); }}
           style={styles.retry}
         >
           <Text style={[styles.retryText, { color: colors.foreground }]}>

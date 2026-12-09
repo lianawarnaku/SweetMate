@@ -3,6 +3,7 @@ export type SaveIssue = {
   label: string;
   phase: "pending" | "failed";
   failureMessage?: string;
+  itemNames?: readonly string[];
   bannerDismissed?: boolean;
   attentionRequired?: boolean;
   actionLabel?: "Retry" | "Review";
@@ -84,11 +85,12 @@ export class SaveFeedbackStore {
       scope: this.snapshot.scope,
       inlineKeys: [...this.inlineKeys],
       issues: [...this.entries.values()].map(
-        ({ key, label, phase, failureMessage, resolution, token, actionLabel, attentionRequired }) => ({
+        ({ key, label, phase, failureMessage, itemNames, resolution, token, actionLabel, attentionRequired }) => ({
           key,
           label,
           phase,
           failureMessage,
+          itemNames,
           actionLabel,
           attentionRequired,
           bannerDismissed: this.dismissed.has(key),
@@ -133,6 +135,7 @@ export class SaveFeedbackStore {
     failureMessage?: string,
     resolution?: { message: string; run: () => Promise<unknown> },
     actionLabel?: "Retry" | "Review",
+    itemNames?: readonly string[],
   ) {
     if (!scope || this.snapshot.scope !== scope) return null;
     const token = ++this.revision;
@@ -144,6 +147,7 @@ export class SaveFeedbackStore {
       token,
       retry,
       failureMessage,
+      itemNames,
       resolution,
       actionLabel,
     });

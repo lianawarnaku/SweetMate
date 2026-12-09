@@ -107,10 +107,10 @@ const nodes = (v: any): any[] =>
         ? []
         : [v, ...nodes(v.props?.children)];
 const text = (v: any): string =>
-  v == null
+  v == null || typeof v === "boolean"
     ? ""
     : Array.isArray(v)
-      ? v.map(text).join(" ")
+      ? v.map(text).filter(Boolean).join(" ")
       : typeof v === "object"
         ? text(v.props?.children)
         : String(v);
@@ -131,7 +131,7 @@ assert.equal(
 assert.equal(render(), null, "long-running saves also remain silent");
 store.finish(ticket, true);
 let tree = render();
-assert.match(text(tree), /Save not confirmed.*Shopping/);
+assert.match(text(tree), /Couldn’t save: Shopping/);
 assert(nodes(tree).some((node) => node.props?.accessibilityRole === "alert"));
 const retryButton = nodes(tree).find(
   (node) => node.props?.accessibilityLabel === "Retry failed saves",
@@ -148,17 +148,18 @@ console.log(
 );
 let resolved = 0;
 const reviewTicket = store.begin("actor:home", "shopping", "Shopping", async () => {}, "Review rejected shopping change", {
-  message: "Keep the saved household data; archive only the failed Milk edit.", run: async () => { resolved++; },
-});
+  message: "Keep the saved household data; archive only the failed paper towels edit.", run: async () => { resolved++; },
+}, undefined, ["paper towels"]);
 store.finish(reviewTicket, true);
-const reviewButton = nodes(render()).find(node => node.props?.accessibilityLabel === "Review rejected saved change");
-assert(reviewButton);reviewButton.props.onPress();
-assert.equal(resolved, 0, "opening a review never archives anything");
-assert.equal(popups.at(-1).actions[0].label, "Cancel");
-assert.match(popups.at(-1).message, /Milk/);
-popups.at(-1).actions[1].onPress();
-for (let i=0;i<10;i++) await Promise.resolve();
-assert.equal(resolved, 1);assert.equal(render(), null, "confirmed resolution removes the notice");
+const rejectedTree = render();
+assert.equal(text(rejectedTree), "Couldn’t save: paper towels.");
+assert(!nodes(rejectedTree).some(node => node.type === "GlassButton"), "rejected saves have no misleading Review or Retry action");
+assert.equal(resolved, 0, "simplifying the notice never archives or deletes the attempted change");
+nodes(rejectedTree).find(node => node.type === "SwipeAwayNotice").props.onDismiss();
+assert.equal(render(), null, "the existing X/swipe dismissal still hides the banner");
+assert.equal(store.getSnapshot().issues.length, 1, "dismissal retains the issue in Alerts");
+assert.equal(text(exports.SaveFeedbackNotice({scope:"actor:home",onlyKey:"shopping",inbox:true})), "Couldn’t save: paper towels.");
+store.finish(reviewTicket);
 
 store.setScope("actor:home");
 const dismissedTicket = store.begin("actor:home", "calendar", "Google Calendar", async () => {});
