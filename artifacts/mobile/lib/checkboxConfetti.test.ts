@@ -58,6 +58,11 @@ const burstExports:any={};runInNewContext(burstJs,{exports:burstExports,require:
 for(const accent of ['#E52B83','#17304F','#593B2B']){
  const tree=burstExports.renderBurst({x:50,y:100,accent});const pieces=tree.props.children;
  assert.equal(pieces.length,64);
+ const triangles=pieces.filter((piece:any)=>piece.props.style.borderBottomWidth>0);
+ const squares=pieces.filter((piece:any)=>!piece.props.style.borderBottomWidth);
+ assert.equal(triangles.length,32);assert.equal(squares.length,32);
+ assert(squares.every((piece:any)=>piece.props.style.width===piece.props.style.height&&piece.props.style.borderRadius===0));
+ assert(triangles.every((piece:any)=>piece.props.style.width===0&&piece.props.style.height===0&&piece.props.style.borderRadius===0));
  const paths=pieces.map((piece:any)=>piece.props.style.transform[1].translateY.outputRange);
  assert(paths.every((path:number[])=>path[2]<-100),"swift discharge travels upward within 160ms");
  assert(paths.every((path:number[])=>Math.min(...path)<-150),"every piece clears the row on launch");
@@ -66,4 +71,9 @@ for(const accent of ['#E52B83','#17304F','#593B2B']){
  const colors=pieces.map((piece:any)=>piece.props.style.borderBottomColor??piece.props.style.backgroundColor);
  assert.equal(colors.filter((c:string)=>c==='#FFFFFF').length,32);
  assert.equal(colors.filter((c:string)=>c===accent).length,32);
+ for(const shape of [triangles,squares]){
+  const ink=shape.map((piece:any)=>piece.props.style.borderBottomColor??piece.props.style.backgroundColor);
+  assert.equal(ink.filter((c:string)=>c==="#FFFFFF").length,16);
+  assert.equal(ink.filter((c:string)=>c===accent).length,16);
+ }
 }

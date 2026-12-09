@@ -17,7 +17,7 @@ const PIECES = Array.from({ length: 64 }, (_, i) => {
   const spread = (fraction(i * .618034) * 2 - 1) * (105 + seed * 65);
   const phase = fraction(i * .414214) * Math.PI * 2;
   return {
-    shape: Math.floor(i / 2) % 4,
+    shape: Math.floor(i / 2) % 2,
     size: 4 + i % 3,
     end: .86 + seed * .14,
     // Strong initial impulse loses speed quickly, then paper settles at a
@@ -43,15 +43,16 @@ function Burst({ x, y, accent }: CheckboxBurst & { accent: string }) {
   return <View pointerEvents="none" style={{ position: "absolute", left: x, top: y }}>
     {PIECES.map((p, i) => {
       const color = i % 2 === 0 ? "#FFFFFF" : accent;
-      const curl = p.shape === 3;
+      const triangle = p.shape === 1;
       return <Animated.View key={i} style={{
         position: "absolute", left: -p.size / 2, top: -p.size / 2,
-        width: p.shape === 1 ? p.size * .55 : curl ? p.size * 1.3 : p.size,
-        height: p.shape === 1 || curl ? p.size * 1.8 : p.shape === 2 ? p.size * .75 : p.size * 1.25,
-        borderRadius: p.shape === 1 ? 1 : p.size,
-        backgroundColor: curl ? "transparent" : color,
-        ...(curl ? { borderWidth: 1.3, borderColor: color, borderBottomColor: color,
-          borderTopColor: "transparent", borderRightColor: "transparent" } : {}),
+        width: triangle ? 0 : p.size,
+        height: triangle ? 0 : p.size,
+        borderRadius: 0,
+        backgroundColor: triangle ? "transparent" : color,
+        ...(triangle ? { borderLeftWidth: p.size / 2, borderRightWidth: p.size / 2,
+          borderBottomWidth: p.size, borderLeftColor: "transparent",
+          borderRightColor: "transparent", borderBottomColor: color } : {}),
         opacity: progress.interpolate({ inputRange: [0, .008, p.end - .14, p.end], outputRange: [1, 1, 1, 0], extrapolate: "clamp" }),
         transform: [
           { translateX: progress.interpolate({ inputRange: TIMES, outputRange: p.x.map((value, j) => value + inward * (1 - Math.exp(-TIMES[j] * 12))) }) },
