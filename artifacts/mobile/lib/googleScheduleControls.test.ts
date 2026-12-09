@@ -34,6 +34,7 @@ function fixture(connected: boolean | null, enabled = false, configured = true) 
     : ({ type, props });
   const modules: Record<string, any> = {
     "expo-router": { router: { push: () => {} } },
+    "@/components/AppleCalendarControls": { AppleCalendarControls: "AppleCalendarControls" },
     "@/components/OperationalNotice": { OperationalNotice: "OperationalNotice" },
     react: { useState: (initial: any) => { const slot = cursor++; if (!(slot in state)) state[slot] = initial; return [state[slot], (value: any) => { state[slot] = typeof value === "function" ? value(state[slot]) : value; }]; }, useRef: (initial: any) => { const slot = cursor++; if (!(slot in state)) state[slot] = { current: initial }; return state[slot]; } },
     "react/jsx-runtime": { jsx, jsxs: jsx },
@@ -73,13 +74,13 @@ async function settle() { for (let step = 0; step < 12; step++) await Promise.re
 
 assert.equal(visibleNodes(fixture(null).render()).filter(node => node.type !== "View").length, 0, "checking an existing connection must not flash a Connect link");
 for (const importing of [false, true]) {
-  assert.equal(visibleNodes(fixture(true, importing).render()).filter(node => node.type !== "View").length, 0, "connected My Sweet must have no management link, refresh control, or empty control space");
+  action(fixture(true, importing).render(), "Manage Google schedule");
   action(fixture(true, importing).render("settings"), "Manage Google Calendar");
 }
 action(fixture(false, true).render(), "Connect your Google schedule");
 const errors = fixture(true, true); errors.schedule.error = "Sync unavailable";
 assert(visibleNodes(errors.render()).some(node => node.props.accessibilityRole === "alert"));
-assert(!visibleNodes(errors.render()).some(node => node.props.accessibilityRole === "button"), "sync feedback must not add management access back to My Sweet");
+action(errors.render(), "Manage Google schedule");
 
 const first = fixture(false);
 action(first.render(), "Connect your Google schedule").props.onPress();
@@ -92,7 +93,7 @@ action(first.render(), "My tasks").props.onPress();
 action(first.render(), "Save").props.onPress();
 await settle();
 assert.deepEqual(JSON.parse(JSON.stringify(first.configurations)), [[["personal"], ["tasks"], "America/New_York", true]], "the first connection must retain and save both selected source types");
-assert.equal(visibleNodes(first.render()).filter(node => node.type !== "View").length, 0, "saving first-time selections removes the My Sweet link");
+action(first.render(), "Manage Google schedule");
 
 const settings = fixture(true, true);
 action(settings.render("settings"), "Manage Google Calendar").props.onPress();
@@ -104,10 +105,10 @@ action(settings.render("settings"), "Stop importing").props.onPress();
 await settle();
 assert.equal(settings.schedule.prefs.enabled, false);
 action(settings.render("settings"), "Manage Google Calendar");
-assert.equal(visibleNodes(settings.render()).filter(node => node.type !== "View").length, 0, "stopping imports does not expose a manager on My Sweet while Google remains connected");
+action(settings.render(), "Manage Google schedule");
 settings.connection.connected = false;
 action(settings.render(), "Connect your Google schedule");
-console.log("Google schedule controls passed: connected Home stays clear, first-time selection survives OAuth, Settings manages sources, and disconnect restores connection entry.");
+console.log("Google schedule controls passed: connected Home retains both calendar entry points, first-time selection survives OAuth, Settings manages sources, and disconnect restores connection entry.");
 
 const anotherHome = fixture(true, false, false);
 action(anotherHome.render(), "Connect your Google schedule");
@@ -117,7 +118,7 @@ assert.equal(anotherHome.connects(), 0, "a new household reuses valid personal O
 assert.equal(action(anotherHome.render(), "Personal calendar").props.accessibilityState.checked, false, "new household choices start empty");
 action(anotherHome.render(), "Personal calendar").props.onPress();
 action(anotherHome.render(), "Save").props.onPress(); await settle();
-assert.equal(visibleNodes(anotherHome.render()).filter(node => node.type !== "View").length, 0, "only saving this household's setup hides its Home connection link");
+action(anotherHome.render(), "Manage Google schedule");
 const loadingHousehold = fixture(true, false, false); loadingHousehold.schedule.ready = false;
 assert.equal(visibleNodes(loadingHousehold.render()).filter(node => node.type !== "View").length, 0, "loading an existing household must not flash a first-time setup link");
 console.log("New households expose Connect in My Sweet and Settings independently of another home's Google authorization");
@@ -183,3 +184,10 @@ assert.equal(modal(retryOAuth.render()!).props.visible, true);
 action(retryOAuth.render(), "Personal calendar");
 assert(!JSON.stringify(visibleNodes(retryOAuth.render())).includes("Share my busy status"), "Google import setup must not expose retired roommate Busy sharing");
 console.log("iPhone OAuth opens before the schedule picker; retry waits for native dismissal and reopens source selection only after Google returns.");
+
+for (const placement of ['home','settings'] as const) {
+ const tree=fixture(false).render(placement);
+ const apple=visibleNodes(tree).find(node=>node.type==='AppleCalendarControls');
+ assert(apple,'both surfaces expose the Apple entry point beside Google');
+ assert.equal(apple.props.link,true);assert.equal(apple.props.placement,placement);
+}

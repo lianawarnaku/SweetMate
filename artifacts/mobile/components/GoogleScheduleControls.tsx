@@ -1,3 +1,4 @@
+import { AppleCalendarControls } from "@/components/AppleCalendarControls";
 import { OperationalNotice } from "@/components/OperationalNotice";
 import { router } from "expo-router";
 import React, { useRef, useState } from "react";
@@ -77,10 +78,10 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
   </TouchableOpacity>;
   // Google authorization belongs to the person; import setup belongs to the
   // household. A connection in another home must not hide first-time setup.
-  const showLauncher = placement === "settings" || connection.connected === false || (schedule.ready && !schedule.configured);
+  const showLauncher = placement === "settings" || (schedule.ready && connection.connected !== null);
   const launcherLabel = placement === "settings"
     ? schedule.configured ? "Manage Google Calendar" : "Connect Google Calendar"
-    : "Connect your Google schedule";
+    : connection.connected && schedule.configured ? "Manage Google schedule" : "Connect your Google schedule";
 
 
   return <View style={[styles.controls, placement === "settings" && styles.settingsControls]}>
@@ -88,6 +89,7 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={launcherLabel} disabled={!schedule.userId || !schedule.ready || busy || connection.busy} onPress={() => void open()} style={styles.link}>
         {busy || connection.busy ? <ActivityIndicator size="small" color={colors.mutedForeground} /> : <Feather name="calendar" size={14} color={colors.primary} />}<Text style={[styles.linkText, { color: colors.primary }]}>{launcherLabel}</Text>
       </TouchableOpacity>
+      <AppleCalendarControls link placement={placement} connection={schedule.appleCalendar} googleConnected={connection.connected === true} />
       {placement === "settings" && schedule.prefs?.enabled && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Refresh Google schedule" disabled={schedule.loading} onPress={() => void schedule.sync(day).catch(() => {})} style={styles.refresh}>
         {schedule.loading ? <ActivityIndicator size="small" color={colors.mutedForeground} /> : <Feather name="refresh-cw" size={15} color={colors.primary} />}
       </TouchableOpacity>}
@@ -123,7 +125,7 @@ export function GoogleScheduleControls({ schedule, householdId, day, placement }
   </View>;
 }
 const styles = StyleSheet.create({
-  controls: { marginHorizontal: 16, gap: 4 }, settingsControls: { marginHorizontal: 0 }, header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, link: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
+  controls: { marginHorizontal: 16, gap: 4 }, settingsControls: { marginHorizontal: 0 }, header: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" }, link: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
   linkText: { fontFamily: "Inter_400Regular", fontSize: 12, textDecorationLine: "underline", flexShrink: 1 }, refresh: { width: 44, height: 44, alignItems: "center", justifyContent: "center" }, meta: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 19 },
   overlay: { flex: 1, paddingHorizontal: 16, justifyContent: "center" }, sheet: { width: "100%", maxWidth: 520, maxHeight: "100%", alignSelf: "center", borderRadius: 24, padding: 20, gap: 18 }, title: { fontFamily: "Inter_700Bold", fontSize: 21 },
   label: { fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 1, marginTop: 8 }, choice: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }, name: { fontFamily: "Inter_600SemiBold", fontSize: 14, flexShrink: 1 },

@@ -1,4 +1,3 @@
-import { AppleCalendarControls } from "@/components/AppleCalendarControls";
 import { choreDefinitionId } from "@/lib/choreIdentity";
 import { GlassButton } from "@/components/GlassButton";
 import * as Crypto from "expo-crypto";
@@ -1236,7 +1235,6 @@ export default function MyChoresScreen() {
             </HomeCalendarSection>
 
             <GoogleScheduleControls key={`google-schedule:${householdId}:${currentUserId}`} placement="home" schedule={personalSchedule} householdId={householdId} day={agendaDay} />
-            <AppleCalendarControls key={`apple-home:${householdId}:${currentUserId}`} placement="home" connection={personalSchedule.appleCalendar} googleConnected={personalSchedule.prefs?.enabled === true} />
 
             <CollapsibleSectionHeader
               title={showPersonalAgenda ? "My Day" : "My Chores"}

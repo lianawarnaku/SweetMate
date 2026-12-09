@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { GlassButton } from '@/components/GlassButton';
@@ -9,7 +9,7 @@ import { useAccessibilityPreferences } from '@/hooks/useAccessibilityPreferences
 import type { useAppleCalendar } from '@/hooks/useAppleCalendar';
 
 type Connection = ReturnType<typeof useAppleCalendar>;
-export function AppleCalendarControls({ connection, googleConnected = false, placement = 'settings' }: { connection: Connection; googleConnected?: boolean; placement?: 'home' | 'settings' }) {
+export function AppleCalendarControls({ connection, googleConnected = false, placement = 'settings', link = false }: { connection: Connection; googleConnected?: boolean; placement?: 'home' | 'settings'; link?: boolean }) {
   const colors = useTheme(), insets = useSafeAreaInsets(), { reduceMotion } = useAccessibilityPreferences();
   const [visible,setVisible] = useState(false), [selected,setSelected] = useState<string[]>([]), [error,setError] = useState<string | null>(null), [busy,setBusy] = useState(false);
   const mounted = useRef(true);
@@ -33,12 +33,12 @@ export function AppleCalendarControls({ connection, googleConnected = false, pla
   };
   const close = () => { if (!busy) setVisible(false); };
   const status = !connection.supported ? 'Available in the iPhone and iPad app.' : !connection.ready ? 'Checking Apple Calendar…' : connection.enabled ? `${connection.calendarIds.length} calendar${connection.calendarIds.length === 1 ? '' : 's'} imported · This device` : 'Import events from calendars on this device.';
-  return <View style={[styles.controls, placement === 'home' && styles.home]}>
-    <GlassButton tone="neutral" accessibilityLabel={connection.enabled ? 'Manage Apple Calendar imports' : 'Connect Apple Calendar'} disabled={!connection.supported || !connection.ready || busy} onPress={() => void open()}>
+  return <View style={[styles.controls, !link && placement === 'home' && styles.home]}>
+    {link ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Or Apple Calendar" accessibilityHint={connection.supported ? 'Choose calendars to import into My Sweet' : 'Available in the iPhone and iPad app'} disabled={!connection.supported || !connection.ready || busy} onPress={() => void open()} style={{minHeight:44,justifyContent:'center',flexShrink:1}}><Text style={{fontFamily:'Inter_400Regular',fontSize:12,textDecorationLine:'underline',color:colors.primary}}>Or Apple Calendar</Text></TouchableOpacity> : <GlassButton tone="neutral" accessibilityLabel={connection.enabled ? 'Manage Apple Calendar imports' : 'Connect Apple Calendar'} disabled={!connection.supported || !connection.ready || busy} onPress={() => void open()}>
       <Feather name="calendar" size={16} color={colors.primary} /><Text style={[styles.name, {color:colors.foreground}]}>{connection.enabled ? 'Apple Calendar imports' : 'Connect Apple Calendar'}</Text>
-    </GlassButton>
-    {(placement === 'settings' || !connection.supported) && <Text style={[styles.meta,{color:colors.mutedForeground}]}>{status}</Text>}
-    {connection.enabled && placement === 'settings' && <GlassButton tone="neutral" disabled={busy || connection.busy} accessibilityLabel="Refresh Apple Calendar imports" onPress={() => void connection.refresh()}><Text style={[styles.name,{color:colors.primary}]}>{connection.busy ? 'Refreshing…' : 'Refresh Apple events'}</Text></GlassButton>}
+    </GlassButton>}
+    {!link && (placement === 'settings' || !connection.supported) && <Text style={[styles.meta,{color:colors.mutedForeground}]}>{status}</Text>}
+    {!link && connection.enabled && placement === 'settings' && <GlassButton tone="neutral" disabled={busy || connection.busy} accessibilityLabel="Refresh Apple Calendar imports" onPress={() => void connection.refresh()}><Text style={[styles.name,{color:colors.primary}]}>{connection.busy ? 'Refreshing…' : 'Refresh Apple events'}</Text></GlassButton>}
     {connection.error && <Text accessibilityRole="alert" style={[styles.meta,{color:colors.destructive}]}>{connection.error}</Text>}
     <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={close}>
       <View style={[styles.overlay,{paddingTop:insets.top+16,paddingBottom:insets.bottom+16}]}>
@@ -56,6 +56,7 @@ export function AppleCalendarControls({ connection, googleConnected = false, pla
             </GlassButton>)}
             {!connection.granted && !busy && <GlassButton tone="neutral" onPress={() => void Linking.openSettings().catch(() => setError('Open iPhone Settings, then SweetMate, to allow calendar access.'))}><Text style={[styles.name,{color:colors.primary}]}>Open iPhone Settings</Text></GlassButton>}
             {(error || connection.error) && <Text accessibilityRole="alert" style={[styles.meta,{color:colors.destructive}]}>{error || connection.error}</Text>}
+            {link && connection.enabled && <GlassButton tone="neutral" disabled={busy || connection.busy} onPress={() => void connection.refresh()}><Text style={[styles.name,{color:colors.primary}]}>Refresh Apple events</Text></GlassButton>}
             {connection.enabled && <GlassButton tone="neutral" disabled={busy} onPress={() => void stop()}><Text style={[styles.name,{color:colors.primary}]}>Stop importing Apple Calendar</Text></GlassButton>}
           </ScrollView>
           <View style={styles.actions}>
