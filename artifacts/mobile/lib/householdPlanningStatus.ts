@@ -34,3 +34,9 @@ export function resolveHouseholdChartStatus({ householdId, observationKey, lates
   if (householdId && latestChart?.householdId === householdId && latestChart.status === "pending") return { ready: true, complete: false, error: false };
   return { ready: false, complete: false, error: matching && verification.error };
 }
+
+
+/** Only verified labels requested for the household-preferences status card. */
+export function householdStatusCardLabels(setupReady: boolean, setupComplete: boolean, chart?: { ready: boolean; complete: boolean }) {
+  return { setup: setupReady && setupComplete, chart: Boolean(chart?.ready && !chart.complete) };
+}

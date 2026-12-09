@@ -420,7 +420,8 @@ export default function SettingsScreen() {
   const householdPreferencesSection = (
     <CollapsibleSettingsSection onToggle={onSettingsScrollBeginDrag} title="Household Preferences" icon="home" onLayout={recordSection("planning")}
       defaultOpen={section === "planning" || (!section && planningStatus.needsAttention)}
-      headerAccessory={<HouseholdCompletionControl compact chartStatus={planningStatus.chartStatus} />}>
+      >
+      <HouseholdCompletionControl compact statusCard chartStatus={planningStatus.chartStatus} />
       <SettingsListRow label="Chore chart" accessibilityLabel="Open Chore Chart planning" onPress={() => router.push("/planning?type=chore-chart" as never)} />
       <SettingsListRow label="Your chore preferences" accessibilityLabel="Open your chore preferences" onPress={()=>router.push("/chore-preferences" as Href)} />
       <SettingsListRow label="Sweet essentials" accessibilityLabel="Open Sweet Essentials" onPress={() => router.push("/planning?type=home-checklist" as never)} />

@@ -4,20 +4,22 @@ import { Feather } from "@expo/vector-icons";
 import React, { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { useTheme } from "@/constants/colors";
+import { householdStatusCardLabels } from "@/lib/householdPlanningStatus";
+import { resolveThemeTokens, useTheme } from "@/constants/colors";
 import { useAppContext } from "@/context/AppContext";
 import { useAppPopup } from "@/components/AppPopupProvider";
 import { supabase } from "@/lib/supabase";
 import { reportRuntimeError } from "@/lib/runtimeDiagnostics";
 import { SmoothPressable } from "@/components/SmoothPressable";
 
-export function HouseholdCompletionControl({ compact = false, chartStatus }: {
+export function HouseholdCompletionControl({ compact = false, chartStatus, statusCard = false }: {
   compact?: boolean;
+  statusCard?: boolean;
   chartStatus?: { ready: boolean; complete: boolean; error?: boolean };
 }) {
   const colors = useTheme();
   const { showPopup } = useAppPopup();
-  const { householdComplete, setHouseholdComplete, roommates, householdId, refreshMembers, homeProfile, householdSetupDataReady } = useAppContext();
+  const { householdComplete, setHouseholdComplete, roommates, householdId, refreshMembers, homeProfile, householdSetupDataReady, colorScheme } = useAppContext();
   const [checkingMembers, setCheckingMembers] = useState(false);
   const checkingRef = useRef(false);
   const activeHouseholdRef = useRef(householdId);
@@ -83,10 +85,14 @@ export function HouseholdCompletionControl({ compact = false, chartStatus }: {
 
   if (compact) {
     const complete = householdComplete && Boolean(homeProfile);
+    const labels = householdStatusCardLabels(householdSetupDataReady, complete, chartStatus);
+    const statusColors = statusCard ? resolveThemeTokens("light", colorScheme) : colors;
+    if (statusCard && (!householdId || (!labels.setup && !labels.chart))) return null;
     const disabled = checkingMembers || !householdId || !householdSetupDataReady;
     const setupStatusLabel = !householdSetupDataReady ? "Checking setup" : complete ? "Setup complete" : "Setup incomplete";
     return (
-      <View style={styles.statusStack}>
+      <View style={[styles.statusStack, statusCard && [styles.statusCard, { backgroundColor: statusColors.inviteCardSurface }]]}>
+        {(!statusCard || labels.setup) && (
         <SmoothPressable
           accessibilityRole="button"
           accessibilityLabel={householdSetupDataReady ? complete ? "Household setup complete" : "Household setup incomplete" : "Checking household setup"}
@@ -109,12 +115,12 @@ export function HouseholdCompletionControl({ compact = false, chartStatus }: {
           }}
           style={[styles.statusLine, styles.statusButton]}
         >
-          <Text style={[styles.compactText, { color: householdSetupDataReady && !complete ? colors.destructive : colors.mutedForeground }]}>
+          <Text style={[styles.compactText, { color: householdSetupDataReady && !complete ? statusColors.destructive : statusColors.foreground }]}>
             {setupStatusLabel}
           </Text>
-          <Feather accessible={false} name={complete && householdSetupDataReady ? "check-square" : "square"} size={14} color={householdSetupDataReady && !complete ? colors.destructive : colors.mutedForeground} />
-        </SmoothPressable>
-        {chartStatus && <SmoothPressable
+          <Feather accessible={false} name={complete && householdSetupDataReady ? "check-square" : "square"} size={14} color={householdSetupDataReady && !complete ? statusColors.destructive : statusColors.foreground} />
+        </SmoothPressable>)}
+        {chartStatus && (!statusCard || labels.chart) && <SmoothPressable
           accessibilityRole="button"
           accessibilityLabel={chartStatus.ready ? chartStatus.complete ? "Chore chart complete" : "Chore chart incomplete" : chartStatus.error ? "Chore chart status unavailable" : "Checking chore chart"}
           accessibilityHint="Opens the Chore Chart creator"
@@ -122,10 +128,10 @@ export function HouseholdCompletionControl({ compact = false, chartStatus }: {
           onPress={() => router.push("/planning?type=chore-chart" as never)}
           style={[styles.statusLine, styles.statusButton]}
         >
-          <Text style={[styles.compactText, { color: chartStatus.ready && !chartStatus.complete ? colors.destructive : colors.mutedForeground }]}>
+          <Text style={[styles.compactText, { color: chartStatus.ready && !chartStatus.complete ? statusColors.destructive : statusColors.foreground }]}>
             {chartStatus.ready ? chartStatus.complete ? "Chore chart complete" : "Chore chart incomplete" : chartStatus.error ? "Chart status unavailable" : "Checking chore chart"}
           </Text>
-          <Feather accessible={false} name={chartStatus.ready && chartStatus.complete ? "check-square" : "square"} size={14} color={chartStatus.ready && !chartStatus.complete ? colors.destructive : colors.mutedForeground} />
+          <Feather accessible={false} name={chartStatus.ready && chartStatus.complete ? "check-square" : "square"} size={14} color={chartStatus.ready && !chartStatus.complete ? statusColors.destructive : statusColors.foreground} />
         </SmoothPressable>}
       </View>
     );
@@ -187,6 +193,7 @@ const styles = StyleSheet.create({
   statusStack: { gap: 0, alignItems: "flex-start" },
   statusLine: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 6 },
   statusButton: { minHeight: 44 },
+  statusCard: { alignItems: "flex-start", borderRadius: 22, paddingHorizontal: 18, paddingVertical: 10, gap: 4, width: "100%" },
   compactText: { fontFamily: "Inter_500Medium", fontSize: 12, lineHeight: 18, flexShrink: 1 },
   card: {
     marginHorizontal: 20,

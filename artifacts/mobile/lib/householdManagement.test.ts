@@ -1,4 +1,4 @@
-import { householdChoreChartComplete, householdPlanningNeedsAttention, resolveHouseholdChartStatus } from "./householdPlanningStatus.ts";
+import { householdStatusCardLabels, householdChoreChartComplete, householdPlanningNeedsAttention, resolveHouseholdChartStatus } from "./householdPlanningStatus.ts";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -73,3 +73,10 @@ assert(!failedCheck.complete && !failedCheck.ready && failedCheck.error, "a fail
 const otherHouseholdStatus = resolveHouseholdChartStatus({ householdId: "other-home", observationKey: "current", latestChart: cachedApproved, verification: { ...confirmedPending, observationKey: "current", complete: true } });
 assert(!otherHouseholdStatus.complete && !otherHouseholdStatus.ready, "completion checks cannot cross households");
 console.log("Avery pending approval completion regressions passed");
+
+
+for (const ready of [false, true]) for (const complete of [false, true]) for (const chartReady of [false, true]) for (const chartComplete of [false, true]) {
+  const labels = householdStatusCardLabels(ready, complete, {ready:chartReady,complete:chartComplete});
+  assert(labels.setup === (ready && complete), 'setup card only shows verified setup completion');
+  assert(labels.chart === (chartReady && !chartComplete), 'chart card only shows verified incompletion, never a loading state');
+}
