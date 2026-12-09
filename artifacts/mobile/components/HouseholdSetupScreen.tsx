@@ -569,7 +569,7 @@ export function HouseholdSetupScreen({
           </View>
         )}
 
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }, mode === "create" && (step === 2 || step === 4) && { backgroundColor: colors.background, borderWidth: 0, padding: 0 }]}>
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }, mode === "create" && (step === 2 || step === 4) && { backgroundColor: colors.background, borderWidth: 0, padding: 0 }, mode === "create" && step === 2 && styles.homeTypeSpacing]}>
           {mode === "join" ? (
             <>
               <Field label="YOUR DISPLAY NAME" icon="user" value={displayName} onChangeText={setDisplayName} placeholder="e.g. Liana" colors={colors} />
@@ -1001,6 +1001,7 @@ const styles = StyleSheet.create({
   frequencyTitle: { flex: 1, fontFamily: "Inter_700Bold", fontSize: 21 },
   frequencyOption: { fontFamily: "Inter_600SemiBold", fontSize: 16 },
   root: { flex: 1 }, scroll: { paddingHorizontal: 22 }, brand: { alignItems: "center", marginBottom: 12 }, eyebrow: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 12, letterSpacing: 1.5, textAlign: "center" }, title: { fontFamily: "Inter_700Bold", includeFontPadding: false, fontSize: 32, lineHeight: 36, textAlign: "center", marginTop: 5 }, subtitle: { fontFamily: "Inter_400Regular", includeFontPadding: false, fontSize: 16, lineHeight: 21, textAlign: "center", marginTop: 8, marginBottom: 20 },
+  homeTypeSpacing: { marginTop: 28, marginBottom: 12 },
   setupTopRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 9, marginBottom: 8 },
   cancelSetupButton: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   cancelSetupText: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 14 },

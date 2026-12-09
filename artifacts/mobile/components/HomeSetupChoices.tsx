@@ -39,7 +39,7 @@ export function HomeInventoryChoice({ label, selected, onPress, disabled = false
 }
 
 const styles = StyleSheet.create({
-  types: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  types: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
   type: { flexBasis: "45%", flexGrow: 1, minWidth: 120, padding: 16, minHeight: 138, borderWidth: 1, borderRadius: 6, gap: 10 },
   typeHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   typeLabel: { fontFamily: "Inter_600SemiBold", includeFontPadding: false, fontSize: 20, lineHeight: 24 },
