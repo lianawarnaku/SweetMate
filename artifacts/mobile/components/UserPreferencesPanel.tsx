@@ -3,7 +3,7 @@ import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { colorSchemes, resolveThemeTokens, type ColorScheme } from "@/constants/colors";
+import { colorSchemes, resolveThemeTokens, useTheme, type ColorScheme } from "@/constants/colors";
 import { LEADERBOARD_ENABLED } from "@/constants/featureAvailability";
 import { useAppContext } from "@/context/AppContext";
 import { availableAppTabs } from "@/lib/tabVisibility";
@@ -29,8 +29,7 @@ export function UserPreferencesPanel({ embedded = false }: { embedded?: boolean 
     roommateActivityEnabled,
     setRoommateActivityEnabled,
   } = useAppContext();
-  // This requested light card needs dark text and controls in every app accent.
-  const colors = resolveThemeTokens("light", colorScheme);
+  const colors = useTheme();
   const switchColors = { trackColor: { false: "#8E8E93", true: colors.action }, thumbColor: "#FFFFFF", ios_backgroundColor: "#8E8E93" };
 
   return (

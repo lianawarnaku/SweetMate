@@ -5,7 +5,7 @@ import React, { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { householdStatusCardLabels } from "@/lib/householdPlanningStatus";
-import { resolveThemeTokens, useTheme } from "@/constants/colors";
+import { useTheme } from "@/constants/colors";
 import { useAppContext } from "@/context/AppContext";
 import { useAppPopup } from "@/components/AppPopupProvider";
 import { supabase } from "@/lib/supabase";
@@ -19,7 +19,7 @@ export function HouseholdCompletionControl({ compact = false, chartStatus, statu
 }) {
   const colors = useTheme();
   const { showPopup } = useAppPopup();
-  const { householdComplete, setHouseholdComplete, roommates, householdId, refreshMembers, homeProfile, householdSetupDataReady, colorScheme } = useAppContext();
+  const { householdComplete, setHouseholdComplete, roommates, householdId, refreshMembers, homeProfile, householdSetupDataReady } = useAppContext();
   const [checkingMembers, setCheckingMembers] = useState(false);
   const checkingRef = useRef(false);
   const activeHouseholdRef = useRef(householdId);
@@ -86,7 +86,7 @@ export function HouseholdCompletionControl({ compact = false, chartStatus, statu
   if (compact) {
     const complete = householdComplete && Boolean(homeProfile);
     const labels = householdStatusCardLabels(householdSetupDataReady, complete, chartStatus);
-    const statusColors = statusCard ? resolveThemeTokens("light", colorScheme) : colors;
+    const statusColors = colors;
     if (statusCard && (!householdId || (!labels.setup && !labels.chart))) return null;
     const disabled = checkingMembers || !householdId || !householdSetupDataReady;
     const setupStatusLabel = !householdSetupDataReady ? "Checking setup" : complete ? "Setup complete" : "Setup incomplete";
