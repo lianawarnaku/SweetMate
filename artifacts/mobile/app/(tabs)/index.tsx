@@ -1,3 +1,5 @@
+import { useScheduleLifecycleNow } from "@/hooks/useScheduleLifecycleNow";
+import { scheduleItemsForView, visibleScheduleItems, isScheduleArchived } from "@/lib/scheduleLifecycle";
 import { choreDefinitionId } from "@/lib/choreIdentity";
 import { GlassButton } from "@/components/GlassButton";
 import * as Crypto from "expo-crypto";
@@ -458,6 +460,8 @@ export default function MyChoresScreen() {
   const { listView, pinchGesture } =
     usePinchListView(currentUserId, "home");
   const lifecycleNow = useChoreLifecycleNow(chores, householdTimezone);
+  const agendaTimezone = personalSchedule.prefs?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? householdTimezone;
+  const scheduleNow = useScheduleLifecycleNow(personalSchedule.items, agendaTimezone);
   const [filter, setFilter] = useState<Filter>("today");
   const [showEarlierChores, setShowEarlierChores] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
@@ -684,12 +688,12 @@ export default function MyChoresScreen() {
   const calendarItems = useMemo(
     () =>
       visibleChoreCalendarItems(deriveCalendarItems(
-        { chores, shoppingItems, shoppingLists, expenses, roommates, currentUserId, householdId, timezone: householdTimezone, dayPreferences: choreDayPreferences, dayOverrides: choreDayOverrides, personalItems: personalSchedule.items },
+        { chores, shoppingItems, shoppingLists, expenses, roommates, currentUserId, householdId, timezone: householdTimezone, dayPreferences: choreDayPreferences, dayOverrides: choreDayOverrides, personalItems: visibleScheduleItems(personalSchedule.items, scheduleNow, agendaTimezone) },
         calendarRange.start,
         calendarRange.end,
         lifecycleNow,
       ), chores, lifecycleNow, item => item.type === "chore" ? item.sourceId : null),
-    [calendarRange, chores, currentUserId, expenses, householdId, householdTimezone, lifecycleNow, roommates, shoppingItems, shoppingLists, choreDayPreferences, choreDayOverrides, personalSchedule.items],
+    [calendarRange, chores, currentUserId, expenses, householdId, householdTimezone, lifecycleNow, roommates, shoppingItems, shoppingLists, choreDayPreferences, choreDayOverrides, personalSchedule.items, scheduleNow, agendaTimezone],
   );
   const calendarItemsByDate = useMemo(
     () => groupCalendarItemsByDate(calendarItems),
@@ -864,15 +868,17 @@ export default function MyChoresScreen() {
     }).visibleItems;
   }, [choreFeedback.completingIds, filter, filtered, showEarlierChores, lifecycleNow, householdTimezone]);
   const hiddenEarlierChoreCount = filter === "today" ? filtered.length - displayedChores.length : 0;
-  const agendaTimezone = personalSchedule.prefs?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? householdTimezone;
+
   const agendaDay = scheduleDateKey(filter === "today" ? lifecycleNow : selectedDate, agendaTimezone);
-  const showPersonalAgenda = (personalSchedule.prefs?.enabled === true || personalSchedule.appleCalendar?.enabled === true || personalSchedule.items.some(item=>item.source==="personal-task")) && (filter === "today" || filter === "day");
+  const showPersonalAgenda = (personalSchedule.prefs?.enabled === true || personalSchedule.appleCalendar?.enabled === true || personalSchedule.items.some(item=>item.source==="personal-task")) ;
+  const agendaItems = scheduleItemsForView(personalSchedule.items, agendaDay, agendaTimezone, scheduleNow, filter);
+  const archivedScheduleCount = personalSchedule.items.filter(item => isScheduleArchived(item, scheduleNow, agendaTimezone)).length;
   const requestedAgendaDay = useRef<string | null>(null);
   useEffect(() => {
-    if (!showPersonalAgenda || personalSchedule.loading || requestedAgendaDay.current === `${householdId}:${currentUserId}:${agendaDay}`) return;
+    if (!showPersonalAgenda || filter === "archived" || filter === "done" || personalSchedule.loading || requestedAgendaDay.current === `${householdId}:${currentUserId}:${agendaDay}`) return;
     requestedAgendaDay.current = `${householdId}:${currentUserId}:${agendaDay}`;
     void personalSchedule.sync(agendaDay).catch(() => {});
-  }, [showPersonalAgenda, personalSchedule.loading, personalSchedule.sync, agendaDay, currentUserId, householdId]);
+  }, [showPersonalAgenda, personalSchedule.loading, personalSchedule.sync, agendaDay, currentUserId, householdId, filter]);
 
   const focusKey = JSON.stringify([householdId, currentUserId, choreLocalDateKey(lifecycleNow)]);
   const todayFocusDay = householdDateKey(lifecycleNow, householdTimezone);
@@ -888,8 +894,8 @@ export default function MyChoresScreen() {
     chores: focusChores,
     shoppingItems: personalShoppingItems,
     scheduleItems: personalSchedule.items.length ? [
-      ...scheduleItemsForDay(personalSchedule.items, todayScheduleDay, agendaTimezone),
-      ...(filter === "day" ? scheduleItemsForDay(personalSchedule.items, agendaDay, agendaTimezone) : []),
+      ...scheduleItemsForView(personalSchedule.items, todayScheduleDay, agendaTimezone, scheduleNow, "today"),
+      ...(filter === "day" ? scheduleItemsForView(personalSchedule.items, agendaDay, agendaTimezone, scheduleNow, "day") : []),
     ] : [],
   });
   const { dismissed: focusDismissed, dismiss: saveFocusDismissal } = useHomeSummaryDismissal({
@@ -947,8 +953,9 @@ export default function MyChoresScreen() {
   const undoChores = myChores
     .filter((chore) => chore.completed && permissionsForChore(chore).canComplete)
     .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""));
-  const undoSnapshot = useRef({ householdId, currentUserId, undoSection, undoShoppingItems, undoChores });
-  undoSnapshot.current = { householdId, currentUserId, undoSection, undoShoppingItems, undoChores };
+  const undoScheduleItems = personalSchedule.items.filter(item => Boolean(item.app_completed_at));
+  const undoSnapshot = useRef({ householdId, currentUserId, undoSection, undoShoppingItems, undoChores, undoScheduleItems });
+  undoSnapshot.current = { householdId, currentUserId, undoSection, undoShoppingItems, undoChores, undoScheduleItems };
 
   const confirmDeleteChore = (chore: Chore) => {
     const remove = (scope: "occurrence" | "future" | "series") => {
@@ -1237,13 +1244,13 @@ export default function MyChoresScreen() {
             <GoogleScheduleControls key={`google-schedule:${householdId}:${currentUserId}`} placement="home" schedule={personalSchedule} householdId={householdId} day={agendaDay} />
 
             <CollapsibleSectionHeader
-              title={showPersonalAgenda ? "My Day" : "My Chores"}
-              count={filtered.length + (showPersonalAgenda ? scheduleItemsForDay(personalSchedule.items, agendaDay, agendaTimezone).filter((item) => !item.app_completed_at).length : 0)}
+              title={filter === "archived" ? "Archive" : filter === "done" ? "Completed" : showPersonalAgenda ? "My Day" : "My Chores"}
+              count={filtered.length + (showPersonalAgenda ? agendaItems.filter(item => filter === "done" || !item.app_completed_at).length : 0)}
               icon="check-square"
               expanded={expandedHomeSections["my-chores"]}
               onToggle={() => toggleHomeSection("my-chores")}
               onLongPress={() => setUndoSection("chores")}
-              longPressHint="Press and hold to undo a completed chore"
+              longPressHint="Press and hold to undo a completed item"
             />
 
             {expandedHomeSections["my-chores"] && <GlassFilterGroup style={styles.filterRow}>
@@ -1257,10 +1264,10 @@ export default function MyChoresScreen() {
                   iconOnly={f === "archived"}
                   accessibilityLabel={
                     f === "today"
-                      ? "Show today's chores"
+                      ? "Show today's items"
                       : f === "done"
-                        ? "Show chores completed in the last 24 hours"
-                        : `Show ${archivedPersonalChoreCount} archived chores`
+                        ? "Show items completed in the last 24 hours"
+                        : `Show ${archivedPersonalChoreCount + archivedScheduleCount} archived items`
                   }
                   label={f === "today" ? "Today" : f === "done" ? "Completed" : ""}
                 />
@@ -1268,7 +1275,7 @@ export default function MyChoresScreen() {
             </GlassFilterGroup>}
             {expandedHomeSections["my-chores"] && showPersonalAgenda && <PersonalAgenda
               key={`personal-agenda:${householdId}:${currentUserId}`} items={personalSchedule.items} chores={displayedChores}
-              day={agendaDay} timezone={agendaTimezone}
+              day={agendaDay} timezone={agendaTimezone} view={filter}
               hasCompletedChores={myChores.some(chore => isRecentlyCompleted(chore, lifecycleNow) && Boolean(chore.completedAt) && householdDateKey(new Date(chore.completedAt!), agendaTimezone) === agendaDay)}
               onUpdateItem={personalSchedule.updateTask}
                 onEditPersonal={id=>{const row=personalSchedule.personalTasks.rows.find(row=>`personal:${row.id}`===id);if(row)setPersonalDraft({id:row.id,title:row.title,date:row.task_date,time:row.task_time?.slice(0,5)??null,timezone:row.timezone,revision:row.revision});}} saveScope={personalSchedule.saveScope}
@@ -1277,7 +1284,7 @@ export default function MyChoresScreen() {
             />}
             {expandedHomeSections["my-chores"] && filter === "done" ? (
               <Text style={[styles.doneRetentionHint, { color: colors.mutedForeground }]}>
-                Completed chores stay here for 24 hours. Older records stay saved for undo and review.
+                Completed items stay here for 24 hours. Older records stay saved for undo and review.
               </Text>
             ) : null}
             {expandedHomeSections["my-chores"] && hiddenEarlierChoreCount > 0 ? (
@@ -1442,16 +1449,16 @@ export default function MyChoresScreen() {
 
       <CompletionUndoMenu
         visible={undoSection !== null}
-        title={undoSection === "shopping" ? "Undo shopping check-off" : "Undo completed chore"}
+        title={undoSection === "shopping" ? "Undo shopping check-off" : "Undo completed item"}
         items={undoSection === "shopping"
           ? undoShoppingItems.map((item) => ({ id: item.id, title: `${item.name}${item.listName ? ` · ${item.listName}` : ""}` }))
-          : undoChores.map((chore) => ({
+          : [...undoChores.map((chore) => ({
               id: chore.id,
               title: `${chore.title}${chore.completedAt ? ` · ${new Date(chore.completedAt).toLocaleDateString()}` : ""}`,
-            }))}
-        successMessage={undoSection === "shopping" ? "Marked as needed" : "Chore marked incomplete"}
+            })), ...undoScheduleItems.map(item => ({ id: `schedule-undo:${item.id}`, title: item.title }))]}
+        successMessage={undoSection === "shopping" ? "Marked as needed" : "Item marked incomplete"}
         onClose={() => setUndoSection(null)}
-        onUndo={(id) => {
+        onUndo={async (id) => {
           const latest = undoSnapshot.current;
           if (latest.householdId !== householdId || latest.currentUserId !== currentUserId || latest.undoSection !== undoSection) return;
           if (undoSection === "shopping") {
@@ -1459,6 +1466,8 @@ export default function MyChoresScreen() {
               shoppingFeedback.cancelCompletion(id);
               setShoppingItemCompleted(id, false);
             }
+          } else if (id.startsWith("schedule-undo:") && latest.undoScheduleItems.some(item => `schedule-undo:${item.id}` === id)) {
+            await personalSchedule.updateTask(id.slice("schedule-undo:".length), { completed: false });
           } else if (latest.undoChores.some((chore) => chore.id === id)) {
             updateHomeChoreCompletion(id, false);
           }

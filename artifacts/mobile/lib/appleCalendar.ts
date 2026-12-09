@@ -144,7 +144,16 @@ export class AppleCalendarStore {
       if (Number.isFinite(selected) && (selected < +start + DAY || selected > +end - DAY)) ranges.push([new Date(selected-8*DAY), new Date(selected+8*DAY)]);
       const batches = ids.length ? await Promise.all(ranges.map(([from,to]) => this.adapter.events(ids,from,to))) : [];
       if (token !== this.generation) return;
-      const items = [...new Map(batches.flat().map(event => appleScheduleItem(event, this.userId, this.value.completed)).filter((item): item is PersonalScheduleItem => item !== null && ids.includes(item.resource_id)).map(item => [item.id,item])).values()];
+      // Keep archived imports outside the authoritative fetch windows. Deleted or
+      // moved events within a fetched window are still replaced by provider truth.
+      const retained = this.value.items.filter(item => {
+        if (!ids.includes(item.resource_id)) return false;
+        const start = Date.parse(item.starts_at ?? `${item.starts_on}T00:00:00`);
+        const end = Date.parse(item.ends_at ?? `${item.ends_on ?? item.starts_on}T00:00:00`);
+        return Number.isFinite(start) && !ranges.some(([from, to]) => start < +to && Math.max(start, Number.isFinite(end) ? end : start) >= +from);
+      });
+      const imported = batches.flat().map(event => appleScheduleItem(event, this.userId, this.value.completed)).filter((item): item is PersonalScheduleItem => item !== null && ids.includes(item.resource_id)).map(item => [item.id,item] as const);
+      const items = [...new Map([...retained.map(item => [item.id, item] as const), ...imported]).values()];
       // Keep completion records bounded while retaining recent out-of-window occurrences.
       const live = new Set(items.map(item => item.id));
       const completed = Object.fromEntries(Object.entries(this.value.completed).filter(([id,stamp]) => live.has(id) || Date.parse(stamp) > now - 90*DAY));

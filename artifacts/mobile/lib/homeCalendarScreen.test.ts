@@ -1,3 +1,4 @@
+import * as scheduleLifecycle from "./scheduleLifecycle.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
@@ -33,6 +34,8 @@ function fixture(savedList = false, savedDismissal = false, reduceMotion = false
   const passthrough = (items: any) => items;
   const empty = () => [];
   const modules: Record<string, any> = {
+    "@/lib/scheduleLifecycle": scheduleLifecycle,
+    "@/hooks/useScheduleLifecycleNow": { useScheduleLifecycleNow: () => new Date() },
     "expo-linking": { getInitialURL: async () => null, addEventListener: () => ({remove() {}}), parse: () => ({queryParams: {}}) },
     "expo-crypto":{randomUUID:()=>"personal-fixture-id"},
     react, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "Fragment" },
@@ -172,7 +175,7 @@ for (const destination of ["today", "future", "archived", "skipped"] as const) {
   if (destination === "archived") due.setDate(due.getDate() - 9);
   const completed = { id: "undone-in-group", title: "Undo me", householdId: "home", assignedTo: "avery", completed: true, completedAt: now.toISOString(), dueDate: due.toISOString(), scheduledDate: choreLocalDateKey(due), updatedAt: now.toISOString() };
   f.context.chores = [completed]; f.render(); await settle();
-  selectHomeFilter(f, "Show chores completed in the last 24 hours");
+  selectHomeFilter(f, "Show items completed in the last 24 hours");
   f.context.chores = [{ ...completed, completed: false, completedAt: undefined, ...(destination === "skipped" ? { skippedAt: now.toISOString() } : {}) }];
   f.render(); f.render();
   assert.equal(f.list().props.data.length, 1, `${destination}: undo in Group restores a visible My Sweet row instead of leaving Home on Completed`);
@@ -184,7 +187,7 @@ for (const destination of ["today", "future", "archived", "skipped"] as const) {
   const own = { id: "own", title: "Own", householdId: "home", assignedTo: "avery", dueDate: now.toISOString(), completed: false };
   const peer = { ...own, id: "peer", assignedTo: "blake", completed: true, completedAt: now.toISOString() };
   f.context.chores = [own, peer]; f.render(); await settle();
-  selectHomeFilter(f, "Show chores completed in the last 24 hours");
+  selectHomeFilter(f, "Show items completed in the last 24 hours");
   f.context.chores = [own, { ...peer, completed: false, completedAt: undefined }];
   f.render(); f.render();
   assert.equal(f.list().props.data.length, 0, "undoing another person's chore never inserts it in your personal list or switches your filter");
@@ -194,7 +197,7 @@ console.log("Home reveals own undone work in Today, its future date or Archive, 
 {
  const f = fixture(), now = new Date(), future = new Date(now); future.setDate(future.getDate() + 2);
  f.context.chores = [{ id: "finished-early", householdId: "home", assignedTo: "avery", title: "Finished early", completed: true, completedAt: now.toISOString(), dueDate: future.toISOString(), scheduledDate: choreLocalDateKey(future) }];
- f.render(); await settle(); selectHomeFilter(f, "Show chores completed in the last 24 hours");
+ f.render(); await settle(); selectHomeFilter(f, "Show items completed in the last 24 hours");
  assert.equal(f.list().props.data.length, 1, "a future chore completed early in Group is still in My Sweet Completed for its actual 24-hour window");
 }
 {

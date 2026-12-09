@@ -19,9 +19,12 @@ assert.deepEqual(count({...source,chores:[{...chore,completed:true,completedAt:'
 assert.deepEqual(count({...source,chores:[],items:[{...item,source:'personal-task',starts_at:null,ends_at:null,starts_on:null}]}),[0,1], 'undated personal tasks remain actionable');
 const timeline = mySweetWidgetTimeline(source,now);
 assert(timeline.some(e=>e.date.toISOString()==='2026-12-08T05:00:00.000Z'), 'local midnight has a timeline entry');
-assert.deepEqual(count(source,new Date('2026-12-08T05:00:00Z')),[0,1], 'new day drops yesterday calendar and personal entries, keeps eligible overdue chore');
+assert.deepEqual(count(source,new Date('2026-12-08T05:00:00Z')),[0,2], 'new day retains incomplete calendar obligations; prior-day completions remain in Completed');
 assert.equal(timeline.at(-1)?.props.ready,false,'expired cached timeline asks to reopen the app');
 assert(!JSON.stringify(timeline).includes('Private'),'shared payload contains no item titles');
 console.log('My Sweet widget ownership, calendar/personal completion, undo, retention and timeline checks passed.');
 
 assert.deepEqual(count({...source,calendarEnabled:false,items:[{...item,source:"apple-event",app_completed_at:now.toISOString()}]}),[1,2], "Apple events count without Google enabled");
+
+assert(timeline.some(entry => entry.date.toISOString() === '2026-12-08T17:00:00.000Z'), 'widget refreshes at exact personal completion expiry');
+assert.deepEqual(count({...source,chores:[],items:[item]},new Date('2026-12-14T15:00:00Z')),[0,0], 'widget removes calendar imports exactly seven days after event end');

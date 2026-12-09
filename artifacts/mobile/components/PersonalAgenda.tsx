@@ -1,3 +1,4 @@
+import { scheduleItemsForView, scheduleCompletionBoundary, scheduleArchiveBoundary, type ScheduleView } from "@/lib/scheduleLifecycle";
 import { TimeWheelField } from "@/components/TimeWheelField";
 import { useModalDismissal } from "@/hooks/useModalDismissal";
 import { compareScheduleItems } from "@/lib/privatePersonalTasks";
@@ -51,7 +52,8 @@ function ScheduleCheck({ item, now, pending, disabled, onPress, style }: {
   </TouchableOpacity>;
 }
 
-export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUpdateItem, saveScope = "", hasCompletedChores = false, onEditPersonal }: {
+export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUpdateItem, saveScope = "", hasCompletedChores = false, onEditPersonal, view = "day" }: {
+  view?: ScheduleView;
   onEditPersonal?: (id:string)=>void;
   items: PersonalScheduleItem[]; chores: Chore[]; day: string; timezone: string; saveScope?: string; hasCompletedChores?: boolean;
   renderChore: (chore: Chore) => React.ReactNode; onUpdateItem: (id: string, update: TaskScheduleUpdate) => Promise<void>;
@@ -61,7 +63,7 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
   const { reduceMotion } = useAccessibilityPreferences();
   const [now, setNow] = useState(Date.now);
   const [showCompleted, setShowCompleted] = useState(false);
-  useEffect(() => setShowCompleted(false), [day, timezone, saveScope]);
+  useEffect(() => setShowCompleted(false), [day, timezone, saveScope, view]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedItem = items.find(item => item.id === selectedId) ?? null;
   const isTask = selectedItem?.source === "google-task";
@@ -82,22 +84,24 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
   const nextIntent = useRef(0);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const viewScope = `${day}:${timezone}`;
+  const viewScope = `${day}:${timezone}:${view}`;
   const currentView = useRef(viewScope); currentView.current = viewScope;
   const selectedPending = selectedId !== null && (updatingIds.has(selectedId) || retryPendingIds.has(selectedId));
   const feedback = useCompletionFeedback(`personal-agenda:${day}:${timezone}`);
-  const dayItems = scheduleItemsForDay(items, day, timezone);
-  const visible = dayItems.filter((item) => !item.app_completed_at || feedback.completingIds.has(item.id) || (showCompleted && (item.source === "personal-task" || scheduleDateKey(new Date(item.app_completed_at), timezone) === day)));
+  const selectedItems = scheduleItemsForView(items, day, timezone, new Date(now), view);
+  const dayItems = items.filter(item => selectedItems.some(selected => selected.id === item.id) || feedback.completingIds.has(item.id));
+  const visible = dayItems.filter((item) => !item.app_completed_at || feedback.completingIds.has(item.id) || (view === "done" || showCompleted));
   const allDone = chores.length === 0 && visible.length === 0 && (hasCompletedChores || dayItems.some(item => Boolean(item.app_completed_at)));
   const active = visible.some((item) => scheduleItemProgress(item, now));
   useEffect(() => {
     const update = () => setNow(Date.now());
     const interval = setInterval(update, active ? 1000 : 15000);
     const boundaries = visible.flatMap((item) => { const time = scheduleItemTimes(item); return [time.start, time.end].flatMap((stamp) => stamp && Date.parse(stamp) > Date.now() ? [Date.parse(stamp)] : []); });
+    boundaries.push(...items.flatMap(item => [scheduleCompletionBoundary(item), scheduleArchiveBoundary(item, timezone)]).filter((value): value is Date => Boolean(value && +value > Date.now())).map(Number));
     const next = boundaries.length ? setTimeout(update, Math.min(2_147_483_647, Math.max(10, Math.min(...boundaries) - Date.now() + 10))) : null;
     const listener = AppState.addEventListener("change", (state) => { if (state === "active") update(); });
     return () => { clearInterval(interval); if (next) clearTimeout(next); listener.remove(); };
-  }, [active, items, day, timezone]);
+  }, [active, items, day, timezone, view]);
   const update = async (item: PersonalScheduleItem, value: TaskScheduleUpdate) => {
     if (working.current || typeof value.completed !== "boolean") return;
     const previous = pendingIntents.current.get(item.id);
@@ -137,14 +141,17 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
     if (!selectedItem || !isTask || working.current || selectedPending) return;
     const valid = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
     if ((start || end) && (!valid(start) || !valid(end) || end <= start)) { setError("Choose both a start and end time, with the end after the start."); return; }
-    const stamp = (value: string) => householdDueDate(day, Number(value.slice(0, 2)), timezone, Number(value.slice(3, 5)));
+    const originalStart = selectedItem.override_start ?? selectedItem.starts_at;
+    const taskDay = view === "archived" || view === "done" ? originalStart ? scheduleDateKey(new Date(originalStart), timezone) : selectedItem.starts_on ?? day : day;
+    const stamp = (value: string) => householdDueDate(taskDay, Number(value.slice(0, 2)), timezone, Number(value.slice(3, 5)));
     working.current = true; setSaving(true); setError(null);
     try { await onUpdateItem(selectedItem.id, { period: effectivePeriod, ...(start && end ? { start: stamp(start), end: stamp(end) } : { clearTime: true }) }); setSelectedId(null); }
     catch (failure) { setError(failure && typeof failure === "object" && "message" in failure ? String(failure.message) : "This task could not be scheduled."); }
     finally { working.current = false; setSaving(false); }
   };
   return <View>
-    {!allDone && (["anytime", "morning", "night"] as const).map((part) => {
+    {(view === "archived" || view === "done") && !dayItems.length && !chores.length && <Text style={[styles.meta, { color: colors.mutedForeground }]}>{view === "archived" ? "No archived items. Items move here seven days after their due time." : "No items completed in the last 24 hours."}</Text>}
+    {!allDone && ((view !== "archived" && view !== "done") || dayItems.length > 0 || chores.length > 0) && (["anytime", "morning", "night"] as const).map((part) => {
       const dayChores = part === "anytime" ? [] : chores.filter((chore) => (chore.timeOfDay === "night" ? "night" : "morning") === part);
       const personal = visible.filter((item) => (item.source === "personal-task" && !scheduleItemTimes(item).start ? "anytime" : scheduleItemPeriod(item, timezone, day)) === part).sort((a, b) => {
         // Finish the jiggle before moving the newly checked row.
@@ -160,7 +167,7 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
         {personal.map((item) => {
           const progress = scheduleItemProgress(item, now);
           const remaining = progress ? Math.ceil(progress.remainingMs / 60000) : 0;
-          const timeLabel = scheduleTimeLabel(item, timezone);
+          const timeLabel = `${view === "archived" || view === "done" ? `${scheduleDateLabel(item, timezone)} · ` : ""}${scheduleTimeLabel(item, timezone)}`;
           const liveLabel = progress ? `Happening now · ${remaining >= 60 ? `${Math.ceil(remaining / 60)}h` : `${remaining}m`} left` : null;
           return <MyDayRow motionKey={`schedule:${saveScope}:${item.id}`} key={item.id} completed={Boolean(item.app_completed_at)} departing={feedback.completingIds.has(item.id)}>
             <ScheduleCheck item={item} now={now} pending={updatingIds.has(item.id) || retryPendingIds.has(item.id)} disabled={saving}
@@ -182,7 +189,7 @@ export function PersonalAgenda({ items, chores, day, timezone, renderChore, onUp
         {!dayChores.length && !personal.length && <Text style={[styles.empty, { color: colors.mutedForeground }]}>Nothing planned</Text>}
       </View>;
     })}
-    {dayItems.some(item => item.app_completed_at && (item.source === "personal-task" || scheduleDateKey(new Date(item.app_completed_at), timezone) === day)) && <TouchableOpacity
+    {view !== "done" && view !== "archived" && dayItems.some(item => item.app_completed_at) && <TouchableOpacity
       accessibilityRole="button" accessibilityLabel={showCompleted ? "Hide completed items" : "View completed items"}
       onPress={() => setShowCompleted(value => !value)} style={{ paddingVertical: 14, alignItems: "center" }}>
       <Text style={[styles.meta, { color: colors.mutedForeground }]}>{showCompleted ? "Hide completed items" : "View completed items"}</Text>

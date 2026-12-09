@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
+import * as lifecycle from "./scheduleLifecycle.ts";
 import * as schedule from "./personalSchedule.ts";
 import { ScheduleCompletionQueue } from "./scheduleCompletionQueue.ts";
 import { householdDueDate } from "./choreTimezone.ts";
@@ -60,7 +61,7 @@ function fixture(count = 2, customItems?: schedule.PersonalScheduleItem[]) {
     "@/constants/colors": { useTheme: () => resolveThemeTokens("dark", "mono") },
     "@/hooks/useAccessibilityPreferences": { useAccessibilityPreferences: () => ({ reduceMotion: true }) },
     "@/lib/keyboard": { KEYBOARD_BEHAVIOR: undefined }, "@/lib/choreTimezone": { householdDueDate },
-    "@/lib/personalSchedule": schedule, "@/lib/contrast": { withAlpha },
+    "@/lib/scheduleLifecycle": lifecycle, "@/lib/personalSchedule": schedule, "@/lib/contrast": { withAlpha },
   };
   const rowExports: any = {};
   const rowSource = ts.transpileModule(readFileSync(resolve(process.cwd(), "components/MyDayRow.tsx"), "utf8"), {

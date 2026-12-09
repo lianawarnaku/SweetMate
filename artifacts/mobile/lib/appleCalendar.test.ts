@@ -68,3 +68,13 @@ console.log('Apple imports pass permissions, local persistence, recurrence, edit
 const denied=fixture('denied:home');denied.deny();await assert.rejects(denied.store.connect(),/full calendar access/);assert.equal(denied.store.getSnapshot().items.length,0);
 const unsupported=new AppleCalendarStore('web','web:home',{...denied.adapter,supported:false},storage,()=>now);await unsupported.initialize();await assert.rejects(unsupported.connect(),/iPhone and iPad/);
 const inFlight=fixture('inflight:home');await inFlight.store.connect();await inFlight.store.configure(['icloud']);inFlight.hold();const reading=inFlight.store.refresh();for(let i=0;i<12&&!inFlight.hasHeld();i++)await Promise.resolve();await inFlight.store.complete(inFlight.store.getSnapshot().items[0].id,true);inFlight.release();await reading;assert.equal(inFlight.store.getSnapshot().items[0].app_completed_at,now.toISOString(),'refresh in flight cannot overwrite a local completion');
+
+const archiveFixture=fixture('archive:home');
+await archiveFixture.store.connect();
+archiveFixture.setRows([{...base,id:'old',startDate:'2026-11-01T18:00:00Z',endDate:'2026-11-01T19:00:00Z'}]);
+await archiveFixture.store.configure(['icloud']);
+archiveFixture.setRows([]);
+await archiveFixture.store.refresh();
+assert.equal(archiveFixture.store.getSnapshot().items.length,1,'out-of-window archived imports survive refresh');
+await archiveFixture.store.refresh('2026-11-01');
+assert.equal(archiveFixture.store.getSnapshot().items.length,0,'authoritative refresh removes deleted archived imports');
